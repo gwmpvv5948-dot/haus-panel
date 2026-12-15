@@ -1,4 +1,8 @@
 {
-  "name":"Haus Panel", "content_in_root":false, "zip_release":true,
-  "filename":"haus_panel.zip", "render_readme":true, "homeassistant":"2025.1.0"
+  "name": "Haus Panel",
+  "content_in_root": false,
+  "zip_release": true,
+  "filename": "haus_panel.zip",
+  "render_readme": true,
+  "homeassistant": "2025.1.0"
 }

@@ -1,39 +1,124 @@
-import {btn,icon} from './ui.js'
-export function details(host,key,id){
-  const {C,S,state,attr,fmt,num,watts,name,esc,kind,contacts,devices,weather}=host.m
-  const titles={security:'Sicherheit',details:'Weitere Bereiche',water:'Wasser',circuits:'Stromkreise',car:'Fahrzeug',fan:'Lüftung',lights:'Licht und Rollos',heat:'Heizung',weather:'Wetter',years:'Jahreswerte',color:name(id),info:name(id)}
-  const chips=(items)=>items.map(item=>btn('detail:'+item,titles[item],'','chip')).join('')
-  const entry=k=>btn('info:'+k,name(k)+' · '+({on:'Offen',off:'Zu',locked:'Verriegelt',unlocked:'Nicht verriegelt',unavailable:'Offline'}[state(k)]||esc(state(k)||'–')),'','chip')
-  let body=''
-  switch(key){
-  case 'years':body=host.years();break
-  case 'info':body=esc(state(id))+' · Demo';break
-  case 'security':body=[...C.locks,...contacts,C.alarm].filter(Boolean).map(entry).join('');break
-  case 'details':body=chips(['water','car','fan','circuits','security','lights','heat'])+
-    '<p>ⓘ Haus Panel · v'+esc(host.options.version||'0.1.0')+(S.demo?' · Demo':'')+'</p>';break
-  case 'water':body=fmt(num(C.water),1,'l/min');break
-  case 'car':body='Tesla · '+fmt(num(C.car),0,'%')+' · '+fmt(watts(C.ev),0,'W');break
-  case 'weather':body=weather()+' · '+fmt(attr(C.weather).temperature,1,'°C')+' · '+fmt(attr(C.weather).humidity,0,'%');break
-  case 'circuits':body=C.circuits.map(k=>btn('info:'+k,name(k)+' · '+fmt(watts(k),0,'W'),'','chip')).join('');break
-  case 'fan':{
-    const fan=id||C.fan
-    if(!fan)break
-    body='<p>'+esc(state(fan)==='off'?'AUS':attr(fan).preset_mode||state(fan))+'</p>'+
-      ['AUS',...(attr(fan).preset_modes||C.stages)].map((s,i)=>btn('fan:'+i,esc(s),'','chip')).join('')+
-      (C.timer?'<p>Timer · '+esc(state(C.timer))+'</p>'+[15,30,60,0].map(n=>btn('timer:'+n,n?n+' min':'Stopp','','chip')).join(''):'')+btn('info:'+fan,'Details','','chip')
-    break
+import { btn, icon } from './ui.js'
+export function details(host, key, id) {
+  const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
+  const titles = {
+    security: 'Sicherheit',
+    details: 'Weitere Bereiche',
+    water: 'Wasser',
+    circuits: 'Stromkreise',
+    car: 'Fahrzeug',
+    fan: 'Lüftung',
+    lights: 'Licht und Rollos',
+    heat: 'Heizung',
+    weather: 'Wetter',
+    years: 'Jahreswerte',
+    color: name(id),
+    info: name(id),
   }
-  case 'heat':case 'lights':
-    body=C.rooms.map(r=>{
-      const list=devices(r).filter(k=>key==='heat'?kind(k)==='climate':['cover','light'].includes(kind(k)))
-      return list.length?'<h3>'+esc(r.name)+'</h3><div class="grid">'+list.map(host.tile).join('')+'</div>':''
-    }).join('')
-    break
-  case 'color':{
-    const a=attr(id),modes=a.supported_color_modes||[]
-    if(modes.some(x=>['hs','rgb','rgbw','rgbww','xy'].includes(x)))body+=`<button class="wheel" aria-label="Farbkreis"></button><label>Farbton<input type="range" min="0" max="359" value="${Number(a.hs_color?.[0]||0)}" data-hue></label>`
-    if(modes.includes('color_temp'))body+=`<label>Weißtemperatur<input type="range" min="${Number(a.min_color_temp_kelvin||2000)}" max="${Number(a.max_color_temp_kelvin||6500)}" step="50" value="${Number(a.color_temp_kelvin||3000)}" data-kelvin></label>`
-    body+=btn('info:'+id,'Details','','chip');break
-  }}
-  return '<header><h2 id="heading">'+(titles[key]||'Haus')+'</h2>'+btn('close',icon('close'),'Schließen','chip')+'</header><div class="detail-body">'+(body||'Keine Geräte')+'</div>'
+  const chips = (items) => items.map((item) => btn('detail:' + item, titles[item], '', 'chip')).join('')
+  const entry = (k) =>
+    btn(
+      'info:' + k,
+      name(k) +
+        ' · ' +
+        ({
+          on: 'Offen',
+          off: 'Zu',
+          locked: 'Verriegelt',
+          unlocked: 'Nicht verriegelt',
+          unavailable: 'Offline',
+        }[state(k)] || esc(state(k) || '–')),
+      '',
+      'chip',
+    )
+  let body = ''
+  switch (key) {
+    case 'years':
+      body = host.years()
+      break
+    case 'info':
+      body = esc(state(id)) + ' · Demo'
+      break
+    case 'security':
+      body = [...C.locks, ...contacts, C.alarm].filter(Boolean).map(entry).join('')
+      break
+    case 'details':
+      body =
+        chips(['water', 'car', 'fan', 'circuits', 'security', 'lights', 'heat']) +
+        '<p>ⓘ Haus Panel · v' +
+        esc(host.options.version || '0.1.0') +
+        (S.demo ? ' · Demo' : '') +
+        '</p>'
+      break
+    case 'water':
+      body = fmt(num(C.water), 1, 'l/min')
+      break
+    case 'car':
+      body = 'Tesla · ' + fmt(num(C.car), 0, '%') + ' · ' + fmt(watts(C.ev), 0, 'W')
+      break
+    case 'weather':
+      body =
+        weather() +
+        ' · ' +
+        fmt(attr(C.weather).temperature, 1, '°C') +
+        ' · ' +
+        fmt(attr(C.weather).humidity, 0, '%')
+      break
+    case 'circuits':
+      body = C.circuits
+        .map((k) => btn('info:' + k, name(k) + ' · ' + fmt(watts(k), 0, 'W'), '', 'chip'))
+        .join('')
+      break
+    case 'fan': {
+      const fan = id || C.fan
+      if (!fan) break
+      body =
+        '<p>' +
+        esc(state(fan) === 'off' ? 'AUS' : attr(fan).preset_mode || state(fan)) +
+        '</p>' +
+        ['AUS', ...(attr(fan).preset_modes || C.stages)]
+          .map((s, i) => btn('fan:' + i, esc(s), '', 'chip'))
+          .join('') +
+        (C.timer
+          ? '<p>Timer · ' +
+            esc(state(C.timer)) +
+            '</p>' +
+            [15, 30, 60, 0].map((n) => btn('timer:' + n, n ? n + ' min' : 'Stopp', '', 'chip')).join('')
+          : '') +
+        btn('info:' + fan, 'Details', '', 'chip')
+      break
+    }
+    case 'heat':
+    case 'lights':
+      body = C.rooms
+        .map((r) => {
+          const list = devices(r).filter((k) =>
+            key === 'heat' ? kind(k) === 'climate' : ['cover', 'light'].includes(kind(k)),
+          )
+          return list.length
+            ? '<h3>' + esc(r.name) + '</h3><div class="grid">' + list.map(host.tile).join('') + '</div>'
+            : ''
+        })
+        .join('')
+      break
+    case 'color': {
+      const a = attr(id),
+        modes = a.supported_color_modes || []
+      if (modes.some((x) => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(x)))
+        body += `<button class="wheel" aria-label="Farbkreis"></button><label>Farbton<input type="range" min="0" max="359" value="${Number(a.hs_color?.[0] || 0)}" data-hue></label>`
+      if (modes.includes('color_temp'))
+        body += `<label>Weißtemperatur<input type="range" min="${Number(a.min_color_temp_kelvin || 2000)}" max="${Number(a.max_color_temp_kelvin || 6500)}" step="50" value="${Number(a.color_temp_kelvin || 3000)}" data-kelvin></label>`
+      body += btn('info:' + id, 'Details', '', 'chip')
+      break
+    }
+  }
+  return (
+    '<header><h2 id="heading">' +
+    (titles[key] || 'Haus') +
+    '</h2>' +
+    btn('close', icon('close'), 'Schließen', 'chip') +
+    '</header><div class="detail-body">' +
+    (body || 'Keine Geräte') +
+    '</div>'
+  )
 }

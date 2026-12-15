@@ -1,12 +1,14 @@
 {
-  "name":"haus-panel",
-  "version":"0.1.0",
-  "private":true,
-  "type":"module",
-  "scripts":{
-    "build":"esbuild src/haus-panel.js --bundle --format=esm --minify --sourcemap --outfile=custom_components/haus_panel/frontend/haus-panel.js",
-    "watch":"npm run build -- --watch",
-    "test":"node --test tests/*.test.js"
+  "name": "haus-panel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/haus-panel.js --bundle --format=esm --minify --sourcemap --outfile=custom_components/haus_panel/frontend/haus-panel.js",
+    "watch": "npm run build -- --watch",
+    "test": "node --test tests/*.test.js"
   },
-  "devDependencies":{"esbuild":"0.25.12"}
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
 }
