@@ -1,0 +1,75 @@
+import {btn,icon} from '../ui.js'
+export function pulseView({S,C,lights,all,contacts,attr,state,num,watts,fmt,esc,name,missing,kind,rain,weather}){
+function risks(){
+  const list=[]
+  const add=(title,action,sub='',slider='')=>list.push({title,action,sub,slider})
+  if(state(C.alarm)==='triggered')add('Alarm ausgelöst','security')
+  if(S.arrival==="welcome"&&C.hall)add('Willkommen – Flur an?','welcome','Zum Einschalten tippen')
+  if(S.arrival==='leave')add('Haus sichern','security','Türen verriegeln · Licht aus','leave')
+  for(const id of C.locks){
+    if(['unlocked','jammed'].includes(S.entities[id]?.state)&&state(C.door)!=='on'&&S.arrival!=='leave')
+      add(name(id)+' nicht verriegelt','security',contacts.every(k=>state(k)==='off')?'Alle Kontakte geschlossen':'Kontakte prüfen',id)
+  }
+  for(const id of contacts.filter(k=>state(k)==='on')){
+    const r=C.rooms.find(r=>r.contacts.includes(id))
+    if(!r||C.watched?.includes(id)||rain())add(name(id)+" offen",r?"room:"+r.id:"security",r&&rain()?'Regen · '+esc(r.name):'Bitte prüfen')
+  }
+  if(num(C.water)>C.waterLimit)add('Wasserverbrauch ungewöhnlich','water',fmt(num(C.water),1,'l/min'))
+  if(num(C.car)<C.carLimit)add('Tesla-Akku niedrig','car',fmt(num(C.car),0,'%'))
+  for(const id of all.filter(id=>state(id)==='unavailable')){
+    const r=C.rooms.find(r=>[...r.extras,...r.lights,r.climate,r.cover,...r.contacts].includes(id))
+    add(name(id)+' offline',r?'room:'+r.id:'security',esc(r?.name))
+  }
+  return list
+}
+function notice({title,action,sub,slider}){
+  return `<article class="glass notice" data-key="${title}">
+  ${btn(action,`<span class="badge">${icon(slider?'open':'alert')}</span><span><b>${title}</b><small>${sub}</small></span>`,'','row')}
+  ${slider?`<div class="slide" role="slider" aria-label="${slider==='leave'?'Haus sichern':'Tür verriegeln'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" data-slide="${slider}" aria-disabled="${!!S.draft[slider]||!!S.securing}"><span>Zum ${slider==='leave'?'Sichern':'Verriegeln'} schieben ›</span><i>${icon('lock')}</i></div>`:''}</article>`
+}
+function player(){
+  for(const r of C.rooms){
+    const id=r.extras.find(k=>kind(k)==='media_player'&&['playing','paused'].includes(state(k)))
+    if(!id)continue
+    const a=attr(id),play=state(id)==='playing'
+    let url
+    try{if(a.entity_picture){
+      const u=new URL(a.entity_picture,location.origin)
+      if(['http:','https:'].includes(u.protocol))url=esc(u.href)
+    }}catch{}
+    return `<div class="glass row player"><span class="album">${url?`<img alt="" src="${url}" referrerpolicy="no-referrer">`:icon('music')}</span><span><b>${esc(a.media_title||'Sonos')}</b><small>${esc(a.media_artist)} · ${esc(r.name)}</small></span>${btn('toggle:'+id,icon(play?'pause':'play'),play?'Pause':'Abspielen','play')}</div>`
+  }
+  return ''
+}
+function automation(){
+  if(!S.demo&&!C.next)return ""
+  const time=state(C.next)?.match(/(\d\d:\d\d)(?::\d\d)?$/)?.[1]||C.automation.time
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return ''
+  const [hh,mm]=time.split(':').map(Number),now=new Date(),m=(hh*60+mm-now.getHours()*60-now.getMinutes()+1440)%1440
+  return `<div class="glass row auto">${icon('moon')}<span><b>${time} ${esc(C.automation.title)}</b><small>${esc(C.automation.description)}</small></span><small>in ${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}</small></div>`
+}
+function puls(){
+  const hr=new Date().getHours(), evening=state(C.sun)==='below_horizon'
+  const temps=C.rooms.filter(r=>!r.outside).map(r=>num(r.temp)).filter(Number.isFinite)
+  const avg=temps.reduce((a,b)=>a+b,0)/temps.length
+  const list=risks(),alarm=state(C.alarm)==='triggered'
+  const secure=contacts.filter(id=>state(id)==='off').length+C.locks.filter(id=>state(id)==='locked').length
+  const orb=(action,symbol,text,label)=>btn(action,icon(symbol)+text,label+' · '+text,'glass orb '+symbol)
+  const light=orb('lights','bulb',lights.filter(id=>state(id)==='on').length+' an','Licht und Rollos')
+  const heat=orb('heat','temp',fmt(avg,1,'°C'),'Heizung')
+  return `<section class="page pulse">
+    <header><div><small>${hr<5?'Gute Nacht':hr<11?'Guten Morgen':hr<18?'Guten Tag':'Guten Abend'}${S.first?', '+esc(S.first):''}</small><h1>Zuhause</h1></div>
+    ${btn('weather',icon(state(C.weather)==='sunny'?'sun':'cloud',17)+fmt(attr(C.weather).temperature,1,'°C'),weather(),'glass pill weather')}
+    </header>
+    <div class="orbit"><div class="glass core ${alarm?'tint alarm':''}"><strong>${!S.online&&!Object.keys(S.entities).length?'Verbinden …':alarm?'Achtung':list.length?'Fast ruhig':'Alles ruhig'}</strong>
+    ${list.length?`<small>${list.length} Hinweis${list.length>1?'e':''} offen</small>`:''}</div>
+    ${evening?light:heat}${evening?heat:light}
+    ${orb('energie','bolt',fmt(watts(C.house),0,'W'),'Energie')}
+    ${orb('security',C.locks.every(id=>state(id)==='locked')?'lock':'open',secure+'/'+(contacts.length+C.locks.length),'Sicherheit')}</div>
+    ${list.length?'<h3>Braucht dich</h3>'+list.map(notice).join(''):''}
+    ${player()}${automation()}
+    ${btn('details','Weitere Bereiche '+icon('next',16),'','more')}
+  </section>`
+}
+return {puls,risks}
+}

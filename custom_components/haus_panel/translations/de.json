@@ -1,0 +1,79 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Haus Panel",
+        "data": {
+          "title": "Titel der Seitenleiste",
+          "icon": "Symbol",
+          "url_path": "URL-Pfad",
+          "require_admin": "Nur für Administratoren"
+        }
+      }
+    },
+    "error": {
+      "invalid_path": "Nur Kleinbuchstaben, Zahlen, Bindestrich und Unterstrich.",
+      "in_use": "Dieser Pfad ist bereits belegt.",
+      "invalid_svg": "Lokale SVG-Datei angeben."
+    },
+    "abort": {
+      "single_instance_allowed": "Haus Panel ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Haus Panel",
+        "data": {
+          "title": "Titel der Seitenleiste",
+          "icon": "Symbol",
+          "url_path": "URL-Pfad",
+          "require_admin": "Nur für Administratoren",
+          "areas": "Bereiche in Anzeigereihenfolge (leer für alle)",
+          "locks": "Schlösser",
+          "doors": "Türen",
+          "windows": "Fenster",
+          "garages": "Garagentore",
+          "scenes": "Szenen und Skripte in Anzeigereihenfolge",
+          "fan": "Lüftung",
+          "timer": "Lüftungstimer",
+          "sonos": "Lautsprecher",
+          "weather": "Wetter",
+          "car": "Fahrzeug-Ladestand",
+          "ev": "Fahrzeug-Ladeleistung",
+          "water": "Wasserdurchfluss (l/min)",
+          "circuits": "Stromkreise",
+          "hall": "Flurlicht",
+          "next": "Nächste Automatik",
+          "alarm": "Alarmanlage",
+          "solar": "PV-Leistung",
+          "house": "Hausverbrauch",
+          "battery": "Akku-Ladestand",
+          "charge": "Akku-Leistung",
+          "grid": "Netzleistung",
+          "ueberschuss_schwelle_w": "Überschussschwelle",
+          "suggestions": "Geräte für den Hinweis",
+          "startbildschirm": "Startbildschirm",
+          "svg": "SVG-Pfad unter /config/www/",
+          "leistungsmodus": "Leistungsmodus",
+          "demo": "Demo mit Beispieldaten"
+        }
+      }
+    },
+    "error": {
+      "invalid_path": "Nur Kleinbuchstaben, Zahlen, Bindestrich und Unterstrich.",
+      "in_use": "Dieser Pfad ist bereits belegt.",
+      "invalid_svg": "Lokale SVG-Datei angeben."
+    }
+  },
+  "selector": {
+    "start": {
+      "options": {
+        "puls": "Haus-Puls",
+        "raeume": "Räume",
+        "energie": "Energie",
+        "grundriss": "Grundriss"
+      }
+    }
+  }
+}

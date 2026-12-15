@@ -1,0 +1,24 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          npm version "$version" --no-git-tag-version --allow-same-version
+          node -e "const fs=require('fs'),p='custom_components/haus_panel/manifest.json',m=require('./'+p);m.version=require('./package.json').version;fs.writeFileSync(p,JSON.stringify(m,null,2))"
+      - run: npm ci && npm test && npm run build
+      - run: cd custom_components/haus_panel && zip -qr ../../haus_panel.zip .
+      - run: gh release create "$GITHUB_REF_NAME" haus_panel.zip --verify-tag --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}

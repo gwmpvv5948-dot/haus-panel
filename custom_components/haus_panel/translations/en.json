@@ -1,0 +1,79 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Haus Panel",
+        "data": {
+          "title": "Sidebar title",
+          "icon": "Icon",
+          "url_path": "URL path",
+          "require_admin": "Administrators only"
+        }
+      }
+    },
+    "error": {
+      "invalid_path": "Use lowercase letters, numbers, hyphens and underscores.",
+      "in_use": "Path already in use.",
+      "invalid_svg": "Specify a local SVG file."
+    },
+    "abort": {
+      "single_instance_allowed": "Haus Panel is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Haus Panel",
+        "data": {
+          "title": "Sidebar title",
+          "icon": "Icon",
+          "url_path": "URL path",
+          "require_admin": "Administrators only",
+          "areas": "Areas in display order (empty for all)",
+          "locks": "Locks",
+          "doors": "Doors",
+          "windows": "Windows",
+          "garages": "Garage doors",
+          "scenes": "Scenes and scripts in display order",
+          "fan": "Ventilation",
+          "timer": "Ventilation timer",
+          "sonos": "Speakers",
+          "weather": "Weather",
+          "car": "Vehicle charge level",
+          "ev": "Vehicle charging power",
+          "water": "Water flow (L/min)",
+          "circuits": "Circuits",
+          "hall": "Hall light",
+          "next": "Next automation",
+          "alarm": "Alarm",
+          "solar": "Solar power",
+          "house": "House power",
+          "battery": "Battery level",
+          "charge": "Battery power",
+          "grid": "Grid power",
+          "ueberschuss_schwelle_w": "Surplus threshold",
+          "suggestions": "Suggested appliances",
+          "startbildschirm": "Start screen",
+          "svg": "SVG path under /config/www/",
+          "leistungsmodus": "Performance mode",
+          "demo": "Demo with sample data"
+        }
+      }
+    },
+    "error": {
+      "invalid_path": "Use lowercase letters, numbers, hyphens and underscores.",
+      "in_use": "Path already in use.",
+      "invalid_svg": "Specify a local SVG file."
+    }
+  },
+  "selector": {
+    "start": {
+      "options": {
+        "puls": "Home pulse",
+        "raeume": "Rooms",
+        "energie": "Energy",
+        "grundriss": "Floor plan"
+      }
+    }
+  }
+}

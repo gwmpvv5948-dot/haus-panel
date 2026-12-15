@@ -1,0 +1,283 @@
+import C from './config.js'
+import {model} from './model.js'
+import {discover,observe,loadPlan} from './discovery.js'
+import {demo} from './demo.js'
+import {actions} from './actions.js'
+import {bindGestures} from './gestures.js'
+import styles from './styles.js'
+import {icon,btn} from './ui.js'
+import {pulseView} from './screens/puls.js'
+import {roomView} from './screens/raeume.js'
+import {energyView,statistics} from './screens/energie.js'
+import {floorPlan} from './screens/grundriss.js'
+import {details} from './details.js'
+import {render} from './render.js'
+import {english} from './english.js'
+
+export class HausPanel extends HTMLElement{
+  constructor(){
+    super()
+    this.attachShadow({mode:'open'}).innerHTML=`<style>${styles}</style><div class="app">
+      <div class="sky"><i></i><i></i><i></i></div>
+      <div class="menu">${btn('menu',icon('menu'),'Menü')}</div>
+      <div class="banner glass pill">Keine Verbindung</div>
+      <main></main><div class="dock"></div><div class="scenes"></div>
+      <dialog class="glass" aria-labelledby="heading"></dialog><div class="toast" role="status"></div>
+    </div>`
+    this.$=s=>this.shadowRoot.querySelector(s)
+    this.app=this.$('.app')
+    this.options={}
+    this.path=''
+    this.generation=0
+  }
+  set panel(value){
+    this._panel=value
+    const config=value?.config||{}
+    if(!this.hasConfig||JSON.stringify(config)!==JSON.stringify(this.options)){
+      this.options=config;this.hasConfig=true;this.init()
+    }
+  }
+  get panel(){return this._panel}
+  set narrow(flag){this.app.classList.toggle('narrow',!!flag);this._narrow=flag;this.resize()}
+  get narrow(){return this._narrow}
+  set route(value){this._route=value;this.path=value?.path||'';this.routePage()}
+  get route(){return this._route}
+  set hass(value){
+    const old=this._hass
+    this._hass=value
+    if(!value)return
+    if(!old||old.user?.id!==value.user?.id||old.connection!==value.connection){this.init();return}
+    if(this.m)this.sync()
+  }
+  get hass(){return this._hass}
+  connectedCallback(){
+    this.abort=new AbortController()
+    const {signal}=this.abort
+    bindGestures(this.shadowRoot,this,signal)
+    this.shadowRoot.addEventListener('click',e=>{
+      const el=e.target.closest('[data-action]')
+      if(el)this.action(el.dataset.action)
+      else if(e.target.closest('[data-id]')&&e.detail===0)this.tap(e.target.closest('[data-id]').dataset.id)
+      else if(e.target===this.$('dialog'))this.close()
+    },{signal})
+    this.shadowRoot.addEventListener('change',e=>{
+      if(e.target.matches('[data-kelvin]'))this.color({color_temp_kelvin:+e.target.value})
+      if(e.target.matches('[data-hue]'))this.color({hs_color:[+e.target.value,100]})
+    },{signal})
+    this.$('dialog').addEventListener('cancel',()=>this.close(),{signal})
+    this.observer=new ResizeObserver(()=>this.resize())
+    this.observer.observe(this)
+    document.addEventListener('visibilitychange',()=>{
+      this.app.classList.toggle('paused',document.hidden)
+      if(!document.hidden){this.sync();this.refresh();this.queue()}
+    },{signal})
+    this.clock=setInterval(()=>{if(!document.hidden){this.presence();this.queue()}},30000)
+    this.recorder=setInterval(()=>{if(!document.hidden)this.refresh()},300000)
+    this.app.classList.toggle('paused',document.hidden)
+    this.resize();this.init()
+  }
+  disconnectedCallback(){
+    this.generation++
+    this.abort.abort();this.observer.disconnect();this.unsub?.();this.ops?.dispose()
+    clearInterval(this.clock);clearInterval(this.recorder);clearTimeout(this.message)
+    cancelAnimationFrame(this.frame);this.frame=0
+    this.app.classList.add('paused')
+  }
+  async init(){
+    if(!this.isConnected||!this.hass||!this.hasConfig)return
+    const generation=++this.generation,o=this.options
+    this.unsub?.();this.ops?.dispose();this.close()
+    this.m=null;this.$('main').replaceChildren();this.$('main')._html=null
+    this.$('.dock').hidden=true
+    let config
+    try{
+      config=o.demo?{...C,demo:true,leistungsmodus:o.leistungsmodus,startbildschirm:o.startbildschirm||'puls',ueberschuss_schwelle_w:o.ueberschuss_schwelle_w??2000}:await discover(this.hass,o)
+    }catch{
+      if(generation===this.generation){
+        this.toast('Bereiche konnten nicht geladen werden')
+        setTimeout(()=>{if(generation===this.generation)this.init()},5000)
+      }
+      return
+    }
+    if(generation!==this.generation)return
+    this.$('.dock').hidden=false
+    const m=this.m=model(config)
+    if(o.demo)demo(m)
+    else this.unsub=observe(this.hass,()=>this.init())
+    this.ops=actions(m,this)
+    Object.assign(this,pulseView(m),roomView(m),energyView(m))
+    this.app.classList.toggle('fast',!!config.leistungsmodus)
+    for(const [key,value] of Object.entries(C.palette))if(typeof value==='string')this.app.style.setProperty('--'+key,value)
+    this.sync(true);this.routePage();this.refresh()
+    if(o.svg&&!o.demo)loadPlan(o.svg,config.rooms).then(plan=>{m.S.plan=plan;this.queue()}).catch(()=>this.toast('SVG konnte nicht geladen werden'))
+  }
+  sync(force=false){
+    if(!this.m||!this.isConnected)return
+    const h=this.hass,{S,monitored}=this.m
+    const online=S.demo||h.connected!==false
+    const lang=h.language||'de'
+    let changed=force||S.online!==online||S.lang!==lang||S.first!==h.user?.name?.split(' ')[0]||S.number!==h.locale?.number_format
+    const reconnect=!S.online&&online
+    S.online=online;S.lang=lang;S.first=h.user?.name?.split(' ')[0];S.number=h.locale?.number_format
+    this.localize=lang.startsWith('de')?null:english
+    S.locale=({decimal_comma:'de-DE',comma_decimal:'en-US',space_comma:'fr-FR',system:navigator.language})[S.number]||h.locale?.language||lang
+    if(!S.demo&&online){
+      for(const id of monitored){
+        const next=h.states[id]
+        if(S.entities[id]===next)continue
+        S.entities[id]=next;changed=true;this.ops.ack(id,next)
+      }
+      this.presence()
+    }
+    if(changed)this.queue()
+    if(reconnect&&!force)this.refresh()
+  }
+  presence(){
+    if(!this.m)return
+    const {C,S}=this.m,p=S.entities[C.person]
+    if(!p||S.demo)return
+    const recent=Date.now()-Date.parse(p.last_changed)<600000
+    if(!recent||S.dismissed===p.last_changed||['unknown','unavailable'].includes(p.state))S.arrival=''
+    else if(p.state==='home')S.arrival='welcome'
+    else if(p.state==='not_home'||S.location==='home')S.arrival='leave'
+    S.location=p.state
+  }
+  refresh(){if(this.m)statistics(this.hass,this.m,()=>this.queue())}
+  resize(){
+    const wide=!this.narrow&&this.clientWidth>=900
+    if(wide!==this.wide){this.wide=wide;this.app.classList.toggle('wide',wide);this.queue()}
+  }
+  routePage(){
+    if(!this.m)return
+    const {S,C}=this.m
+    let [page,id]=this.path.split(/[?#]/)[0].split('/').filter(Boolean)
+    if(!page)page=history.state?.hausPage||C.startbildschirm
+    if(!['puls','raeume','energie','grundriss'].includes(page))page='puls'
+    S.page=page
+    if(id)S.room=C.rooms.find(r=>r.id===id)||S.room
+    this.close();this.queue()
+  }
+  go(page,id){
+    const path=page==='puls'?'':'/'+page+(id?'/'+encodeURIComponent(id):'')
+    history.pushState(null,'','/'+(this.options.url_path||'haus')+path)
+    if(!path)history.replaceState({hausPage:'puls'},'')
+    this.path=path;this.routePage()
+    window.dispatchEvent(new CustomEvent('location-changed'))
+  }
+  move(step){
+    const {C,S}=this.m
+    if(!S.room)return
+    const next=C.rooms[(C.rooms.indexOf(S.room)+step+C.rooms.length)%C.rooms.length]
+    this.direction=step;this.go('raeume',next.id)
+  }
+  queue(){
+    if(!this.frame&&this.isConnected)this.frame=requestAnimationFrame(()=>{
+      this.frame=0
+      if(this.m&&!this.dragging&&!document.hidden)this.draw()
+    })
+  }
+  draw(){
+    const {S,C,esc}=this.m,p=S.page
+    const both=this.wide&&['raeume','puls'].includes(p)
+    this.app.dataset.page=p
+    this.app.classList.toggle('lost',!S.online)
+    this.$('.banner').textContent=this.localize?'Disconnected':'Keine Verbindung'
+    const colors=C.palette[p]||C.palette.raeume
+    colors.forEach((value,i)=>this.app.style.setProperty('--sky'+i,value))
+    const main=this.$('main')
+    const key=(both?'both':p)+(p==='raeume'||both?S.room?.id:'')
+    const oldKey=main.dataset.key
+    const content=both?this.puls()+this.rooms():p==='puls'?this.puls():p==='raeume'?this.rooms():p==='energie'?this.energy():floorPlan(this.m)
+    const previous=this.$('.notice')
+    if(previous&&!content.includes('class="glass notice"')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const clone=previous.cloneNode(true),b=previous.getBoundingClientRect(),a=this.getBoundingClientRect()
+      clone.inert=true
+      clone.style.cssText='position:absolute;z-index:3;left:'+(b.x-a.x)+'px;top:'+(b.y-a.y)+'px;width:'+b.width+'px'
+      this.app.append(clone)
+      clone.animate([{opacity:1},{opacity:0,transform:'scale(.78)'}],{duration:260}).finished.then(()=>clone.remove())
+    }
+    render(main,content,this.localize)
+    if(oldKey!==key){
+      main.dataset.key=key
+      const target=this.$('.room')||main
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)target.animate([{opacity:.25,transform:this.direction?'translateX('+this.direction*50+'%)':'scale(.965)'},{opacity:1,transform:'none'}],{duration:300,easing:'ease-out'})
+      this.direction=0
+    }
+    if(S.plan&&p==='grundriss')for(const el of main.querySelectorAll('g path')){
+      const b=el.getBBox(),t=el.nextElementSibling
+      t.setAttribute('x',b.x+b.width/2);t.setAttribute('y',b.y+b.height/2);t.firstElementChild.setAttribute('x',b.x+b.width/2)
+    }
+    render(this.$('.dock'),'<nav class="glass">'+['puls','raeume','energie'].map((tab,i)=>btn(tab,icon(['house','rooms','bolt'][i])+['Puls','Räume','Energie'][i],'',tab===p||p==='grundriss'&&i===1?'selected':'')).join('')+'</nav>'+btn('scenes',icon('spark',26),'Szenen','glass sparkle'),this.localize)
+    if(this.detail)render(this.$('dialog'),details(this,...this.detail),this.localize)
+  }
+  emit(type,detail){this.dispatchEvent(new CustomEvent(type,{detail,bubbles:true,composed:true}))}
+  haptic(kind){this.emit('haptic',kind)}
+  toast(text){
+    const el=this.$('.toast')
+    el.textContent=this.localize?english(text):text
+    clearTimeout(this.message);this.message=setTimeout(()=>el.textContent='',3000)
+  }
+  shake(){
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.$('main').animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],240)
+  }
+  close(){
+    this.detail=null;this.$('dialog').close()
+    this.$('.scenes').replaceChildren();this.app.classList.remove('expanded')
+  }
+  show(key,id){
+    this.detail=[key,id]
+    const dialog=this.$('dialog')
+    render(dialog,details(this,key,id),this.localize)
+    if(!dialog.open)dialog.showModal()
+  }
+  tap(id){
+    const k=this.m.kind(id)
+    if(k==='fan')this.show('fan',id)
+    else if(['cover','climate'].includes(k))this.action('info:'+id)
+    else this.ops.toggle(id)
+  }
+  secure(id){
+    if(this.m.S.draft[id])return
+    this.ops.secure(id)
+  }
+  color(data){this.ops.act(this.detail[1],'turn_on',data,'on',data)}
+  wheel(el,e){
+    const b=el.getBoundingClientRect(),x=e.clientX-b.x-b.width/2,y=e.clientY-b.y-b.height/2
+    this.color({hs_color:[(Math.atan2(y,x)*180/Math.PI+450)%360,Math.min(100,Math.hypot(x,y)*200/b.width)]})
+  }
+  action(value){
+    if(value==='menu')return this.emit('hass-toggle-menu')
+    if(!this.m)return
+    const {S,C,name,esc,attr}=this.m
+    const [key,id]=value.split(':')
+    switch(key){
+      case 'puls':case 'energie':return this.go(key)
+      case 'raeume':return this.go(key,S.room?.id)
+      case 'room':return this.go('raeume',id)
+      case 'next':case 'prev':return this.move(key==='next'?1:-1)
+      case 'plan':return this.go('grundriss')
+      case 'toggle':return this.ops.toggle(id)
+      case 'info':this.close();return S.demo?this.show('info',id):this.emit('hass-more-info',{entityId:id})
+      case 'close':return this.close()
+      case 'scenes':{
+        if(this.app.classList.contains('expanded'))return this.close()
+        this.haptic('light');this.app.classList.add('expanded')
+        const items=Object.entries(C.scenes)
+        this.$('.scenes').innerHTML=btn('close','','Schließen','shade')+'<aside>'+items.map(([label,entity],i)=>
+          '<button class="glass tint pill" data-action="scene:'+i+'" style="--c:'+C.palette.scenes[i%4]+';animation-delay:'+((items.length-i-1)*40)+'ms">'+(S.demo?(this.localize?english(label):esc(label)):name(entity))+'</button>').join('')+(items.length?'':btn('close',this.localize?'No scenes':'Keine Szenen','','glass pill'))+'</aside>'
+        return
+      }
+      case 'scene':this.close();return this.ops.scene(Object.keys(C.scenes)[+id])
+      case 'welcome':return this.ops.act(C.hall,'turn_on',{},'on',{},0,()=>{S.arrival='';S.dismissed=S.entities[C.person]?.last_changed})
+      case 'timer':return this.ops.act(C.timer,+id?'start':'cancel',+id?{duration:+id*60}:{},+id?'active':'idle')
+      case 'fan':{
+        const fan=this.detail[1]||C.fan
+        const data=+id?{preset_mode:(attr(fan).preset_modes||C.stages)[+id-1]}:{}
+        return this.ops.act(fan,+id?'turn_on':'turn_off',data,+id?'on':'off',data)
+      }
+      case 'detail':return id==='fan'?this.show(id,C.fan):this.show(id)
+      default:return this.show(key,id)
+    }
+  }
+}
+if(!customElements.get('haus-panel'))customElements.define('haus-panel',HausPanel)

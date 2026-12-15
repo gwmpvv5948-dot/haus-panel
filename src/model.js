@@ -1,0 +1,36 @@
+export function model(C){
+const devices = r => [...r.lights,r.cover,r.climate,...r.extras].filter(Boolean)
+const lights = [...new Set([...C.rooms.flatMap(r=>r.lights),C.hall].filter(Boolean))]
+const contacts = [...new Set([...(C.windows||C.rooms.flatMap(r=>r.contacts)),...(C.watched||[C.door,C.garage])].filter(Boolean))]
+const all = [...new Set([...C.rooms.flatMap(devices),...lights,...C.locks,...contacts,C.alarm].filter(Boolean))]
+const S = {entities:{},draft:{},online:false,page:'puls',room:C.rooms[0],years:{},arrival:'',last:{},demo:false}
+const entity = id => S.draft[id] ?? S.entities[id] ?? {}
+const state = id => entity(id).state
+const attr = id => entity(id).attributes ?? {}
+const missing = id => !state(id)||['unavailable','unknown'].includes(state(id))
+const num = id => Number(state(id))
+const raw=id=>num(id)*(attr(id).unit_of_measurement==='kW'?1000:1)
+const watts=id=>{
+  if(id===C.house&&id==='@house'){
+    const a=watts(C.solar),b=watts(C.grid),c=watts(C.charge)
+    return Number.isFinite(b)?b+(a||0)-(c||0):NaN
+  }
+  const key=id===C.grid?'grid':id===C.charge?'charge':id===C.solar?'solar':null
+  const sources=C.rates?.[key]
+  return sources?.length?sources.reduce((sum,[sensor,sign])=>sum+raw(sensor)*sign,0):raw(id)
+}
+const fmt = (n,d=0,u='') => Number.isFinite(n)?n.toLocaleString(S.locale||'de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})+(u?' '+u:''):'–'
+const esc = text => String(text??'').replace(/[<>&"']/g,k=>'&#'+k.charCodeAt(0)+';')
+const name = id => esc(C.names[id]||attr(id).friendly_name||id?.split('.')[1]?.replaceAll('_',' '))
+const kind = id => id?.split('.')[0]
+const clamp = (n,a=0,b=100)=>Math.min(b,Math.max(a,n))
+const level = id => kind(id)==='climate' ? attr(id).temperature??20 : kind(id)==='cover' ? attr(id).current_position??(state(id)==='open'?100:0) : state(id)==='on'?Math.round((attr(id).brightness??255)/2.55):0
+const weather = ()=>({sunny:'sonnig',cloudy:'bewölkt',partlycloudy:'leicht bewölkt',rainy:'Regen',pouring:'Starkregen','clear-night':'klar',snowy:'Schnee',fog:'Nebel',lightning:'Gewitter','lightning-rainy':'Gewitter'})[state(C.weather)]||'Wetter'
+const rain = ()=>['rainy','pouring','lightning-rainy'].includes(state(C.weather))
+const totals = ([pv,out,net])=>{
+  const use=net+pv-out
+  return {values:[pv,use,out,net],autark:use>0?100*(1-net/use):NaN,own:pv>0?100*(1-out/pv):NaN}
+}
+const monitored=new Set([...all,...(C.suggestions||[]),...Object.values(C.rates||{}).flat().map(x=>x[0]),...C.rooms.flatMap(r=>[r.temp,r.humidity,r.co2]),...C.circuits,...C.meters,...Object.values(C.scenes),...Object.values(C).filter(v=>typeof v==='string'&&v.includes('.'))].filter(Boolean))
+return {C,S,devices,lights,contacts,all,entity,state,attr,missing,num,watts,fmt,esc,name,kind,clamp,level,weather,rain,totals,monitored}
+}

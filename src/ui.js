@@ -1,0 +1,22 @@
+const paths={
+ menu:"M3 6h18M3 12h18M3 18h18",
+ house:'M3 11 12 3l9 8v10h-6v-7H9v7H3z',
+ rooms:'M6 4h8q2 0 2 2v12q0 2-2 2H6q-2 0-2-2V6q0-2 2-2 M20 6v12',
+ bolt:'M14 2 4 14h7l-1 8 10-13h-7z',
+ bulb:'M9 17c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9z M9 20h6m-5 3h4',
+ temp:'M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0 M12 11v6',
+ lock:'M6 10h12q2 0 2 2v8H4v-8q0-2 2-2 M8 10V7a4 4 0 0 1 8 0v3',
+ open:'M6 10h12q2 0 2 2v8H4v-8q0-2 2-2 M8 10V7a4 4 0 0 1 8 0',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+ cloud:'M6 18a4 4 0 0 1-1-8 7 7 0 0 1 14 0 4 4 0 0 1-1 8z',
+ spark:'M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9zM19 2v6m-3-3h6m-2 11v5m-2.5-2.5h5',
+ moon:'M19 16A10 10 0 0 1 8 3a9.5 9.5 0 1 0 11 13z',
+ plan:'M3 3h18v18H3zM12 3v10H3m9-4h9m-6 4v8',
+ tune:'M3 7h6m4 0h8M3 17h10m4 0h4M9 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0m4 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ play:'M7 4v16l13-8z',pause:'M7 5h2v14H7zM15 5h2v14h-2z',
+ alert:'M12 8v5m0 3v.2M12 2a10 10 0 1 0 .01 0',
+ power:'M12 2v10M6 6a9 9 0 1 0 12 0',music:'M9 18V6l11-3v13M9 18a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3',
+ next:'m9 6 6 6-6 6',prev:'m15 6-6 6 6 6',close:'M6 6l12 12M6 18 18 6'
+}
+export const icon=(key,size=22)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${['moon','pause','play','cloud'].includes(key)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
+export const btn=(action,text,label='',cls='')=>`<button class="${cls}" data-action="${action}" ${label?'aria-label="'+label+'"':''}>${text}</button>`
