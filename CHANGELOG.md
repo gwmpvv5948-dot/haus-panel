@@ -1,3 +1,9 @@
+## v0.2.1
+
+- Geräte, Räume und Zugangskontakte aus HAUS-OPS übernehmen
+- Offline-Hinweise im Haus-Puls auf Sicherheitsgeräte begrenzen, wenn die HAUS-OPS-Geräteauswahl aktiv ist
+- Live-Leistungen aus dem Strommanager einschließlich Vorzeichen, Wallbox und Aktualitätsprüfung verwenden
+
 ## v0.2.0
 
 - Gelbe Warnungen und rote Alarme aus HAUS-OPS im Haus-Puls mit Ursachen und Vorrang für Rot

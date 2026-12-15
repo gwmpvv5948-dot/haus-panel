@@ -1,3 +1,4 @@
+import { updateReports } from './power.js'
 import { alarmMonitor } from './alarms.js'
 import C from './config.js'
 import { model } from './model.js'
@@ -114,6 +115,7 @@ export class HausPanel extends HTMLElement {
     this.clock = setInterval(() => {
       if (!document.hidden) {
         this.presence()
+        if (this.m?.C.live?.entry) updateReports(this.hass, this.m.C.live).then(() => this.queue())
         this.queue()
       }
     }, 30000)

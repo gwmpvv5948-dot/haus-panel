@@ -38,7 +38,9 @@ export function roomView({
         ? C.palette.heat
         : C.palette.music
     const label = blind
-      ? 'Rollo offen'
+      ? C.names[id]
+        ? name(id)
+        : 'Rollo offen'
       : heat
         ? 'Soll · ↔'
         : music

@@ -51,7 +51,11 @@ export function pulseView({
     if (num(C.water) > C.waterLimit)
       add('Wasserverbrauch ungewöhnlich', 'water', fmt(num(C.water), 1, 'l/min'))
     if (num(C.car) < C.carLimit) add('Tesla-Akku niedrig', 'car', fmt(num(C.car), 0, '%'))
-    for (const id of all.filter((id) => state(id) === 'unavailable')) {
+    for (const id of all.filter((id) =>
+      C.curated
+        ? missing(id) && (contacts.includes(id) || C.locks.includes(id) || id === C.alarm)
+        : state(id) === 'unavailable',
+    )) {
       const r = C.rooms.find((r) =>
         [...r.extras, ...r.lights, r.climate, r.cover, ...r.contacts].includes(id),
       )
@@ -102,9 +106,8 @@ export function pulseView({
   function puls() {
     const hr = new Date().getHours(),
       evening = state(C.sun) === 'below_horizon'
-    const temps = C.rooms
-      .filter((r) => !r.outside)
-      .map((r) => num(r.temp))
+    const temps = [...new Set(C.rooms.filter((r) => !r.outside).map((r) => r.temp))]
+      .map(num)
       .filter(Number.isFinite)
     const avg = temps.reduce((a, b) => a + b, 0) / temps.length
     const list = risks(),
@@ -145,7 +148,7 @@ export function pulseView({
     ${count ? `<small>${count} Hinweis${count > 1 ? 'e' : ''} offen</small>` : ''}</div>
     ${evening ? light : heat}${evening ? heat : light}
     ${orb('energie', 'bolt', fmt(watts(C.house), 0, 'W'), 'Energie')}
-    ${orb('security', C.locks.every((id) => state(id) === 'locked') ? 'lock' : 'open', contacts.length + C.locks.length ? secure + '/' + (contacts.length + C.locks.length) : '–', 'Sicherheit')}</div>
+    ${orb('security', secure === contacts.length + C.locks.length ? 'lock' : 'open', contacts.length + C.locks.length ? secure + '/' + (contacts.length + C.locks.length) : '–', 'Sicherheit')}</div>
     ${count ? '<h3>Braucht dich</h3>' + rows.map(alarms?.card || String).join('') + list.map(notice).join('') : ''}
     ${player()}${automation()}
     ${btn('details', 'Weitere Bereiche ' + icon('next', 16), '', 'more')}

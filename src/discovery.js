@@ -1,3 +1,5 @@
+import { applyProfile } from './profile.js'
+import { pilot, sources } from './power.js'
 import { readOps, alarmConfig, airBindings } from './alarms.js'
 import base from './config.js'
 
@@ -49,9 +51,9 @@ export async function discover(hass, options) {
     ws('energy/get_prefs').catch(() => ({})),
     readOps(hass),
   ])
-  return configure(hass, options, areas, devices, registry, prefs, ops)
+  return configure(hass, options, areas, devices, registry, prefs, ops, await pilot(hass, registry))
 }
-export function configure(hass, o, areas, devices, registry, prefs, ops) {
+export function configure(hass, o, areas, devices, registry, prefs, ops, status) {
   const states = hass.states
   const devicesById = new Map(devices.map((x) => [x.id, x]))
   const ids = registry.filter(
@@ -113,7 +115,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops) {
   const person = Object.keys(states).find(
     (id) => id.startsWith('person.') && hass.user?.id && states[id].attributes.user_id === hass.user.id,
   )
-  return {
+  const config = {
     ...base,
     ...o,
     ops: {
@@ -149,6 +151,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops) {
     solar: o.solar || '@solar',
     house: o.house || '@house',
   }
+  return sources(applyProfile(config, ops?.profile, o, ids, area, states), ops?.profile, o, status)
 }
 export async function loadPlan(file, rooms) {
   if (!file) return

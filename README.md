@@ -31,6 +31,12 @@ In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. F�
 
 ![Wanddisplay im Demo-Modus](https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/wand.png)
 
+## Zuordnung aus HAUS-OPS und Strommanager
+
+Mit gespeicherter Lichtauswahl übernimmt Haus Panel Leuchten einschließlich Lichtschaltern, Rollos, Raumklima, Schalter und Lautsprecher aus HAUS-OPS. Die Zugangsliste bestimmt die Sicherheitsanzeige. Manuell gewählte Kontakte und Schlösser haben Vorrang. Offline-Zustände erscheinen an den Gerätekacheln, Sicherheitsausfälle zusätzlich im Haus-Puls. Bei doppelt belegten Thermostaten wird nur eine eindeutige Raumzuordnung über das Kürzel verwendet.
+
+Mit Zugriff auf den Strommanager berechnet das Panel die aktuelle PV-Leistung aus Dach, Garage und Schuppen. Der Hausverbrauch ergibt sich aus der Wechselrichterleistung auf der AC-Seite plus Garage und Schuppen plus Netzbezug bzw. abzüglich Einspeisung und abzüglich Wallbox. Bei veralteten Messungen fehlt der betroffene Wert. Ohne Zugriff verwendet das Panel die Leistungssensoren aus HAUS-OPS oder Home Assistant. Die Zuordnungen bleiben in der jeweiligen Installation.
+
 ## HAUS-OPS im Haus-Puls
 
 <img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/alarme.png" width="300" alt="Haus-Puls mit rotem und gelbem Beispielalarm">

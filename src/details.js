@@ -1,3 +1,4 @@
+import pkg from '../package.json' with { type: 'json' }
 import { btn, icon } from './ui.js'
 export function details(host, key, id) {
   const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
@@ -68,7 +69,7 @@ export function details(host, key, id) {
               .join('')
           : '') +
         '<p>ⓘ Haus Panel · v' +
-        esc(host.options.version || '0.2.0') +
+        esc(pkg.version) +
         (S.demo ? ' · Demo' : '') +
         '</p>'
       break
@@ -115,7 +116,7 @@ export function details(host, key, id) {
       body = C.rooms
         .map((r) => {
           const list = devices(r).filter((k) =>
-            key === 'heat' ? kind(k) === 'climate' : ['cover', 'light'].includes(kind(k)),
+            key === 'heat' ? kind(k) === 'climate' : kind(k) === 'cover' || r.lights.includes(k),
           )
           return list.length
             ? '<h3>' + esc(r.name) + '</h3><div class="grid">' + list.map(host.tile).join('') + '</div>'

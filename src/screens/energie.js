@@ -76,7 +76,7 @@ export function energyView({ C, S, num, watts, fmt, weather, name, esc, clamp })
       pv = watts(C.solar),
       charge = watts(C.charge) * C.chargeSign,
       ev = watts(C.ev)
-    const power = (n) => fmt(Math.abs(n) / 1000, 1, 'kW')
+    const power = (n) => fmt(Math.abs(n) / 1000, 2, 'kW')
     const now = new Date(),
       peak = Math.max(0.01, ...(S.curve || []))
     const minute = (now.getHours() + now.getMinutes() / 60) * 13
@@ -95,8 +95,8 @@ export function energyView({ C, S, num, watts, fmt, weather, name, esc, clamp })
     <div class="glass node sun ${pv > 0 ? 'glow' : ''}">${icon('sun')}<strong>${power(pv)}</strong><small>Solar</small></div>
     <div class="glass node home">${icon('house')}<strong>${power(watts(C.house))}</strong><small>Haus</small></div>
     <div class="glass node battery"><i style="transform:scaleY(${clamp(num(C.battery) || 0) / 100})"></i><strong>${fmt(num(C.battery), 0, '%')}</strong><small>Akku ${charge > 0 ? '+' : charge < 0 ? '−' : ''}${power(charge)}</small></div>
-    <div class="glass node net"><strong>${power(grid)}</strong><small>${grid < 0 ? 'Einspeisung' : 'Netzbezug'}</small><small class="green">${grid < 0 ? '+' : ''}${fmt((-grid * (grid < 0 ? C.sell : C.buy)) / 1000, 2, '€/h')}</small></div>
-    ${btn('car', '<b>Tesla ' + fmt(num(C.car), 0, '%') + '</b><small>' + (ev > 0 ? (grid > 0 ? 'lädt aus dem Netz' : 'lädt mit Sonne') : 'lädt nicht') + '</small>', '', 'glass node car')}
+    <div class="glass node net"><strong>${power(grid)}</strong><small>${!Number.isFinite(grid) ? 'Netz' : grid < 0 ? 'Einspeisung' : 'Netzbezug'}</small><small class="green">${grid < 0 ? '+' : ''}${fmt((-grid * (grid < 0 ? C.sell : C.buy)) / 1000, 2, '€/h')}</small></div>
+    ${btn('car', '<b>Tesla ' + (!Number.isFinite(num(C.car)) && Number.isFinite(C.live?.saved) && C.live.saved >= 0 && C.live.saved <= 100 ? fmt(C.live.saved, 0, '%') + ' (alt)' : fmt(num(C.car), 0, '%')) + '</b><small>' + (!Number.isFinite(ev) ? '–' : ev > 0 ? power(ev) : 'lädt nicht') + '</small>', '', 'glass node car')}
     </div>
     <article class="glass day"><header><small>Heute · kWh</small>${btn('years', 'Jahr ' + now.getFullYear() + ' ›')}</header>
     ${

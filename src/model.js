@@ -1,3 +1,4 @@
+import { reading } from './power.js'
 export function model(C) {
   const devices = (r) => [...r.lights, r.cover, r.climate, ...r.extras].filter(Boolean)
   const lights = [...new Set([...C.rooms.flatMap((r) => r.lights), C.hall].filter(Boolean))]
@@ -29,9 +30,22 @@ export function model(C) {
   const state = (id) => entity(id).state
   const attr = (id) => entity(id).attributes ?? {}
   const missing = (id) => !state(id) || ['unavailable', 'unknown'].includes(state(id))
-  const num = (id) => Number(state(id))
+  const num = (id) =>
+    C.live && id && (id === C.car || id === C.battery) && C.live.ids[id === C.car ? 'car' : 'battery']
+      ? reading(C.live, entity, id === C.car ? 'car' : 'battery')
+      : Number(state(id))
   const raw = (id) => num(id) * (attr(id).unit_of_measurement === 'kW' ? 1000 : 1)
   const watts = (id) => {
+    if (C.live && id) {
+      const k = ['house', 'solar', 'grid', 'charge', 'ev'].find((k) => C[k] === id)
+      if (
+        k &&
+        (C.live.ids[k] ||
+          (k === 'house' && C.live.entry) ||
+          (k === 'solar' && (C.live.ids.roof || C.live.ids.east)))
+      )
+        return reading(C.live, entity, k)
+    }
     if (id === C.house && id === '@house') {
       const a = watts(C.solar),
         b = watts(C.grid),
@@ -90,6 +104,7 @@ export function model(C) {
   const monitored = new Set(
     [
       ...all,
+      ...Object.values(C.live?.ids || {}),
       C.ops?.level,
       C.ops?.helper,
       ...(C.ops?.yellow || []),

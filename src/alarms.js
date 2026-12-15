@@ -29,7 +29,7 @@ export async function readOps(hass) {
       b = saved?.air_quality
     air = { ...air, ...a, ...b, thresholds: { ...air?.thresholds, ...a?.thresholds, ...b?.thresholds } }
   }
-  return { overview: ops.overview, yellow: ops.yellow_alerts, air }
+  return { profile: ops, overview: ops.overview, yellow: ops.yellow_alerts, air }
 }
 
 export function alarmConfig(states, options, ops = {}) {
