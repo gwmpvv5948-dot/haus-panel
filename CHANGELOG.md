@@ -1,3 +1,8 @@
+## v0.2.3
+
+- Mobile Ansicht am Bildschirm verankern und Ziehen über die Scrollgrenzen abfangen
+- Das Home Assistant-Menü auf schmalen Bildschirmen über Puls → Weitere Bereiche öffnen
+
 ## v0.2.2
 
 - Puls, Räume und Energie bleiben am unteren Bildschirmrand. Nur die Inhalte scrollen.

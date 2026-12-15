@@ -68,6 +68,9 @@ export function details(host, key, id) {
               )
               .join('')
           : '') +
+        (host.narrow
+          ? btn('menu', host.localize ? 'Home Assistant menu' : 'Home Assistant-Menü', '', 'chip')
+          : '') +
         '<p>ⓘ Haus Panel · v' +
         esc(pkg.version) +
         (S.demo ? ' · Demo' : '') +

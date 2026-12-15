@@ -1,3 +1,4 @@
+import { bindViewport } from './viewport.js'
 import { updateReports } from './power.js'
 import { alarmMonitor } from './alarms.js'
 import C from './config.js'
@@ -21,7 +22,6 @@ export class HausPanel extends HTMLElement {
     super()
     this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}</style><div class="app">
       <div class="sky"><i></i><i></i><i></i></div>
-      <div class="menu">${btn('menu', icon('menu'), 'Menü')}</div>
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
       <dialog class="glass" aria-labelledby="heading"></dialog><div class="toast" role="status"></div>
@@ -76,6 +76,7 @@ export class HausPanel extends HTMLElement {
   connectedCallback() {
     this.abort = new AbortController()
     const { signal } = this.abort
+    bindViewport(this, signal)
     bindGestures(this.shadowRoot, this, signal)
     bindAcknowledgement(this.shadowRoot, this, signal)
     this.shadowRoot.addEventListener(
@@ -310,7 +311,6 @@ export class HausPanel extends HTMLElement {
     this.alarms.remind(this.alarms.list())
     this.app.dataset.page = p
     this.app.classList.toggle('lost', !S.online)
-    this.$('.menu button').setAttribute('aria-label', this.localize ? 'Menu' : 'Menü')
     this.$('.banner').textContent = this.localize ? 'Disconnected' : 'Keine Verbindung'
     const colors = C.palette[p] || C.palette.raeume
     colors.forEach((value, i) => this.app.style.setProperty('--sky' + i, value))
@@ -465,7 +465,10 @@ export class HausPanel extends HTMLElement {
     })
   }
   action(value) {
-    if (value === 'menu') return this.emit('hass-toggle-menu')
+    if (value === 'menu') {
+      this.close()
+      return this.emit('hass-toggle-menu')
+    }
     if (!this.m) return
     const { S, C, name, esc, attr } = this.m
     const [key, id] = value.split(':')
