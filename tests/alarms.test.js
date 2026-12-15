@@ -1,0 +1,130 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { alarmConfig, alarmMonitor, readOps, airBindings } from '../src/alarms.js'
+import { model } from '../src/model.js'
+import { actions } from '../src/actions.js'
+import { pulseView } from '../src/screens/puls.js'
+import C from '../src/config.js'
+
+const {
+  level,
+  helper,
+  yellow: [alert],
+} = C.ops
+function fixture() {
+  const m = model(C),
+    calls = [],
+    signals = []
+  const host = {
+    toast() {},
+    queue() {},
+    shake() {},
+    haptic() {},
+    beep(red) {
+      signals.push(red)
+    },
+    hass: {
+      async callService(...args) {
+        calls.push(args)
+      },
+    },
+  }
+  m.S.online = true
+  m.S.lang = 'de'
+  const live = m.S.entities
+  live[level] = { state: 'rot', attributes: { ursachen: ['<test>'] } }
+  live[helper] = { state: 'off' }
+  live[alert] = { state: 'on', attributes: { friendly_name: 'Test' }, last_changed: 'a' }
+  host.ops = actions(m, host)
+  const monitor = (m.alarms = alarmMonitor(m, host))
+  const send = (id, state) => {
+    live[id] = { state }
+    host.ops.ack(id, live[id])
+  }
+  return { m, live, monitor, calls, signals, send, host }
+}
+test('uses saved HAUS-OPS entity names and explicit selections, filters non-alerts', async () => {
+  const saved = {
+    overview: { alarm: 'sensor.haus', acknowledged: 'input_boolean.ack' },
+    yellow_alerts: ['alert.a', 'alert.a', 'light.bad'],
+  }
+  const mappings = await readOps({
+    callWS: async (req) => {
+      assert.equal(req.key, 'haus_ops.entities')
+      return { value: saved }
+    },
+  })
+  const auto = alarmConfig({}, {}, mappings)
+  assert.equal(auto.level, 'sensor.haus')
+  assert.equal(auto.helper, 'input_boolean.ack')
+  assert.deepEqual(auto.yellow, ['alert.a'])
+  assert.deepEqual(alarmConfig({}, { ops_yellow: ['alert.b'] }, mappings).yellow, ['alert.b'])
+  assert.deepEqual(alarmConfig({ 'alert.c_gelb': {} }, {}, {}).yellow, ['alert.c_gelb'])
+})
+test('red takes priority, escapes causes, acknowledges helper, clears only with level', async () => {
+  const { monitor, m, calls, send, signals } = fixture()
+  const { puls } = pulseView(m)
+  assert.match(puls(), /tint alarm/)
+  assert.match(puls(), /&#60;test&#62;/)
+  monitor.remind(monitor.list())
+  monitor.dispose()
+  assert.deepEqual(signals, [true])
+  monitor.command(monitor.list()[0].record.token, true)
+  assert.equal(monitor.list()[0].pending, true)
+  await Promise.resolve()
+  send(helper, 'on')
+  assert.deepEqual(calls, [['input_boolean', 'turn_on', { entity_id: helper }]])
+  assert.equal(monitor.list()[0].acknowledged, true)
+  assert.match(puls(), /tint alarm quiet/)
+  send(level, 'normal')
+  assert.match(puls(), /tint yellow/)
+})
+test('mute expires and does not apply to a new episode; yellow off stays until idle', async () => {
+  const { monitor, calls, send, live } = fixture()
+  send(level, 'normal')
+  const key = monitor.list()[0].record.token
+  monitor.command(key, false)
+  assert.equal(monitor.list()[0].muted, true)
+  assert.equal(monitor.list(Date.now() + 1800001)[0].muted, false)
+  live[alert].last_changed = 'b'
+  assert.equal(monitor.list()[0].muted, false)
+  monitor.command(key, true)
+  assert.equal(calls.length, 0)
+  monitor.command(monitor.list()[0].record.token, true)
+  await Promise.resolve()
+  send(alert, 'off')
+  assert.deepEqual(calls, [['alert', 'turn_off', { entity_id: alert }]])
+  assert.equal(monitor.list()[0].acknowledged, true)
+  send(alert, 'idle')
+  assert.deepEqual(monitor.list(), [])
+})
+test('without helper acknowledgement is local and reset on a new red alarm', () => {
+  const { monitor, live, send, calls } = fixture()
+  delete live[helper]
+  monitor.command(monitor.list()[0].record.token, true)
+  assert.equal(monitor.list()[0].acknowledged, true)
+  send(level, 'normal')
+  monitor.list()
+  send(level, 'rot')
+  assert.equal(monitor.list()[0].acknowledged, false)
+  assert.equal(calls.length, 0)
+})
+test('critical indoor warning follows HAUS-OPS reference room threshold', () => {
+  const air = airBindings(
+    {
+      thresholds: { co2: [0, 500, 700, 1000, 1500, 2500] },
+      rooms: [{ name: 'Office', co2: 'sensor.test' }],
+      referenceRoom: 'Office',
+    },
+    {},
+    [],
+    new Map(),
+    [],
+  )
+  const m = model({ ...C, ops: { ...C.ops, air } })
+  const monitor = alarmMonitor(m, {})
+  m.S.entities['sensor.test'] = { state: '1500' }
+  assert.equal(monitor.list().length, 0)
+  m.S.entities['sensor.test'].state = '1501'
+  assert.equal(monitor.list()[0].id, 'air')
+})

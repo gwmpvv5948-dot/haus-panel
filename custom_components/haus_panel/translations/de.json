@@ -56,7 +56,10 @@
           "startbildschirm": "Startbildschirm",
           "svg": "SVG-Pfad unter /config/www/",
           "leistungsmodus": "Leistungsmodus",
-          "demo": "Demo mit Beispieldaten"
+          "demo": "Demo mit Beispieldaten",
+          "ops_level": "HAUS-OPS · Alarmstufe (optional)",
+          "ops_ack": "HAUS-OPS · Quittier-Helfer für Rot (optional)",
+          "ops_yellow": "HAUS-OPS · Gelbe Warnungen (leer für automatische Übernahme)"
         }
       }
     },

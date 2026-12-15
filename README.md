@@ -31,6 +31,17 @@ In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. F�
 
 ![Wanddisplay im Demo-Modus](https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/wand.png)
 
+## HAUS-OPS im Haus-Puls
+
+<img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/alarme.png" width="300" alt="Haus-Puls mit rotem und gelbem Beispielalarm">
+
+Das Panel liest beim Öffnen die gespeicherten HAUS-OPS-Zuordnungen und ersatzweise die YAML-Einstellungen. Nach Änderungen dort die Seite neu laden. Unter **Konfigurieren** lassen sich Alarmstufe, Quittier-Helfer und gelbe Alerts bei Bedarf manuell zuordnen. Ohne hinterlegte Zuordnung verwendet das Panel `sensor.alarmstufe`, `input_boolean.alarm_quittiert` und vorhandene `alert.*_gelb`. Eine in HAUS-OPS ausdrücklich leere Liste bleibt leer.
+
+- **Gelb** zeigt die ausgewählten Alerts. Zum Quittieren 1,2 Sekunden halten (auch per Leertaste oder Eingabe). `alert.turn_off` quittiert die Warnung in Home Assistant. Sie bleibt bis `idle` sichtbar. Die im Browser berechnete kritische Innenluftwarnung und eine ältere gelbe Sammelstufe werden lokal quittiert.
+- **Rot** hat Vorrang. Die Karte zeigt die Ursachen aus `ursachen`. Quittieren aktiviert den gemeinsamen Helfer. Seine Rücksetzung beim Ende der roten Alarmstufe übernimmt die HAUS-OPS-Automation. Ohne Helfer gilt die Quittierung nur im geöffneten Panel. Die rote Anzeige bleibt bis zum Ende der Ursache.
+- **Stumm 30 min** pausiert die Erinnerung für genau diese Meldung im geöffneten Haus Panel. Andere Geräte, die HAUS-OPS-Anzeige und Push-Nachrichten bleiben unverändert. Unter **Weitere Bereiche** lassen sich optionale Panel-Töne für die aktuelle Sitzung aktivieren (Rot alle 30 Sekunden, Gelb alle 60 Sekunden). Bei geschlossenem oder verborgenem Panel erfolgen keine Erinnerungen. Das Panel dient der Anzeige und Steuerung, die Alarmregeln laufen weiterhin in Home Assistant.
+- **Demo** unter Konfigurieren aktivieren und über **Weitere Bereiche → Demo** Gelb, Rot oder beide ausprobieren. Das verändert keine echten Entitäten.
+
 ## Daten und Fehlersuche
 
 Bereiche, Geräte und Sensor-Geräteklassen in Home Assistant pflegen. Die aktuelle Person muss mit dem HA-Benutzer verknüpft sein. Der optionale Timer startet einen HA-Timer. Eine Automation legt fest, was bei dessen Ablauf mit der Lüftung passiert.

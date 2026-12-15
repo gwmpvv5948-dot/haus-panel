@@ -17,6 +17,12 @@ const room = (id, name, floor, box, overrides = {}) => ({
 })
 const C = {
   demo: false,
+  ops: {
+    level: 'sensor.alarmstufe',
+    helper: 'input_boolean.alarm_quittiert',
+    yellow: ['alert.fenster_gelb'],
+  },
+
   leistungsmodus: false,
   ueberschuss_schwelle_w: 2000,
   startbildschirm: 'puls',

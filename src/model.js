@@ -90,6 +90,10 @@ export function model(C) {
   const monitored = new Set(
     [
       ...all,
+      C.ops?.level,
+      C.ops?.helper,
+      ...(C.ops?.yellow || []),
+      ...(C.ops?.air || []).flatMap((binding) => binding.sensors),
       ...(C.suggestions || []),
       ...Object.values(C.rates || {})
         .flat()

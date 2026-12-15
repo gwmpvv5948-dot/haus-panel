@@ -1,9 +1,10 @@
+import { alarmMonitor } from './alarms.js'
 import C from './config.js'
 import { model } from './model.js'
 import { discover, observe, loadPlan } from './discovery.js'
-import { demo } from './demo.js'
+import { demo, demoAlert } from './demo.js'
 import { actions } from './actions.js'
-import { bindGestures } from './gestures.js'
+import { bindGestures, bindAcknowledgement } from './gestures.js'
 import styles from './styles.js'
 import { icon, btn } from './ui.js'
 import { pulseView } from './screens/puls.js'
@@ -75,6 +76,7 @@ export class HausPanel extends HTMLElement {
     this.abort = new AbortController()
     const { signal } = this.abort
     bindGestures(this.shadowRoot, this, signal)
+    bindAcknowledgement(this.shadowRoot, this, signal)
     this.shadowRoot.addEventListener(
       'click',
       (e) => {
@@ -124,10 +126,14 @@ export class HausPanel extends HTMLElement {
   }
   disconnectedCallback() {
     this.generation++
+    this.audio?.close()
+    this.audio = null
+    this.tones = false
     this.abort.abort()
     this.observer.disconnect()
     this.unsub?.()
     this.ops?.dispose()
+    this.alarms?.dispose()
     clearInterval(this.clock)
     clearInterval(this.recorder)
     clearTimeout(this.message)
@@ -141,6 +147,7 @@ export class HausPanel extends HTMLElement {
       o = this.options
     this.unsub?.()
     this.ops?.dispose()
+    this.alarms?.dispose()
     this.close()
     this.m = null
     this.$('main').replaceChildren()
@@ -176,6 +183,7 @@ export class HausPanel extends HTMLElement {
     if (o.demo) demo(m)
     else this.unsub = observe(this.hass, () => this.init())
     this.ops = actions(m, this)
+    m.alarms = this.alarms = alarmMonitor(m, this)
     Object.assign(this, pulseView(m), roomView(m), energyView(m))
     this.app.classList.toggle('fast', !!config.leistungsmodus)
     for (const [key, value] of Object.entries(C.palette))
@@ -297,6 +305,7 @@ export class HausPanel extends HTMLElement {
     const { S, C, esc } = this.m,
       p = S.page
     const both = this.wide && ['raeume', 'puls'].includes(p)
+    this.alarms.remind(this.alarms.list())
     this.app.dataset.page = p
     this.app.classList.toggle('lost', !S.online)
     this.$('.menu button').setAttribute('aria-label', this.localize ? 'Menu' : 'Menü')
@@ -385,6 +394,21 @@ export class HausPanel extends HTMLElement {
   emit(type, detail) {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }))
   }
+  beep(red) {
+    if (!this.tones || !this.audio || document.hidden) return
+    const a = this.audio,
+      t = a.currentTime
+    const tone = a.createOscillator(),
+      gain = a.createGain()
+    tone.frequency.value = red ? 780 : 540
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(0.085, t + 0.025)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.48)
+    tone.connect(gain)
+    gain.connect(a.destination)
+    tone.start(t)
+    tone.stop(t + 0.5)
+  }
   haptic(kind) {
     this.emit('haptic', kind)
   }
@@ -444,6 +468,28 @@ export class HausPanel extends HTMLElement {
     const { S, C, name, esc, attr } = this.m
     const [key, id] = value.split(':')
     switch (key) {
+      case 'mute':
+        return this.alarms.command(id, false)
+      case 'demoAlert':
+        if (S.demo) {
+          demoAlert(this.m, id)
+          this.close()
+          this.go('puls')
+        }
+        return
+      case 'alarmTone':
+        if (!this.audio) {
+          try {
+            this.audio = new AudioContext()
+          } catch {
+            return this.toast('Audio unavailable')
+          }
+        }
+        this.audio.resume().catch(() => {})
+        this.tones = !this.tones
+        if (this.tones) this.beep(false)
+        this.queue()
+        return
       case 'puls':
       case 'energie':
         return this.go(key)

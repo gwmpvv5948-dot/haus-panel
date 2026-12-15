@@ -1,3 +1,4 @@
+import { readOps, alarmConfig, airBindings } from './alarms.js'
 import base from './config.js'
 
 export function energyConfig(prefs = {}) {
@@ -41,15 +42,16 @@ export function energyConfig(prefs = {}) {
 }
 export async function discover(hass, options) {
   const ws = (type) => hass.callWS({ type })
-  const [areas, devices, registry, prefs] = await Promise.all([
+  const [areas, devices, registry, prefs, ops] = await Promise.all([
     ws('config/area_registry/list'),
     ws('config/device_registry/list'),
     ws('config/entity_registry/list'),
     ws('energy/get_prefs').catch(() => ({})),
+    readOps(hass),
   ])
-  return configure(hass, options, areas, devices, registry, prefs)
+  return configure(hass, options, areas, devices, registry, prefs, ops)
 }
-export function configure(hass, o, areas, devices, registry, prefs) {
+export function configure(hass, o, areas, devices, registry, prefs, ops) {
   const states = hass.states
   const devicesById = new Map(devices.map((x) => [x.id, x]))
   const ids = registry.filter(
@@ -114,6 +116,10 @@ export function configure(hass, o, areas, devices, registry, prefs) {
   return {
     ...base,
     ...o,
+    ops: {
+      ...alarmConfig(states, o, ops),
+      air: airBindings(ops?.air, states, areas, devicesById, registry),
+    },
     rooms,
     person,
     watched,

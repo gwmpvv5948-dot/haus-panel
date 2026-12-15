@@ -56,7 +56,10 @@
           "startbildschirm": "Start screen",
           "svg": "SVG path under /config/www/",
           "leistungsmodus": "Performance mode",
-          "demo": "Demo with sample data"
+          "demo": "Demo with sample data",
+          "ops_level": "HAUS-OPS · Alarm level (optional)",
+          "ops_ack": "HAUS-OPS · Red acknowledgement helper (optional)",
+          "ops_yellow": "HAUS-OPS · Yellow warnings (empty for automatic import)"
         }
       }
     },

@@ -45,8 +45,30 @@ export function details(host, key, id) {
     case 'details':
       body =
         chips(['water', 'car', 'fan', 'circuits', 'security', 'lights', 'heat']) +
+        '<p>HAUS-OPS</p>' +
+        btn(
+          'alarmTone',
+          (host.localize ? 'Panel sounds' : 'Panel-Töne') + ' · ' + (host.tones ? 'An' : 'Aus'),
+          '',
+          'chip',
+        ) +
+        (S.demo
+          ? '<p>Demo</p>' +
+            ['yellow', 'red', 'both', 'normal']
+              .map((level, i) =>
+                btn(
+                  'demoAlert:' + level,
+                  (host.localize
+                    ? ['Yellow', 'Red', 'Both', 'Reset']
+                    : ['Gelb', 'Rot', 'Beide', 'Zurücksetzen'])[i],
+                  '',
+                  'chip',
+                ),
+              )
+              .join('')
+          : '') +
         '<p>ⓘ Haus Panel · v' +
-        esc(host.options.version || '0.1.0') +
+        esc(host.options.version || '0.2.0') +
         (S.demo ? ' · Demo' : '') +
         '</p>'
       break

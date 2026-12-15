@@ -1,5 +1,6 @@
 import { btn, icon } from '../ui.js'
 export function pulseView({
+  alarms,
   S,
   C,
   lights,
@@ -107,7 +108,23 @@ export function pulseView({
       .filter(Number.isFinite)
     const avg = temps.reduce((a, b) => a + b, 0) / temps.length
     const list = risks(),
-      alarm = state(C.alarm) === 'triggered'
+      rows = alarms?.list() || [],
+      count = list.length + rows.length
+    const alarm = state(C.alarm) === 'triggered' || rows.some((row) => row.severity === 'red')
+    const yellow = rows.some((row) => row.severity === 'yellow')
+    const quiet =
+      rows.length &&
+      state(C.alarm) !== 'triggered' &&
+      !rows.some((row) => row.fresh && (!alarm || row.severity === 'red'))
+    const status = alarm
+      ? 'Achtung'
+      : yellow
+        ? S.lang?.startsWith('de')
+          ? 'Warnung'
+          : 'Warning'
+        : count
+          ? 'Fast ruhig'
+          : 'Alles ruhig'
     const secure =
       contacts.filter((id) => state(id) === 'off').length +
       C.locks.filter((id) => state(id) === 'locked').length
@@ -124,12 +141,12 @@ export function pulseView({
     <header><div><small>${hr < 5 ? 'Gute Nacht' : hr < 11 ? 'Guten Morgen' : hr < 18 ? 'Guten Tag' : 'Guten Abend'}${S.first ? ', ' + esc(S.first) : ''}</small><h1>Zuhause</h1></div>
     ${btn('weather', icon(state(C.weather) === 'sunny' ? 'sun' : 'cloud', 17) + fmt(attr(C.weather).temperature, 1, '°C'), weather(), 'glass pill weather')}
     </header>
-    <div class="orbit"><div class="glass core ${alarm ? 'tint alarm' : ''}"><strong>${!S.online && !Object.keys(S.entities).length ? 'Verbinden …' : alarm ? 'Achtung' : list.length ? 'Fast ruhig' : 'Alles ruhig'}</strong>
-    ${list.length ? `<small>${list.length} Hinweis${list.length > 1 ? 'e' : ''} offen</small>` : ''}</div>
+    <div class="orbit"><div class="glass core ${alarm ? 'tint alarm' : yellow ? 'tint yellow' : ''} ${quiet ? 'quiet' : ''}" aria-live="polite"><strong>${!S.online && !Object.keys(S.entities).length ? 'Verbinden …' : status}</strong>
+    ${count ? `<small>${count} Hinweis${count > 1 ? 'e' : ''} offen</small>` : ''}</div>
     ${evening ? light : heat}${evening ? heat : light}
     ${orb('energie', 'bolt', fmt(watts(C.house), 0, 'W'), 'Energie')}
     ${orb('security', C.locks.every((id) => state(id) === 'locked') ? 'lock' : 'open', contacts.length + C.locks.length ? secure + '/' + (contacts.length + C.locks.length) : '–', 'Sicherheit')}</div>
-    ${list.length ? '<h3>Braucht dich</h3>' + list.map(notice).join('') : ''}
+    ${count ? '<h3>Braucht dich</h3>' + rows.map(alarms?.card || String).join('') + list.map(notice).join('') : ''}
     ${player()}${automation()}
     ${btn('details', 'Weitere Bereiche ' + icon('next', 16), '', 'more')}
   </section>`

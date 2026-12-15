@@ -195,3 +195,49 @@ export function bindGestures(root, host, signal) {
     }
   })
 }
+
+// A short tap must never acknowledge an alarm. Cancel if its episode changes.
+export function bindAcknowledgement(root, host, signal) {
+  let press
+  function cancel() {
+    if (!press) return
+    clearTimeout(press.timer)
+    press.animation?.cancel()
+    press = null
+  }
+  function start(button, pointer) {
+    if (!button || button.disabled || press) return
+    const token = button.dataset.ack
+    const animation = button.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 1200 })
+    const timer = setTimeout(() => {
+      cancel()
+      if (button.isConnected && button.dataset.ack === token && !document.hidden)
+        host.alarms?.command(token, true)
+    }, 1200)
+    press = { button, timer, pointer, animation }
+  }
+  const listen = (ev, fn) => root.addEventListener(ev, fn, { signal })
+  listen('pointerdown', (e) => {
+    const button = e.target.closest('[data-ack]')
+    if (!button || e.button !== 0) return
+    button.setPointerCapture(e.pointerId)
+    start(button, e.pointerId)
+  })
+  listen('pointermove', (e) => {
+    if (!press || press.pointer !== e.pointerId) return
+    const b = press.button.getBoundingClientRect()
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) cancel()
+  })
+  listen('keydown', (e) => {
+    if (e.target.matches('[data-ack]') && ['Enter', ' '].includes(e.key)) {
+      e.preventDefault()
+      if (!e.repeat) start(e.target)
+    }
+  })
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture', 'keyup']) listen(ev, cancel)
+  listen('focusout', (e) => {
+    if (press?.button === e.target) cancel()
+  })
+  window.addEventListener('blur', cancel, { signal })
+  signal.addEventListener('abort', cancel)
+}

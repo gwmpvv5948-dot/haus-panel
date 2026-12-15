@@ -105,6 +105,9 @@ class HausOptions(config_entries.OptionsFlow):
         entities("hall", "light")
         entities("next", "input_datetime")
         entities("alarm", "alarm_control_panel")
+        entities("ops_level", "sensor")
+        entities("ops_ack", "input_boolean")
+        entities("ops_yellow", "alert", True, [])
         sources = []
         if "energy" in self.hass.config.components:
             from homeassistant.components.energy.data import async_get_manager

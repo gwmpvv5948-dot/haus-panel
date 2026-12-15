@@ -49,3 +49,20 @@ export function demo({ S, C, all, kind, totals }) {
     S.years[new Date().getFullYear() - i] = totals([7900 - i * 461, 4490 - i * 319, 1210 + i * 131])
   S.online = true
 }
+
+export function demoAlert({ C, S }, level) {
+  if (!S.demo) return
+  const stamp = new Date().toISOString()
+  const red = level === 'red' || level === 'both'
+  S.entities[C.ops.level] = {
+    state: red ? 'rot' : 'normal',
+    last_changed: stamp,
+    attributes: { ursachen: red ? ['Garagentor nachts zu lange offen'] : [] },
+  }
+  S.entities[C.ops.helper] = { state: 'off', attributes: {} }
+  S.entities[C.ops.yellow[0]] = {
+    state: level === 'yellow' || level === 'both' ? 'on' : 'idle',
+    last_changed: stamp,
+    attributes: { friendly_name: 'Fenster bei Kälte zu lange offen' },
+  }
+}
