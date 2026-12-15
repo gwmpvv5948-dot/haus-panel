@@ -1,6 +1,8 @@
 {
   "domain": "haus_panel",
   "name": "Haus Panel",
+  "after_dependencies": ["energy"],
+  "categories": ["energy.meters_monitoring", "lighting", "climate"],
   "codeowners": ["@gwmpvv5948-dot"],
   "config_flow": true,
   "dependencies": ["http", "frontend", "panel_custom"],
