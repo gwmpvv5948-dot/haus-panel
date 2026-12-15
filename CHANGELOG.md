@@ -1,3 +1,7 @@
+## v0.2.2
+
+- Puls, Räume und Energie bleiben am unteren Bildschirmrand. Nur die Inhalte scrollen.
+
 ## v0.2.1
 
 - Geräte, Räume und Zugangskontakte aus HAUS-OPS übernehmen

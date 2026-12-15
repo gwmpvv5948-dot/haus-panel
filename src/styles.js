@@ -1,7 +1,7 @@
 export default `
-:host{display:block;height:100%;min-height:0;color-scheme:dark;--base:#0c0b19}
+:host{display:block;height:100vh;height:100dvh;max-height:100%;min-height:0;overflow:clip;color-scheme:dark;--base:#0c0b19}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-.app{position:relative;isolation:isolate;overflow:hidden;height:100%;background:var(--base);color:#fff;font:16px/1.2 -apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;--bottom:max(12px,env(safe-area-inset-bottom));--top:max(17px,env(safe-area-inset-top));--ease:cubic-bezier(.3,1.5,.5,1)}
+.app{display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;height:100%;background:var(--base);color:#fff;font:16px/1.2 -apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;--bottom:max(12px,env(safe-area-inset-bottom));--top:max(17px,env(safe-area-inset-top));--ease:cubic-bezier(.3,1.5,.5,1)}
 .app.narrow{--top:calc(44px + env(safe-area-inset-top))}
 button,input{font:inherit;color:inherit}
 button{border:none;background:none;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:pan-y}
@@ -37,14 +37,16 @@ background:linear-gradient(150deg,rgba(255,255,255,.20),rgba(255,255,255,.06) 50
 .glass.tint{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 70%,transparent),color-mix(in srgb,var(--c) 45%,transparent));box-shadow:var(--edge),0 0 22px color-mix(in srgb,var(--c) 40%,transparent)}
 .glass .glass,.wide .tile,.notice:nth-of-type(n+3),.expanded main .glass,.app:has(dialog[open]) main .glass,aside .glass:nth-child(n+5){backdrop-filter:none;-webkit-backdrop-filter:none}
 .pill{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 15px;border-radius:100px;font-size:15px;flex-shrink:0}
-main{height:100%;display:flex;justify-content:center;gap:24px;padding:var(--top) 0 calc(82px + var(--bottom));overflow:hidden}
-.page{width:min(100%,440px);padding:0 16px 14px;display:flex;flex-direction:column;gap:13px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;min-width:0}
+main{flex:1 1 0;min-height:0;display:flex;justify-content:center;gap:24px;padding:var(--top) 0 18px;overflow:clip}
+.page{min-height:0;width:min(100%,440px);padding:0 16px 14px;display:flex;flex-direction:column;gap:13px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;min-width:0}
 .page>*{flex-shrink:0}
 .page>header{padding:0 7px}
 .menu{display:none;position:absolute;top:env(safe-area-inset-top);left:14px;z-index:5}
 .menu button{width:42px;height:42px}
 .narrow .menu{display:block}
-.dock,.scenes aside{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);width:min(440px,100%);padding:0 16px;z-index:8;align-items:center;gap:10px}
+.dock{position:relative;flex:none;align-self:center;margin-bottom:var(--bottom)}
+.scenes aside{position:absolute;left:50%;transform:translateX(-50%)}
+.dock,.scenes aside{width:min(440px,100%);padding:0 16px;z-index:8;align-items:center;gap:10px}
 .dock:not([hidden]),nav{display:flex}
 nav.glass{flex:1;padding:5px;height:64px;border-radius:40px}
 nav button{flex:1;font-size:11px;gap:3px;flex-direction:column;border-radius:50px;opacity:.72}
@@ -116,7 +118,7 @@ nav .selected{background:#ffffff35;opacity:1}
 .pages i{width:5px;height:5px;border-radius:20px;background:#ffffff75}
 .pages .here{width:14px;background:white}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
-.room .grid{overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;flex:1;overscroll-behavior:contain;padding:2px 3px 12px}
+.room .grid{min-height:0;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;flex:1;overscroll-behavior:contain;padding:2px 3px 12px}
 @container (min-width:510px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (min-width:695px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tile{height:clamp(130px,18vh,162px);flex-direction:column;position:relative;align-items:flex-start;justify-content:flex-end;isolation:isolate;overflow:hidden;border-radius:28px;gap:2px;padding:15px;touch-action:pan-y;text-shadow:0 1px 5px #0003}
