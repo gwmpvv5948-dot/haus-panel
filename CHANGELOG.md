@@ -1,3 +1,7 @@
+## v0.2.4
+
+- Eigener iPhone-Startpunkt mit Haus-Symbol und direktem Aufruf von /haus im Web-App-Modus
+
 ## v0.2.3
 
 - Mobile Ansicht am Bildschirm verankern und Ziehen über die Scrollgrenzen abfangen

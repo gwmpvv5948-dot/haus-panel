@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100e20">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Haus">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="./home.png">
+  <link rel="manifest" href="./home.webmanifest">
+  <title>Haus</title>
+  <script>
+    if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
+      location.replace('/haus')
+    }
+  </script>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 10% 0%,#773e37,transparent 58%),radial-gradient(ellipse at 95% 55%,#38278c,transparent 65%),#100e20;color:white;font:17px/1.5 system-ui;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}
+    main{max-width:23rem}
+    img{display:block;border-radius:22%;box-shadow:0 12px 40px #0004}
+    h1{font-size:38px;letter-spacing:-1.5px;line-height:1.1;margin:24px 0}
+    ol{padding-left:1.4em}
+    li{padding:0 0 14px 6px}
+    a{display:block;border-radius:32px;text-align:center;padding:15px;background:#ffffff20;border:1px solid #ffffff50;text-decoration:none;color:white;font-weight:600}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="./home.png" alt="" width="84" height="84">
+    <h1>Haus auf deinem iPhone</h1>
+    <ol>
+      <li>Öffne diese Seite in Safari und tippe auf <b>Teilen</b>.</li>
+      <li>Wähle <b>Zu Home-Bildschirm hinzufügen</b>.</li>
+      <li>Aktiviere <b>Als Web-App öffnen</b> und tippe auf <b>Hinzufügen</b>.</li>
+    </ol>
+    <p>Starte danach <b>Haus</b> über das neue Symbol. Melde dich bei Bedarf bei Home Assistant an.</p>
+    <a href="/haus">Vorschau im Browser</a>
+  </main>
+</body>
+</html>

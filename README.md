@@ -20,6 +20,10 @@ Ein eigenes Panel für Home Assistant ab **2025.1**. Haus-Puls zeigt offene Hinw
 
 **Updates** über HACS → Aktualisieren installieren und Home Assistant neu starten. Die Integration versieht das Frontend automatisch mit der installierten Versionsnummer.
 
+## Als Web-App auf dem iPhone
+
+Bei Standardpfad `/haus` einmalig in Safari auf dem HA-Server `/haus_panel_files/home.html` aufrufen. Über **Teilen → Zu Home-Bildschirm hinzufügen** die Option **Als Web-App öffnen** aktivieren. Dann **Haus** vom Home-Bildschirm starten und bei Bedarf erneut anmelden. Die Startseite enthält keine Zugangsdaten. Die App benötigt eine Verbindung zum HA-Server. Bei einem lokalen Server ist sie nur im Heimnetz oder über einen eingerichteten Fernzugang erreichbar.
+
 ## Bedienung
 
 In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. Für ein Wanddisplay den gewählten Pfad (standardmäßig `/haus`) im Kiosk-Modus aufrufen. Ab 900 px verfügbarer Panelbreite erscheinen Puls und Räume nebeneinander. Der Leistungsmodus verzichtet auf Hintergrundunschärfe im Glas.

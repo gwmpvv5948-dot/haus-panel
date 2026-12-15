@@ -1,0 +1,12 @@
+{
+  "id": "/haus_panel_files/home.html",
+  "name": "Haus",
+  "short_name": "Haus",
+  "lang": "de",
+  "start_url": "/haus_panel_files/home.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#100e20",
+  "theme_color": "#100e20",
+  "icons": [{"src": "home.png", "sizes": "256x256", "type": "image/png"}]
+}
