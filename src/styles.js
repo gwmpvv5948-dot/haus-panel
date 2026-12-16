@@ -331,4 +331,36 @@ dialog.glass .forecast>div{padding-block:3px}
 .mini label.volume{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;font-size:17px;font-weight:600;color:white}
 .mini .volume output{font-size:32px;font-weight:750;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #0008}
 .mini .volume input{grid-column:1/-1;margin:0;accent-color:#70e7ff;touch-action:none}
+
+.room header button.open-air{display:block;width:100%;text-align:left;font-size:13px;min-height:44px;margin:-10px 0 -12px}
+.open-air small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:inherit}
+dialog.glass:has(.air){width:min(96%,440px);max-height:94dvh;padding:14px;background:radial-gradient(ellipse at 2% 5%,#ab6426bb,transparent 58%),radial-gradient(ellipse at 100% 58%,#7d305caa,transparent 55%),radial-gradient(ellipse at 0% 98%,#453aa1cc,transparent 65%),#191424ee}
+dialog:has(.air) h2{font-size:21px;white-space:normal;overflow-wrap:anywhere}
+dialog:has(.air) h2 small{display:block;font-size:13px;font-weight:500;letter-spacing:0}
+.air-chart .row:last-child span:nth-child(2){flex:none;text-align:right}
+.air-chart .row:last-child span:not(.badge,.album) b{display:inline}
+dialog:has(.air) .detail-body{margin-top:8px}
+.air{display:grid;gap:12px;font-variant-numeric:tabular-nums}
+.air small{font-size:12px;color:#fffd}
+.air-hero{position:relative;padding:14px 0}
+.air-hero>div{font-size:11px;letter-spacing:1.6px;font-weight:650}
+.air-hero svg{width:234px;margin:6px auto 0}
+.air-hero b{position:absolute;top:76px;left:0;right:0;font-size:36px;letter-spacing:-1px}
+.air-hero span{font-size:16px;letter-spacing:0}
+.air-hero strong{display:block;text-transform:capitalize;font-size:17px;letter-spacing:0}
+.air-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.air-metrics button{display:grid;justify-items:start;justify-content:stretch;gap:6px;text-align:left;padding:13px 8px;border-radius:20px;font-size:13px}
+.air-metrics span:before{content:'';display:inline-block;width:7px;height:7px;background:var(--ink);border-radius:100%;margin-right:4px}
+.air-metrics b{font-size:clamp(16px,5vw,21px);letter-spacing:-.7px;white-space:nowrap}
+.air-metrics small{font-size:11px;overflow-wrap:anywhere}
+.air-metrics [aria-pressed=true]{border-color:var(--ink);background:#ffffff24}
+.air-chart{padding:10px 13px 14px;min-width:0}
+.air-chart .row{gap:2px}
+.air-chart .row>div{display:flex;background:#130b2544;border-radius:24px;padding:3px}
+.air-chart button{font-size:13px;min-height:38px;border-radius:22px;padding:0 10px}
+.air-chart button[aria-pressed=true]{background:#ffffff38}
+.air-plot{width:100%;touch-action:pan-y;margin:7px 0}
+.air-chart .row:last-child{border-top:1px solid #fff2;padding-top:10px;font-size:14px}
+@media(max-height:760px){.air{gap:8px}.air-hero{padding:7px 0}.air-hero svg{width:180px}.air-hero b{top:52px;font-size:29px}.air-metrics button{padding:9px 6px}.air-plot{max-height:128px}}
+@media(max-width:370px){.air-metrics span:before{display:none}.air-metrics button{font-size:12px;padding-inline:5px}.air-chart button{padding:0 7px}}
 `

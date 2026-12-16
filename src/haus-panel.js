@@ -1,3 +1,4 @@
+import { loadClimate } from './room-climate.js'
 import { cancelVolume, slideVolume } from './volume.js'
 import { fetchForecast } from './forecast.js'
 import { firstRoom, volumes, radio } from './household.js'
@@ -111,6 +112,18 @@ export class HausPanel extends HTMLElement {
       },
       { signal },
     )
+    const inspectClimate = (e) => {
+      const plot = e.target.closest('.air-plot')
+      const view = this.climateView
+      if (!plot || !view?.series || (e.type === 'pointermove' && !e.buttons)) return
+      const { x } = new DOMPoint(e.clientX, e.clientY).matrixTransform(plot.getScreenCTM().inverse())
+      const last = view.series.values.length - 1
+      view.cursor = Math.max(0, Math.min(last, Math.round(((x - 8) * last) / 314)))
+      if (e.type === 'pointerdown') plot.setPointerCapture(e.pointerId)
+      this.queue()
+    }
+    for (const event of ['pointerdown', 'pointermove'])
+      this.$('dialog').addEventListener(event, inspectClimate, { signal })
     this.$('dialog').addEventListener('cancel', () => this.close(), { signal })
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(this)
@@ -485,6 +498,7 @@ export class HausPanel extends HTMLElement {
   close() {
     cancelVolume(this)
     this.pendingGate = null
+    this.climateView = null
     this.detail = null
     this.$('dialog').close()
     if (this.undoButton) this.app.append(this.undoButton)
@@ -593,6 +607,12 @@ export class HausPanel extends HTMLElement {
     const { S, C, name, esc, attr } = this.m
     const [key, id] = value.split(':')
     switch (key) {
+      case 'roomClimate':
+        return loadClimate(this, ['temp', 'humidity', 'co2'].find(k => S.room[k]) || 'temp', 1)
+      case 'airMetric':
+        return loadClimate(this, id, this.climateView.days)
+      case 'airDays':
+        return loadClimate(this, this.climateView.key, +id)
       case 'gateStop':
         return gateCommand(this, 'stop')
       case 'gateConfirmAction':

@@ -1,3 +1,4 @@
+import { climateHTML } from './room-climate.js'
 import { forecastView } from './forecast.js'
 import { extraNotices, waterReading } from './attention.js'
 import { garageCard, gateView } from './garage.js'
@@ -7,6 +8,7 @@ import { btn, icon } from './ui.js'
 export function details(host, key, id) {
   const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
   const titles = {
+    roomClimate: '<small>' + esc(host.climateView?.room.name) + '</small>Raumklima',
     attentionDetails: 'Braucht dich',
     media: C.radioGroup?.includes(id) ? 'Küche + Esszimmer' : name(id),
     homeStatus: 'Home-Status',
@@ -43,6 +45,9 @@ export function details(host, key, id) {
     )
   let body = ''
   switch (key) {
+    case 'roomClimate':
+      body = climateHTML(host)
+      break
     case 'media': {
       const volume = host.volumeDrag?.id === id ? host.volumeDrag.value : host.m.level(id)
       const a = attr(id),

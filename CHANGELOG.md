@@ -1,3 +1,8 @@
+## v0.5.2
+
+- Tipp auf die Temperatur öffnet das Raumklima mit CO₂-Bogen, Messorten und interaktiven Verläufen für Temperatur, Luftfeuchtigkeit und CO₂.
+- Der Verlauf zeigt 15-Minuten-Mittel oder sieben 24-Stunden-Mittel sowie die gemessenen Extremwerte.
+
 ## v0.5.1
 
 - Größere Prozentanzeige im Mini-Player. Die Lautstärke folgt dem Regler beim Ziehen. Rückgängig stellt die ursprünglichen Einzelwerte der Gruppe wieder her.

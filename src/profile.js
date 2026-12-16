@@ -98,6 +98,13 @@ export function applyProfile(c, p, o, ids, area, states) {
         if (valid(s?.[k], ['sensor'])) r[field] ??= s[k]
     }
   }
+  c.airSources = {}
+  for (const r of rooms) {
+    for (const id of [r.temp, r.humidity, r.co2].filter(Boolean)) {
+      const owner = prefix(id) || local(id)
+      if (owner) c.airSources[id] = owner.name
+    }
+  }
   for (const id of selected) place(id)?.lights.push(id)
   c.hall = o.hall || selected.find((id) => /flur|hallway/.test(id))
   for (const id of [...c.windows, ...c.watched]) {
