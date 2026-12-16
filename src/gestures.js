@@ -55,9 +55,9 @@ export function bindGestures(root, host, signal) {
       start: id ? host.m.level(id) : 0,
     }
     host.dragging = true
-    g.dimmer = tile?.matches('.light[role="slider"]')
+    g.directSlider = tile?.matches(':is(.light,.cover)[role="slider"]')
     if (room && !tile) return
-    if (!tile || g.dimmer) {
+    if (!tile || g.directSlider) {
       el.setPointerCapture(e.pointerId)
       return
     }
@@ -78,11 +78,11 @@ export function bindGestures(root, host, signal) {
         clearTimeout(hold)
         g.mode = 'swipe'
         if (!g.tile) g.el.setPointerCapture(e.pointerId)
-      } else if (!g.dimmer) return cancel()
+      } else if (!g.directSlider) return cancel()
     }
     if (g.tile && !g.mode) {
       if (Math.hypot(dx, dy) < 8) return
-      if (!g.dimmer || Math.abs(dx) >= Math.abs(dy)) return cancel()
+      if (!g.directSlider || Math.abs(dx) >= Math.abs(dy)) return cancel()
       g.mode = 'level'
       g.el.classList.add('gripped')
       host.haptic('light')
@@ -94,7 +94,7 @@ export function bindGestures(root, host, signal) {
         Math.round((g.start - (dy * 100) / g.el.offsetHeight) / step) * step,
       ))
       g.el.ariaValueNow = String(n)
-      g.el.ariaValueText = host.m.fmt(n, 0, '%')
+      g.el.ariaValueText = host.m.formatLevel(g.id, n)
       g.el.querySelector('strong').textContent = g.el.ariaValueText
       g.el.style.setProperty('--level', n / 100)
     } else if (g.dial) {

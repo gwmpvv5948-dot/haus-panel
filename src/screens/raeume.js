@@ -1,5 +1,5 @@
 import { icon, btn } from '../ui.js'
-export function roomView({ C, S, kind, devices, level, attr, num, state, missing, fmt, esc, name }) {
+export function roomView({ C, S, kind, devices, level, attr, num, state, missing, fmt, formatLevel, esc, name }) {
   function tile(id) {
     const k = kind(id),
       a = attr(id),
@@ -32,7 +32,7 @@ export function roomView({ C, S, kind, devices, level, attr, num, state, missing
         : C.colors[id] || C.palette.gold
       : C.palette.music
     const label = name(id)
-    const text = off ? 'Offline' : slider && (on || music || blind) ? fmt(n, 0, '%') : on ? 'An' : 'Aus'
+    const text = off ? 'Offline' : slider && (on || music || blind) ? formatLevel(id, n) : on ? 'An' : 'Aus'
     const role = slider
       ? `role="slider" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="${text}" aria-orientation="vertical"`
       : `aria-pressed="${on}"`

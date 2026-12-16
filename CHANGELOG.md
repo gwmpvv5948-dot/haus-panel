@@ -1,3 +1,7 @@
+## v0.3.3
+
+- Rollos direkt vertikal ziehen wie Lampen. Tippen bleibt ohne Wirkung. Der Regler zeigt den geöffneten Anteil in Prozent.
+
 ## v0.3.2
 
 - Rollokacheln nur per Regler bedienen. Ein kurzer Tipp verändert die Position nicht.

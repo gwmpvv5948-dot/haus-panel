@@ -84,11 +84,11 @@ const assert = require('node:assert/strict')
     }
     await p.waitForSelector('.tile.light')
     await p.waitForTimeout(380)
+    assert.equal(await tile('cover').locator('strong').textContent(), '50 % offen')
     await tile('cover').tap()
     await tile('cover').press('Enter')
     assert.deepEqual(await calls(), [])
     for (const loc of [
-
       tile('cover'),
       tile('fan'),
       tile('media_player'),
@@ -102,6 +102,7 @@ const assert = require('node:assert/strict')
       await p.locator('[data-action="prevRoom"]').tap()
       await p.waitForSelector('.room h2:text("Küche")')
       await p.waitForTimeout(330)
+      if (await loc.evaluate((el) => el.classList.contains("cover"))) continue
       await swipe(loc, 0, box.y > 400 ? -300 : 300)
     }
     await swipe(tile('light'), 300, 10)
@@ -139,7 +140,7 @@ const assert = require('node:assert/strict')
       ['media_player', 'volume_set'],
       ['cover', 'set_cover_position'],
     ]) {
-      await swipe(tile(k), 0, -36, 300)
+      await swipe(tile(k), 0, -36, k === 'cover' ? 0 : 300)
       assert.equal((await calls()).at(-1)[1], service)
     }
     await p.waitForTimeout(5100)

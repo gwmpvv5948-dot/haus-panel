@@ -457,13 +457,13 @@ export class HausPanel extends HTMLElement {
     this.undoButton = null
   }
   changeLevel(id, before, n) {
-    const { S, kind, fmt } = this.m
+    const { S, kind, formatLevel } = this.m
     if (!S.online) return this.toast('Keine Verbindung')
     const heat = kind(id) === 'climate'
     if (heat && this.heatOrigin?.id === id && performance.now() - this.heatOrigin.time < 600)
       before = this.heatOrigin.before
     this.heatOrigin = heat ? { id, before, time: performance.now() } : null
-    const format = (v) => fmt(v, heat ? 1 : 0, heat ? '°C' : '%')
+    const format = (v) => formatLevel(id, v)
     this.ops.setLevel(id, n)
     if (n === before) return this.clearUndo()
     this.offerUndo(id, format(before) + ' → ' + format(n), () => this.ops.setLevel(id, before))

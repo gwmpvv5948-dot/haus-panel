@@ -149,6 +149,12 @@ export function model(C) {
     num,
     watts,
     fmt,
+    formatLevel: (id, value) => {
+      if (kind(id) === 'climate') return fmt(value, 1, '°C')
+      const percent = fmt(value, 0, '%')
+      if (kind(id) !== 'cover') return percent
+      return percent + (S.lang?.startsWith('de') || !S.lang ? ' offen' : ' open')
+    },
     esc,
     name,
     kind,

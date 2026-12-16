@@ -28,7 +28,8 @@ b{font-size:17px;font-weight:620}
 strong{font-size:26px}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 header>div:first-child{min-width:0}
-header>div>small,h2,.row span:not(.badge,.album) b,.row span small,.tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
+header>div>small,h2,.row span:not(.badge,.album) b,.row span small,.tile.cover strong{font-size:clamp(16px,5.4cqw,22px)}
+.tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
 .sky,.sky i{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .sky i{width:min(92%,700px);height:55%;border-radius:50%;filter:blur(60px);opacity:.69;background:var(--sky0);left:-20%;top:-12%;animation:drift 18s ease-in-out infinite}
 .sky i:nth-child(2){left:auto;right:-21%;top:26%;background:var(--sky1);animation-delay:-6s}
@@ -136,7 +137,8 @@ nav .selected{background:#ffffff35;opacity:1}
 @container (min-width:510px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (min-width:695px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tile{height:clamp(130px,18vh,162px);flex-direction:column;position:relative;align-items:flex-start;justify-content:flex-end;isolation:isolate;overflow:hidden;border-radius:28px;gap:2px;padding:15px;touch-action:pan-y;text-shadow:0 1px 5px #0003}
-.tile.light[role=slider],.wheel{touch-action:none}
+.tile:is(.light,.cover)[role=slider],.wheel{touch-action:none}
+.tile.cover strong{font-size:clamp(16px,5.4cqw,22px)}
 .tile span{font-size:14px;opacity:.87}
 .tile>svg:not(.arc),.dot{position:absolute;top:16px;left:16px}
 .tile.glass.tint{background:linear-gradient(145deg,color-mix(in srgb,var(--c) 59%,transparent),color-mix(in srgb,var(--c) 12%,transparent));box-shadow:var(--edge),0 0 17px color-mix(in srgb,var(--c) 25%,transparent)}
