@@ -3,7 +3,17 @@
 export function bindViewport(host, signal) {
   const root = host.shadowRoot
   const style = document.createElement('style')
-  style.textContent = 'html,body{overflow-y:hidden!important;overscroll-behavior-y:none!important}'
+  style.textContent = `
+    html:root, body {
+      overflow:hidden!important;
+      overscroll-behavior:none!important;
+      scrollbar-width:none!important;
+      scrollbar-gutter:auto!important;
+    }
+    html:root::-webkit-scrollbar, body::-webkit-scrollbar {
+      display:none!important;width:0!important;height:0!important;
+    }
+  `
   const observer = new IntersectionObserver(([entry]) => {
     if (signal.aborted) return
     if (entry.isIntersecting) {

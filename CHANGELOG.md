@@ -1,3 +1,7 @@
+## v0.4.6
+
+- Rechte Scrollbalken im HA-Dokument und in den mobilen Panelansichten ausblenden. Inhalte bleiben scrollbar.
+
 ## v0.4.5
 
 - Der lokale Direktmodus bietet unabhängig vom Torkontakt einen Impulsschieber mit 50 % Mindestweg der gesamten Breite. Nach einem Impuls erscheint Stopp für acht Sekunden. Nach Stopp erscheint sofort wieder der Schieber. Die Impulssperre dauert eine Sekunde.

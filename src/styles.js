@@ -1,7 +1,7 @@
 export default `
 :host{display:block;height:100vh;height:100dvh;max-height:100%;min-height:0;overflow:clip;color-scheme:dark;--base:#0c0b19}
-:host,*{scrollbar-width:none}
-:host::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
+:host,*{scrollbar-width:none!important;scrollbar-color:transparent transparent!important;scrollbar-gutter:auto!important}
+:host::-webkit-scrollbar,*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 .app{display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;height:100%;background:var(--base);color:#fff;font:16px/1.2 -apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;--bottom:max(12px,env(safe-area-inset-bottom));--top:max(17px,env(safe-area-inset-top));--ease:cubic-bezier(.3,1.5,.5,1)}
 .app,.dock,.scenes aside,dialog{overscroll-behavior:none}
@@ -279,4 +279,19 @@ input[type=range]{display:block;width:100%;accent-color:var(--heat);margin-top:1
 .app[data-page=raeume]>.undo{bottom:auto;top:calc(var(--top) + 66px);max-width:min(94%,400px)}
 dialog .undo{position:sticky;bottom:0;left:0;transform:none;width:100%}
 @media(max-height:500px){.stack .room{padding:4px 10px;gap:3px}.room h2{display:none}.room header{min-height:30px}.room header button{min-height:30px}.room .expand-room{min-height:32px}}
+
+/* Keep the native overlay indicator outside the visible edge on touch screens. */
+@media (pointer:coarse), (hover:none){
+  .page:not(.stack){
+    width:min(calc(100% + 12px),452px);margin-right:-12px;
+    padding-right:28px;clip-path:inset(0 12px 0 0)
+  }
+  .room .grid,.gate-log{margin-right:-12px;clip-path:inset(0 12px 0 0)}
+  .room .grid{padding-right:18px}
+  .gate-log{padding-right:12px}
+  .scenes aside{clip-path:inset(0 10px 0 0)}
+}
+@media (max-width:375px) and (pointer:coarse),(max-width:375px) and (hover:none){
+  .page:not(.stack){padding-right:23px}
+}
 `
