@@ -53,7 +53,7 @@ const assert = require('node:assert/strict')
             ? {}
             : type.includes('area_registry')
               ? [
-                  { area_id: 'other', name: 'Bad' },
+                  { area_id: 'other', name: 'Flur' },
                   { area_id: 'kitchen', name: 'Küche' },
                 ]
               : type.includes('entity_registry')
@@ -98,7 +98,7 @@ const assert = require('node:assert/strict')
     ]) {
       const box = await loc.boundingBox()
       await swipe(loc, box.x > 170 ? -300 : 300, 0)
-      await p.waitForSelector('.room h2:text("Bad")')
+      await p.waitForSelector('.room h2:text("Flur")')
       await p.locator('[data-action="prevRoom"]').tap()
       await p.waitForSelector('.room h2:text("Küche")')
       await p.waitForTimeout(330)
@@ -106,7 +106,7 @@ const assert = require('node:assert/strict')
       await swipe(loc, 0, box.y > 400 ? -300 : 300)
     }
     await swipe(tile('light'), 300, 10)
-    await p.waitForSelector('.room h2:text("Bad")')
+    await p.waitForSelector('.room h2:text("Flur")')
     await p.locator('[data-action="nextRoom"]').tap()
     await p.waitForTimeout(650)
     assert.deepEqual(await calls(), [])
@@ -164,7 +164,7 @@ const assert = require('node:assert/strict')
     assert.ok(scroll[1] > 0)
     assert.equal(scroll[2], 0)
     await p.locator('[data-action="nextRoom"]').tap()
-    await p.waitForSelector('.room h2:text("Bad")')
+    await p.waitForSelector('.room h2:text("Flur")')
     assert.deepEqual(errors, [])
     console.log('Touch OK')
   } finally {

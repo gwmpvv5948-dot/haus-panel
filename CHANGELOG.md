@@ -1,3 +1,7 @@
+## v0.3.7
+
+- „Räume“ öffnet das Wohnzimmer, gefolgt von Esszimmer und Küche. Bad bleibt in der Geräteüberwachung erhalten und entfällt in der Raumauswahl.
+
 ## v0.3.6
 
 - Einheitliche Kartentitel, Unterzeilen und Bedienelemente im Puls. Die größenabhängige Rolloschrift gilt wieder nur für Rollos.

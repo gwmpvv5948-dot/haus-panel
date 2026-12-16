@@ -57,7 +57,7 @@ export function pulseView(m) {
     for (const id of contacts.filter((k) => state(k) === 'on')) {
       if (id === C.gate?.contact) continue
       if (quietBolt(C, S, id)) continue
-      const r = C.rooms.find((r) => r.contacts.includes(id))
+      const r = m.roomOrder.find((r) => r.contacts.includes(id))
       if (
         known &&
         C.windows?.includes(id) &&
@@ -106,7 +106,7 @@ export function pulseView(m) {
         : state(id) === 'unavailable',
     )) {
       if (id === C.gate?.contact) continue
-      const r = C.rooms.find((r) =>
+      const r = m.roomOrder.find((r) =>
         [...r.extras, ...r.lights, r.climate, r.cover, ...r.contacts].includes(id),
       )
       add(name(id) + ' offline', r ? 'room:' + r.id : 'security', esc(r?.name))

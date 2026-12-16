@@ -111,3 +111,15 @@ test('blind endpoints and intermediate positions share one label formatter', () 
   )
   assert.equal(formatLevel('light.demo', 100), '100 %')
 })
+
+test('room order starts in the living room and keeps hidden bathroom devices monitored', () => {
+  const names = ['Garten', 'Küche', 'Bad', 'Esszimmer', 'Wohnzimmer', 'Flur']
+  const rooms = names.map((name, i) => ({
+    ...C.rooms[0], name, id: String(i), lights: ['light.test_' + i],
+  }))
+  const m = model({ ...C, rooms })
+  assert.equal(m.S.room.name, 'Wohnzimmer')
+  assert.deepEqual(m.roomOrder.map(r => r.name), ['Wohnzimmer', 'Esszimmer', 'Küche', 'Garten', 'Flur'])
+  assert.ok(m.monitored.has('light.test_2'))
+  assert.deepEqual(rooms.map(r => r.name), names)
+})

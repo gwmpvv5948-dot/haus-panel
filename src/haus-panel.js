@@ -291,12 +291,12 @@ export class HausPanel extends HTMLElement {
   }
   routePage() {
     if (!this.m) return
-    const { S, C } = this.m
+    const { S, C, roomOrder } = this.m
     let [page, id] = this.path.split(/[?#]/)[0].split('/').filter(Boolean)
     if (!page) page = history.state?.hausPage || C.startbildschirm
     if (!['puls', 'raeume', 'energie', 'grundriss'].includes(page)) page = 'puls'
     S.page = page
-    if (id) S.room = C.rooms.find((r) => r.id === id) || S.room
+    if (page === 'raeume') S.room = roomOrder.find((r) => r.id === id) || roomOrder[0]
     this.close()
     this.queue()
   }
@@ -435,7 +435,7 @@ export class HausPanel extends HTMLElement {
   }
   shiftRoom(delta) {
     const {
-      C: { rooms },
+      roomOrder: rooms,
       S,
     } = this.m
     if (rooms.length > 1)
@@ -551,7 +551,7 @@ export class HausPanel extends HTMLElement {
       case 'energie':
         return this.go(key)
       case 'raeume':
-        return this.go(key, S.room?.id)
+        return this.go(key, this.m.roomOrder[0]?.id)
       case 'nextRoom':
         return this.shiftRoom(1)
       case 'prevRoom':

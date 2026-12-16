@@ -1,8 +1,8 @@
-export function floorPlan({ S, C, state, esc, num, fmt }) {
-  const floors = [...new Set(C.rooms.map((r) => r.floor))]
+export function floorPlan({ S, C, roomOrder, state, esc, num, fmt }) {
+  const floors = [...new Set(roomOrder.map((r) => r.floor))]
   return `<section class="page plan"><h1>Grundriss</h1>${floors
     .map((f) => {
-      const rooms = C.rooms.filter((r) => r.floor === f)
+      const rooms = roomOrder.filter((r) => r.floor === f)
       const custom = S.plan && rooms.every((r) => S.plan.plans[r.id])
       const view = custom ? S.plan.view : [0, 0, 360, Math.max(240, Math.ceil(rooms.length / 2) * 94)]
       return `<h3>${f === 0 ? 'Erdgeschoss' : f + '. OG'}</h3><svg viewBox="${view.join(' ')}">${rooms

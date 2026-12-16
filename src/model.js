@@ -1,5 +1,13 @@
 import { reading } from './power.js'
 export function model(C) {
+  // Keep the full inventory for climate readings, alerts and routines.
+  const priority = ['wohnzimmer', 'esszimmer', 'küche']
+  const label = (r) => r.name.trim().toLowerCase()
+  const rank = (r) => {
+    const index = priority.indexOf(label(r))
+    return index < 0 ? priority.length : index
+  }
+  const roomOrder = C.rooms.filter((r) => label(r) !== 'bad').sort((a, b) => rank(a) - rank(b))
   const devices = (r) => [...r.lights, r.cover, r.climate, ...r.extras].filter(Boolean)
   const lights = [...new Set([...C.rooms.flatMap((r) => r.lights), C.hall].filter(Boolean))]
   const contacts = [
@@ -20,7 +28,7 @@ export function model(C) {
     draft: {},
     online: false,
     page: 'puls',
-    room: C.rooms[0],
+    room: roomOrder[0],
     years: {},
     arrival: '',
     last: {},
@@ -145,6 +153,7 @@ export function model(C) {
   return {
     C,
     S,
+    roomOrder,
     devices,
     lights,
     contacts,

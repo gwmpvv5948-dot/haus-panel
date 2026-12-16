@@ -1,5 +1,5 @@
 import { icon, btn } from '../ui.js'
-export function roomView({ C, S, kind, devices, level, attr, num, state, missing, fmt, formatLevel, esc, name }) {
+export function roomView({ C, S, roomOrder, kind, devices, level, attr, num, state, missing, fmt, formatLevel, esc, name }) {
   function tile(id) {
     const k = kind(id),
       a = attr(id),
@@ -53,7 +53,7 @@ export function roomView({ C, S, kind, devices, level, attr, num, state, missing
       open = r.contacts.filter((id) => state(id) === 'on')
     return `<section class="page stack">
  <article class="glass room" data-key="${r.id}">
- <header>${C.rooms.length>1?btn('prevRoom','‹','Vorheriger Raum'):''}<div><h2>${esc(r.name)}</h2><small>${fmt(num(r.temp), 1, '°C')} · ${fmt(num(r.humidity), 0, '%')} Feuchte · CO₂ ${!Number.isFinite(air) ? '–' : air < 1000 ? 'gut' : 'hoch'}</small></div>${C.rooms.length>1?btn('nextRoom','›','Nächster Raum'):''}${btn('plan', icon('plan', 20), 'Grundriss')}</header>
+ <header>${roomOrder.length>1?btn('prevRoom','‹','Vorheriger Raum'):''}<div><h2>${esc(r.name)}</h2><small>${fmt(num(r.temp), 1, '°C')} · ${fmt(num(r.humidity), 0, '%')} Feuchte · CO₂ ${!Number.isFinite(air) ? '–' : air < 1000 ? 'gut' : 'hoch'}</small></div>${roomOrder.length>1?btn('nextRoom','›','Nächster Raum'):''}${btn('plan', icon('plan', 20), 'Grundriss')}</header>
  <div class="grid">${devices(r).map(tile).join('') || '<small>Keine Geräte</small>'}</div>
  ${btn('expandRoom', '', '', 'expand-room')}
  ${open.length ? '<div class="contacts">' + open.map((id) => btn('info:' + id, name(id) + ' offen', '', 'contact')).join('') + '</div>' : ''}
