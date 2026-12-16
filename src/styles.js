@@ -328,4 +328,7 @@ dialog.glass .forecast>div{padding-block:3px}
 .forecast span+span{color:#b4dcff}
 .forecast i{height:6px;border-radius:9px;position:relative;background:#fff2;overflow:hidden}
 .forecast em{position:absolute;height:100%;min-width:2px;border-radius:inherit;background:linear-gradient(90deg,#78cdff,#ffe391)}
+.mini label.volume{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;font-size:17px;font-weight:600;color:white}
+.mini .volume output{font-size:32px;font-weight:750;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #0008}
+.mini .volume input{grid-column:1/-1;margin:0;accent-color:#70e7ff;touch-action:none}
 `

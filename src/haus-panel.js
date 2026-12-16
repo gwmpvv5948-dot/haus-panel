@@ -1,3 +1,4 @@
+import { cancelVolume, slideVolume } from './volume.js'
 import { fetchForecast } from './forecast.js'
 import { firstRoom, volumes, radio } from './household.js'
 import { loadGateHistory } from './gate-history.js'
@@ -98,13 +99,13 @@ export class HausPanel extends HTMLElement {
       },
       { signal },
     )
+    this.shadowRoot.addEventListener('input', (e) => {
+      if (e.target.matches('[data-volume]')) slideVolume(this, e.target, false)
+    }, { signal })
     this.shadowRoot.addEventListener(
       'change',
       (e) => {
-        if (e.target.matches('[data-volume]')) {
-          const id = e.target.dataset.volume
-          this.changeLevel(id, this.m.level(id), +e.target.value)
-        }
+        if (e.target.matches('[data-volume]')) slideVolume(this, e.target, true)
         if (e.target.matches('[data-kelvin]')) this.color({ color_temp_kelvin: +e.target.value })
         if (e.target.matches('[data-hue]')) this.color({ hs_color: [+e.target.value, 100] })
       },
@@ -142,6 +143,7 @@ export class HausPanel extends HTMLElement {
     this.init()
   }
   disconnectedCallback() {
+    cancelVolume(this)
     this.generation++
     this.audio?.close()
     this.audio = null
@@ -439,6 +441,8 @@ export class HausPanel extends HTMLElement {
       const dialog = this.$('dialog')
       const logOpen = dialog.querySelector('.gate-log')?.open
       render(dialog, details(this, ...this.detail), this.localize)
+      const slider = dialog.querySelector('[data-volume]')
+      if (slider && !this.volumeDrag) slider.value = slider.defaultValue
       const log = dialog.querySelector('.gate-log')
       if (log && logOpen) log.open = true
       if (this.undoButton && this.undoButton.parentElement !== dialog) dialog.append(this.undoButton)
@@ -479,6 +483,7 @@ export class HausPanel extends HTMLElement {
       )
   }
   close() {
+    cancelVolume(this)
     this.pendingGate = null
     this.detail = null
     this.$('dialog').close()

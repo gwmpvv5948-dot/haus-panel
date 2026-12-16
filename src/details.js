@@ -44,6 +44,7 @@ export function details(host, key, id) {
   let body = ''
   switch (key) {
     case 'media': {
+      const volume = host.volumeDrag?.id === id ? host.volumeDrag.value : host.m.level(id)
       const a = attr(id),
         playing = state(id) === 'playing',
         group = C.radioGroup?.includes(id),
@@ -51,7 +52,7 @@ export function details(host, key, id) {
       body = `<section class="mini">${icon('music', 40)}<b>${esc(a.media_title || a.source || 'Musik')}</b><small>${esc(a.media_artist || a.media_album_name || (playing ? 'Wiedergabe' : 'Pausiert'))}</small>
 ${group && playing ? btn('radioStart', icon('music', 16) + ' Radioeins', 'Radioeins in Küche und Esszimmer starten', 'station') : ''}
 <div class="row">${flags & 16 ? btn('prevTrack:' + id, icon('trackBack', 24), 'Vorheriger Titel', 'chip') : ''}${btn(group ? 'radio' : 'toggle:' + id, icon(playing ? 'pause' : 'play'), playing ? 'Pause' : 'Abspielen', 'play')}${flags & 32 ? btn('nextTrack:' + id, icon('trackNext', 24), 'Nächster Titel', 'chip') : ''}</div>
-${Number.isFinite(a.volume_level) ? `<label>${group ? 'Küche + Esszimmer · ' : ''}Lautstärke · ${host.m.level(id)} %<input type="range" min="0" max="100" data-volume="${id}" value="${host.m.level(id)}"></label>` : ''}</section>`
+${Number.isFinite(a.volume_level) ? `<label class="volume"><span>Lautstärke</span><output>${volume} %</output><input aria-label="Lautstärke" type="range" min="0" max="100" data-volume="${id}" value="${volume}"></label>` : ''}</section>`
       break
     }
     case 'homeStatus':

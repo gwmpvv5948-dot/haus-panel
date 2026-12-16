@@ -1,3 +1,8 @@
+## v0.5.1
+
+- Größere Prozentanzeige im Mini-Player. Die Lautstärke folgt dem Regler beim Ziehen. Rückgängig stellt die ursprünglichen Einzelwerte der Gruppe wieder her.
+
+
 ## v0.5.0
 
 - Persönliche Raumwahl, seitliche Kartenanimation, Jalousiesymbole und fester Grundriss-Button mit kompakter Etagenansicht.

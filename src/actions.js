@@ -24,6 +24,7 @@ export function actions(m, host) {
     const a = live.attributes || {}
     const d = job.data
     if (live.state === 'unavailable') return finish(id, false)
+    if (d.volume_level != null && Math.round(a.volume_level * 100) !== Math.round(d.volume_level * 100)) return
     if (d.temperature != null && a.temperature !== d.temperature) return
     if (d.brightness_pct != null && Math.abs(a.brightness / 2.55 - d.brightness_pct) > 1) return
     if (kind(id) === 'lock' && live.state !== 'locked') return
