@@ -43,6 +43,25 @@ Einen Dropdown-Helfer **Home-Status** mit **Zuhause**, **Schlafen**, **Unterwegs
 
 Bei **Zuhause** entfällt ausschließlich der Hinweis zum offenen HAUS-OPS-Riegelkontakt „Türschloss“. Die Sicherheitsübersicht, der tatsächliche Haustürkontakt, Offline-Hinweise und Alarme bleiben unverändert.
 
+## Braucht dich
+
+Rot steht vor Gelb. Der Haus-Puls wertet Live-Zustände aus, solange das Panel geöffnet ist. Die Hinweise ändern keine Alarmregeln oder Benachrichtigungen in Home Assistant.
+
+| Meldung | Zuhause | Schlafen | Unterwegs | Urlaub |
+|---|---|---|---|---|
+| Riegel offen | – | Rot | Rot | Rot |
+| Tür oder Garage offen | Gelb | Rot | Rot | Rot |
+| Fenster offen | Gelb bei Regen | Gelb | Rot | Rot |
+| Licht im EG, TV-Strom, Musik oder hohe Lüftung | – | Gelb | Gelb | Gelb |
+| Gartenlicht | – | Gelb | – | Gelb |
+| Wasser | Gelb bei Auffälligkeit | Gelb | Rot | Rot |
+| Bewegung innen | – | – | Rot | Rot |
+| Kritische Luftqualität | Gelb | Gelb | Gelb | Gelb |
+
+Bei einem Hauszähler verwendet das Panel die Zählerdifferenz der letzten fünf Minuten seit dem Statuswechsel. Zuhause gelten die Verbrauchsgrenzen aus HAUS-OPS (Standard 300 Liter in 30 Minuten) oder der konfigurierte Grenzwert eines direkten Durchflusssensors. Ohne Recorder beginnt die Auswertung mit den Live-Messungen. Einheitenlose HAUS-OPS-Zähler werden als m³ gelesen.
+
+Die Aktionen betreffen die aktuell gemeldete Gruppe. Bei einem TV-Stromschalter meldet das Panel nur die Stromversorgung. Das Ausschalten trennt die Versorgung. Die Lüftungsaktion beendet einen aktiven Boost. Weder Bewegungs- noch Wasserhinweise schalten automatisch Geräte.
+
 ## Morgen und Nacht
 
 Bei passender HAUS-OPS-Zuordnung erscheint im Haus-Puls eine Karte. Nur das Bestätigen per Schieberegler startet die Routine. Maßgeblich ist die Zeitzone von Home Assistant.

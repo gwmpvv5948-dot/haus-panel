@@ -1,3 +1,4 @@
+import { resolveNotice, recordWater, waterHistory } from './attention.js'
 import { chooseMode } from './home-status.js'
 import { runRoutine } from './routines.js'
 import { bindViewport } from './viewport.js'
@@ -244,6 +245,7 @@ export class HausPanel extends HTMLElement {
         const next = h.states[id]
         if (S.entities[id] === next) continue
         S.entities[id] = next
+        if (id === this.m.C.attention?.meter) recordWater(this.m, next)
         changed = true
         this.ops.ack(id, next)
       }
@@ -265,6 +267,7 @@ export class HausPanel extends HTMLElement {
     S.location = p.state
   }
   refresh() {
+    if (this.m) waterHistory(this)
     if (this.m) statistics(this.hass, this.m, () => this.queue())
   }
   resize() {
@@ -324,29 +327,6 @@ export class HausPanel extends HTMLElement {
           : p === 'energie'
             ? this.energy()
             : floorPlan(this.m)
-    const previous = this.$('.notice')
-    if (
-      previous &&
-      !content.includes('class="glass notice"') &&
-      !matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      const clone = previous.cloneNode(true),
-        b = previous.getBoundingClientRect(),
-        a = this.getBoundingClientRect()
-      clone.inert = true
-      clone.style.cssText =
-        'position:absolute;z-index:3;left:' +
-        (b.x - a.x) +
-        'px;top:' +
-        (b.y - a.y) +
-        'px;width:' +
-        b.width +
-        'px'
-      this.app.append(clone)
-      clone
-        .animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.78)' }], { duration: 260 })
-        .finished.then(() => clone.remove())
-    }
     render(main, content, this.localize)
     fitRoom(this)
     if (oldKey !== key) {
@@ -509,6 +489,8 @@ export class HausPanel extends HTMLElement {
     const { S, C, name, esc, attr } = this.m
     const [key, id] = value.split(':')
     switch (key) {
+      case 'resolve':
+        return resolveNotice(this, id)
       case 'setMode':
         return chooseMode(this, id)
       case 'mute':

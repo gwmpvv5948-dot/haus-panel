@@ -1,3 +1,9 @@
+## v0.3.0
+
+- Statusabhängige Hinweise mit Prioritäten und gemeinsamen Aktionen für Licht, Medien und Lüftung
+- Bewegungsmelder und Hauswasserzähler berücksichtigen
+- Keine wiederholte Ausblendanimation der Morgen- und Nachtkarte bei Live-Updates
+
 ## v0.2.9
 
 - Gemeinsamen Home-Status im Haus-Puls auswählen und mit den Morgen- und Nachtroutinen setzen

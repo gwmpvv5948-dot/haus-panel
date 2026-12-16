@@ -110,6 +110,9 @@ export function model(C) {
   const monitored = new Set(
     [
       ...all,
+      ...Object.values(C.attention || {})
+        .flat()
+        .filter((id) => typeof id === 'string'),
       ...Object.values(C.live?.ids || {}),
       C.routine?.lowButton,
       C.routine?.voltage,

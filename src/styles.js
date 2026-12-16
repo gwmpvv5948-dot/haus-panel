@@ -98,6 +98,13 @@ nav .selected{background:#ffffff35;opacity:1}
 .routine .badge,.routine .slide i{color:#ffe7ab;background:#ffffff24}
 .routine .slide i{background:#58439b}
 .routine[data-key=routine-morning] .slide i{background:#995021}
+.attention-list{display:grid;gap:12px;min-width:0}.attention-list:empty{display:none}
+.notice.red{background-color:#92163466;--signal:#ffaaa4}
+.notice.yellow{background-color:#a669143a;--signal:#ffda80}
+.notice:is(.red,.yellow) .badge{color:var(--signal);background:color-mix(in srgb,var(--signal) 20%,transparent)}
+.notice .row span small,.notice .row span b{white-space:normal;overflow-wrap:anywhere;display:block}
+.notice .resolve{min-height:44px;background:#ffffff20;border-radius:22px;font-weight:600}
+.notice .resolve:disabled{opacity:.5}
 .notice{padding:14px 16px;display:grid;gap:11px}
 .row{width:100%;text-align:left;gap:11px}
 .row span:nth-child(2){flex:1;min-width:0}

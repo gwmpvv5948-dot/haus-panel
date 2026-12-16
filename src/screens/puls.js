@@ -1,29 +1,40 @@
-import { quietBolt } from '../home-status.js'
+import { extraNotices } from '../attention.js'
+import { modes, quietBolt } from '../home-status.js'
 import { routineCard } from '../routines.js'
 import { btn, icon } from '../ui.js'
-export function pulseView({
-  alarms,
-  S,
-  C,
-  lights,
-  all,
-  contacts,
-  attr,
-  state,
-  num,
-  watts,
-  fmt,
-  esc,
-  name,
-  missing,
-  kind,
-  rain,
-  weather,
-}) {
+export function pulseView(m) {
+  const {
+    alarms,
+    S,
+    C,
+    lights,
+    all,
+    contacts,
+    attr,
+    state,
+    num,
+    watts,
+    fmt,
+    esc,
+    name,
+    missing,
+    kind,
+    rain,
+    weather,
+  } = m
   function risks() {
     const list = []
-    const add = (title, action, sub = '', slider = '') => list.push({ title, action, sub, slider })
-    if (state(C.alarm) === 'triggered') add('Alarm ausgelöst', 'security')
+    const add = (title, action, sub = '', slider = '', severity = '') =>
+      list.push({ title, action, sub, slider, severity })
+    const mode = state(C.homeStatus),
+      known = modes.includes(mode),
+      home = mode === 'Zuhause',
+      away = mode === 'Unterwegs' || mode === 'Urlaub'
+    const priority = known ? (home ? 'yellow' : 'red') : ''
+    const openWindows = [],
+      otherDoors = []
+
+    if (state(C.alarm) === 'triggered') add('Alarm ausgelöst', 'security', '', '', 'red')
     if (S.arrival === 'welcome' && C.hall)
       add('Willkommen – Flur an?', 'welcome', 'Zum Einschalten tippen')
     if (S.arrival === 'leave' && (C.locks.length || lights.length))
@@ -39,20 +50,53 @@ export function pulseView({
           'security',
           contacts.every((k) => state(k) === 'off') ? 'Alle Kontakte geschlossen' : 'Kontakte prüfen',
           id,
+          priority,
         )
     }
     for (const id of contacts.filter((k) => state(k) === 'on')) {
       if (quietBolt(C, S, id)) continue
       const r = C.rooms.find((r) => r.contacts.includes(id))
-      if (!r || C.watched?.includes(id) || rain())
+      if (
+        known &&
+        C.windows?.includes(id) &&
+        !/^(türschloss|haustür|garagentor|garagentür)$/i.test(C.names[id])
+      ) {
+        if (!home || rain()) openWindows.push(id)
+        continue
+      }
+      if (known && !/^türschloss$/i.test(C.names[id])) {
+        otherDoors.push(id)
+        continue
+      }
+      if (known || !r || C.watched?.includes(id) || rain())
         add(
           name(id) + ' offen',
           r ? 'room:' + r.id : 'security',
           r && rain() ? 'Regen · ' + esc(r.name) : 'Bitte prüfen',
+          '',
+          priority,
         )
     }
-    if (num(C.water) > C.waterLimit)
-      add('Wasserverbrauch ungewöhnlich', 'water', fmt(num(C.water), 1, 'l/min'))
+    if (otherDoors.length)
+      add(
+        otherDoors.length === 1 ? name(otherDoors[0]) + ' offen' : otherDoors.length + ' Zugänge offen',
+        'security',
+        otherDoors.length > 1 ? otherDoors.map(name).join(' · ') : 'Bitte prüfen',
+        '',
+        priority,
+      )
+    if (openWindows.length)
+      add(
+        openWindows.length === 1
+          ? name(openWindows[0]) + ' offen'
+          : openWindows.length + ' Fenster offen',
+        'security',
+        (rain() ? 'Regen · ' : '') +
+          (openWindows.length > 1 ? openWindows.map(name).join(' · ') : 'Bitte prüfen'),
+        '',
+        away ? 'red' : 'yellow',
+      )
+    list.push(...extraNotices(m))
     if (num(C.car) < C.carLimit) add('Tesla-Akku niedrig', 'car', fmt(num(C.car), 0, '%'))
     for (const id of all.filter((id) =>
       C.curated
@@ -66,9 +110,10 @@ export function pulseView({
     }
     return list
   }
-  function notice({ title, action, sub, slider }) {
-    return `<article class="glass notice" data-key="${title}">
+  function notice({ title, action, sub, slider, severity, key, label }) {
+    return `<article class="glass notice ${severity || ''}" data-key="${key || title}">
   ${btn(action, `<span class="badge">${icon(slider ? 'open' : 'alert')}</span><span><b>${title}</b><small>${sub}</small></span>`, '', 'row')}
+  ${label ? `<button class="resolve" data-action="resolve:${key}" ${!S.online || S.resolving || S.runningRoutine ? 'disabled' : ''}>${S.resolving === key ? 'Wird ausgeführt …' : label}</button>` : ''}
   ${slider ? `<div class="slide" role="slider" aria-label="${slider === 'leave' ? 'Haus sichern' : 'Tür verriegeln'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" data-slide="${slider}" aria-disabled="${!!S.draft[slider] || !!S.securing}"><span>Zum ${slider === 'leave' ? 'Sichern' : 'Verriegeln'} schieben ›</span><i>${icon('lock')}</i></div>` : ''}</article>`
   }
   function player() {
@@ -116,11 +161,12 @@ export function pulseView({
     const list = risks(),
       rows = alarms?.list() || [],
       count = list.length + rows.length
-    const alarm = state(C.alarm) === 'triggered' || rows.some((row) => row.severity === 'red')
-    const yellow = rows.some((row) => row.severity === 'yellow')
+    const combined = [...rows, ...list]
+    const alarm = combined.some((row) => row.severity === 'red')
+    const yellow = combined.some((row) => row.severity === 'yellow')
     const quiet =
       rows.length &&
-      state(C.alarm) !== 'triggered' &&
+      !list.some((x) => x.severity) &&
       !rows.some((row) => row.fresh && (!alarm || row.severity === 'red'))
     const status = alarm
       ? 'Achtung'
@@ -152,7 +198,23 @@ export function pulseView({
     ${evening ? light : heat}${evening ? heat : light}
     ${orb('energie', 'bolt', fmt(watts(C.house), 0, 'W'), 'Energie')}
     ${orb('security', secure === contacts.length + C.locks.length ? 'lock' : 'open', contacts.length + C.locks.length ? secure + '/' + (contacts.length + C.locks.length) : '–', 'Sicherheit')}</div>
-    ${count ? '<h3>Braucht dich</h3>' + rows.map(alarms?.card || String).join('') + list.map(notice).join('') : ''}
+    <div class="attention-list">${
+      count
+        ? '<h3>Braucht dich</h3>' +
+          ['red', 'yellow', 'other']
+            .map((level) => {
+              const match = (x) =>
+                (['red', 'yellow'].includes(x.severity) ? x.severity : 'other') === level
+              return (
+                rows
+                  .filter(match)
+                  .map(alarms?.card || String)
+                  .join('') + list.filter(match).map(notice).join('')
+              )
+            })
+            .join('')
+        : ''
+    }</div>
     ${routineCard(C, S)}${player()}${automation()}
     ${btn('details', 'Weitere Bereiche ' + icon('next', 16), '', 'more')}
   </section>`

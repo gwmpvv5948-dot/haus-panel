@@ -1,9 +1,11 @@
+import { extraNotices, waterReading } from './attention.js'
 import { modes } from './home-status.js'
 import pkg from '../package.json' with { type: 'json' }
 import { btn, icon } from './ui.js'
 export function details(host, key, id) {
   const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
   const titles = {
+    attentionDetails: 'Braucht dich',
     homeStatus: 'Home-Status',
     dial: 'Solltemperatur',
     security: 'Sicherheit',
@@ -88,7 +90,14 @@ export function details(host, key, id) {
         '</p>'
       break
     case 'water':
-      body = fmt(num(C.water), 1, 'l/min')
+      body = waterReading(host.m).text
+      break
+    case 'attentionDetails':
+      {
+        const row = extraNotices(host.m).find((x) => x.key === id)
+        body = row ? row.ids.map(entry).join('') : 'Hinweis erledigt'
+      }
+
       break
     case 'car':
       body = 'Tesla · ' + fmt(num(C.car), 0, '%') + ' · ' + fmt(watts(C.ev), 0, 'W')

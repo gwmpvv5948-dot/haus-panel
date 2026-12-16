@@ -1,3 +1,4 @@
+import { attentionConfig } from './attention.js'
 import { findHomeStatus } from './home-status.js'
 import { routineConfig } from './routines.js'
 import { applyProfile } from './profile.js'
@@ -155,6 +156,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
     house: o.house || '@house',
   }
   applyProfile(config, ops?.profile, o, ids, area, states)
+  config.attention = attentionConfig(config, ops?.profile, chosen, ids, area, states)
   config.routine = routineConfig(config, ops?.profile, areas, hass.config?.time_zone, states)
   return sources(config, ops?.profile, o, status)
 }
