@@ -84,6 +84,9 @@ const assert = require('node:assert/strict')
     }
     await p.waitForSelector('.tile.light')
     await p.waitForTimeout(380)
+    await tile('cover').tap()
+    await tile('cover').press('Enter')
+    assert.deepEqual(await calls(), [])
     for (const loc of [
 
       tile('cover'),

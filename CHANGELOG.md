@@ -1,3 +1,7 @@
+## v0.3.2
+
+- Rollokacheln nur per Regler bedienen. Ein kurzer Tipp verändert die Position nicht.
+
 ## v0.3.1
 
 - Puls mit „Alles fein“, Garagentor per Sekunde Halten und Szenen-Icons

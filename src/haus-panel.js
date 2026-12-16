@@ -437,6 +437,7 @@ export class HausPanel extends HTMLElement {
   }
   tap(id) {
     const k = this.m.kind(id)
+    if (k === 'cover') return
     if (k === 'media_player') return this.show('media', id)
     if (k === 'light' || this.m.lights.includes(id)) {
       if (!this.m.S.online || this.m.missing(id)) return this.toast('Nicht verfügbar')
@@ -448,8 +449,7 @@ export class HausPanel extends HTMLElement {
         this.ops.act(id, on ? 'turn_on' : 'turn_off', data, on ? 'on' : 'off', data),
       )
     }
-    if (k === 'cover') this.ops.setLevel(id, this.m.level(id) > 0 ? 0 : 100)
-    else this.ops.toggle(id)
+    this.ops.toggle(id)
   }
   clearUndo() {
     clearTimeout(this.undoTimer)
