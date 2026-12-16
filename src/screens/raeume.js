@@ -1,3 +1,4 @@
+import { label as acLabel, hues } from '../ac.js'
 import { airLabel } from '../room-climate.js'
 import { icon, btn } from '../ui.js'
 export function roomView({
@@ -21,6 +22,11 @@ export function roomView({
       a = attr(id),
       off = missing(id),
       n = level(id)
+    if (C.ac?.[id]) {
+      const mode = state(id)
+      const power = num(C.ac[id].power)
+      return `<button class="glass ac-tile" data-key="${id}" data-action="ac:${id}" style="--tint:${hues[mode] || hues.off}">${icon('snow', 24)}<strong>Klimaanlage</strong><small>${off ? 'Keine Verbindung' : esc(acLabel(mode))}${!off && mode !== 'off' && Number.isFinite(a.temperature) ? ' · ' + fmt(a.temperature, 1, '°C') : ''}</small>${Number.isFinite(power) ? '<small>' + fmt(power, 0, 'W') + '</small>' : ''}</button>`
+    }
     if (k === 'climate' && !off) {
       const actual =
         C.roomTemperatureOverrides?.includes(S.room?.id) && Number.isFinite(num(S.room?.temp))
@@ -109,7 +115,20 @@ export function fitRoom(host) {
       : 'Weniger'
     : '+ ' + count + (host.localize ? ' more' : ' weitere')
   more.setAttribute('aria-expanded', String(expanded))
-  items.forEach((item, i) => (item.hidden = !expanded && i >= capacity * cols))
+  // Keep the radiator and independent AC together on compact room cards.
+  const visible = new Set(items.slice(0, capacity * cols))
+  const climate = items.filter((item) => item.matches('.climate, .ac-tile'))
+  if (climate.some((item) => item.matches('.ac-tile'))) {
+    for (const tile of climate) {
+      if (visible.has(tile)) continue
+      const replace = [...visible].reverse().find((item) => !climate.includes(item))
+      if (replace) {
+        visible.delete(replace)
+        visible.add(tile)
+      }
+    }
+  }
+  items.forEach((item) => (item.hidden = !expanded && !visible.has(item)))
   grid.style.setProperty(
     '--size',
     Math.max(

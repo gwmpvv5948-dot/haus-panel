@@ -1,3 +1,4 @@
+import { acSheet } from './ac-sheet.js'
 import { waterHTML } from './water.js'
 import { climateHTML } from './room-climate.js'
 import { forecastView } from './forecast.js'
@@ -8,6 +9,7 @@ import pkg from '../package.json' with { type: 'json' }
 import { btn, icon } from './ui.js'
 export function details(host, key, id) {
   const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
+  if (key === 'ac') return acSheet(host,id)
   const titles = {
     roomClimate: '<small>' + esc(host.climateView?.room.name) + '</small>Raumklima',
     attentionDetails: 'Braucht dich',
@@ -180,7 +182,7 @@ ${Number.isFinite(a.volume_level) ? `<label class="volume"><span>Lautstärke</sp
       body = C.rooms
         .map((r) => {
           const list = devices(r).filter((k) =>
-            key === 'heat' ? kind(k) === 'climate' : kind(k) === 'cover' || r.lights.includes(k),
+            key === 'heat' ? kind(k) === 'climate' && !C.ac?.[k] : kind(k) === 'cover' || r.lights.includes(k),
           )
           return list.length
             ? '<h3>' + esc(r.name) + '</h3><div class="grid">' + list.map(host.tile).join('') + '</div>'

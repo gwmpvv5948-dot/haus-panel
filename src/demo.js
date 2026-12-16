@@ -52,6 +52,42 @@ export function demo({ S, C, all, kind, totals }) {
   put(C.locks[0], 'unlocked', { friendly_name: 'Haustür' })
   put(C.door, 'off', { friendly_name: 'Haustür' })
   put(C.garage, 'off', { friendly_name: 'Garage' })
+  C.ac = {}
+  {
+    const i = Math.max(0, ['heat', 'cool', 'off'].indexOf(C.demoMode))
+    const mode = ['heat', 'cool', 'off'][i]
+    const r = C.rooms[0],
+      id = 'climate.demo_ac'
+    const a = {
+      hvac_modes: ['cool', 'dry', 'fan_only', 'heat', 'off'],
+      min_temp: 16,
+      max_temp: 30,
+      target_temp_step: 0.5,
+      fan_modes: ['auto', 'silent', 'low', 'medium', 'high'],
+      swing_modes: ['off', 'vertical', 'horizontal', 'both'],
+      preset_modes: ['none', 'eco', 'boost', 'sleep'],
+      temperature: i === 1 ? 23 : 26,
+      current_temperature: i === 1 ? 27.4 : 21.1,
+      fan_mode: i === 1 ? 'auto' : 'low',
+      swing_mode: i === 1 ? 'vertical' : 'off',
+      preset_mode: i === 1 ? 'eco' : 'none',
+    }
+    const power = 'sensor.demo_ac'
+    put(power, mode === 'off' ? 0 : 540, { unit_of_measurement: 'W' })
+    put(id, mode, a)
+    S.entities[id].last_changed = new Date().toISOString()
+    C.ac[id] = {
+      room: r.name,
+      id,
+      humidity: r.humidity,
+      power,
+      run: { ...a, mode: 'heat' },
+      rates: { heat: 0.14, cool: 0.1 },
+      usage: { today: 2.4, week: 11.8, count: 7 },
+      most: 'heat',
+    }
+    if (!r.extras.includes(id)) r.extras.unshift(id)
+  }
   put(C.weather, 'sunny', { temperature: 1.8, humidity: 77 })
   put(C.sun, 'below_horizon')
   put(C.next, C.automation.time, {

@@ -1,3 +1,9 @@
+## v0.6.0
+
+- Eigenes Glas-Blatt für Klimaanlagen mit Temperaturlineal, Luftstrom, Modus, Lüfter, Lamellen und Voreinstellungen. Die Heizungssteuerung bleibt getrennt.
+- Letzten Betrieb je Anlage speichern, aktuelle Leistung und Verbrauch anzeigen. Optionale Restdauer aus mindestens drei gemessenen Heiz- oder Kühlphasen.
+- Neue Integrationsoptionen und Gerätespeicher. Nach der Installation Home Assistant Core neu starten.
+
 ## v0.5.3
 
 - Unter „Weitere Bereiche“ zeigt Wasser die Daten des Wassermanagers mit Tages- und Jahresverbrauch, Prognose, Zählerstand und Ablesezeit.

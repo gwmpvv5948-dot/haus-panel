@@ -119,6 +119,17 @@ export function model(C) {
   const monitored = new Set(
     [
       ...all,
+      ...Object.values(C.ac || {}).flatMap((d) => [
+        d.id,
+        d.power,
+        d.energy,
+        d.daily,
+        d.humidity,
+        d.outdoor,
+        d.plan,
+        d.fan_mode,
+        d.swing_mode,
+      ]),
       ...Object.values(C.attention || {})
         .flat()
         .filter((id) => typeof id === 'string'),

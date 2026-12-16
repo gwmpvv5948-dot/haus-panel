@@ -1,3 +1,7 @@
+import { acAction, bindAC } from './ac-sheet.js'
+import { acHistory } from './ac-history.js'
+import { syncAC } from './ac.js'
+import acStyle from './ac-style.js'
 import { loadClimate } from './room-climate.js'
 import { cancelVolume, slideVolume } from './volume.js'
 import { fetchForecast } from './forecast.js'
@@ -30,7 +34,7 @@ import { english } from './english.js'
 export class HausPanel extends HTMLElement {
   constructor() {
     super()
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}</style><div class="app">
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}</style><div class="app">
       <div class="sky"><i></i><i></i><i></i></div>
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
@@ -86,6 +90,7 @@ export class HausPanel extends HTMLElement {
   connectedCallback() {
     this.abort = new AbortController()
     const { signal } = this.abort
+    bindAC(this, signal)
     bindViewport(this, signal)
     bindGestures(this.shadowRoot, this, signal)
     bindAcknowledgement(this.shadowRoot, this, signal)
@@ -194,7 +199,9 @@ export class HausPanel extends HTMLElement {
       config = o.demo
         ? {
             ...C,
+            rooms: structuredClone(C.rooms),
             demo: true,
+            demoMode: o.demoMode,
             leistungsmodus: o.leistungsmodus,
             startbildschirm: o.startbildschirm || 'puls',
             ueberschuss_schwelle_w: o.ueberschuss_schwelle_w ?? 2000,
@@ -289,6 +296,7 @@ export class HausPanel extends HTMLElement {
       }
       this.presence()
     }
+    syncAC(this)
     if (changed) gateView(this.m)
     if (changed) this.queue()
     if (reconnect && !force) this.refresh()
@@ -307,6 +315,7 @@ export class HausPanel extends HTMLElement {
   }
   refresh() {
     if (this.m) waterHistory(this)
+    if (this.detail?.[0] === 'ac' && this.m) acHistory(this, this.m.C.ac[this.detail[1]])
     if (this.m) statistics(this.hass, this.m, () => this.queue())
   }
   resize() {
@@ -606,6 +615,7 @@ export class HausPanel extends HTMLElement {
     }
     if (!this.m) return
     const { S, C, name, esc, attr } = this.m
+    if (/^ac(?:Set|Reload|Resume|Step)?(?:$|:)/.test(value)) return acAction(this,value)
     const [key, id] = value.split(':')
     switch (key) {
       case 'waterDay':

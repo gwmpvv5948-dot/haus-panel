@@ -1,3 +1,4 @@
+import { findAC } from './ac.js'
 import { attentionConfig } from './attention.js'
 import { findHomeStatus } from './home-status.js'
 import { garageConfig } from './garage.js'
@@ -49,13 +50,14 @@ export function energyConfig(prefs = {}) {
 }
 export async function discover(hass, options) {
   const ws = (type) => hass.callWS({ type })
-  const [areas, devices, registry, prefs, ops, local] = await Promise.all([
+  const [areas, devices, registry, prefs, ops, local, memory] = await Promise.all([
     ws('config/area_registry/list'),
     ws('config/device_registry/list'),
     ws('config/entity_registry/list'),
     ws('energy/get_prefs').catch(() => ({})),
     readOps(hass),
     household(),
+    ws('haus_panel/ac_memory').catch(() => ({})),
   ])
   const config = configure(
     hass,
@@ -69,6 +71,7 @@ export async function discover(hass, options) {
   )
   config.radioShortcut = ops?.profile?.music?.radio
   configureHousehold(config, local)
+  findAC(config, hass.states, registry, devices, local, memory)
   return config
 }
 export function configure(hass, o, areas, devices, registry, prefs, ops, status) {

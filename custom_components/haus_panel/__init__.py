@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.loader import async_get_integration
 
+from .ac import setup_memory
 from .const import DEFAULTS, DOMAIN, path_exists
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     path = options["url_path"]
     if path_exists(hass, path):
         raise ConfigEntryError(f"Panel path /{path} already in use")
+    await setup_memory(hass, entry, options)
     await panel_custom.async_register_panel(
         hass, webcomponent_name="haus-panel", frontend_url_path=path,
         module_url=f"/haus_panel_files/haus-panel.js?v={version}",

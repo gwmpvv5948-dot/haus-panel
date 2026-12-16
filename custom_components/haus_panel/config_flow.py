@@ -73,6 +73,16 @@ class HausOptions(config_entries.OptionsFlow):
                 for key in getattr(self, "_hidden", []):
                     if key in current:
                         user_input[key] = current[key]
+                if user_input.pop("ac_assign", False):
+                    self._pending = user_input
+                    self._devices = user_input.get("ac_devices") or [
+                        state.entity_id for state in self.hass.states.async_all("climate")
+                        if len(set(state.attributes.get("hvac_modes") or []) & {
+                            "heat", "cool", "dry", "fan_only"
+                        }) >= 2
+                    ]
+                    if self._devices:
+                        return await self.async_step_equipment()
                 return self.async_create_entry(title="", data=user_input)
         values = user_input or current
         fields = sidebar(values)
@@ -105,6 +115,18 @@ class HausOptions(config_entries.OptionsFlow):
         }), 10)
         field("gate_confirm", sel.BooleanSelector(), True)
         entities("scenes", ["scene", "script"], True, [])
+        entities("ac_devices", "climate", True, [])
+        field("ac_assign", sel.BooleanSelector(), False)
+        field("ac_start", sel.BooleanSelector(), True)
+        field("ac_eta", sel.BooleanSelector(), True)
+        for key, low, high, step, unit, default in (
+            ("ac_heat", 16, 30, 0.5, "°C", 22),
+            ("ac_cool", 16, 30, 0.5, "°C", 23),
+            ("ac_delay", 0, 3000, 50, "ms", 800),
+        ):
+            field(key, sel.NumberSelector({
+                "min": low, "max": high, "step": step, "unit_of_measurement": unit, "mode": "box"
+            }), default)
         entities("fan", "fan")
         entities("timer", "timer")
         entities("sonos", "media_player", True, [])
@@ -126,8 +148,10 @@ class HausOptions(config_entries.OptionsFlow):
             manager = await async_get_manager(self.hass)
             sources = (manager.data or {}).get("energy_sources", [])
         energy = ["solar", "house", "battery", "charge", "grid"]
-        self._hidden = energy if any(s["type"] in ("grid", "solar", "battery") for s in sources) else []
-        if not self._hidden:
+        self._hidden = ["ac_sensors"]
+        if any(s["type"] in ("grid", "solar", "battery") for s in sources):
+            self._hidden.extend(energy)
+        if "solar" not in self._hidden:
             for field_name in energy:
                 entities(field_name, "sensor")
         field("ueberschuss_schwelle_w", sel.NumberSelector({
@@ -141,3 +165,25 @@ class HausOptions(config_entries.OptionsFlow):
         field("leistungsmodus", sel.BooleanSelector(), False)
         field("demo", sel.BooleanSelector(), False)
         return self.async_show_form(step_id="init", data_schema=vol.Schema(fields), errors=issues)
+
+    async def async_step_equipment(self, user_input=None):
+        """One optional group of native selectors per climate entity."""
+        assignments = dict(self._pending.get("ac_sensors", {}))
+        if user_input is not None:
+            assignments[self._devices.pop(0)] = user_input
+            self._pending["ac_sensors"] = assignments
+            if not self._devices:
+                return self.async_create_entry(title="", data=self._pending)
+        entity_id = self._devices[0]
+        state = self.hass.states.get(entity_id)
+        old = assignments.get(entity_id, {})
+        fields = {}
+        for key in ("room", "power", "energy", "daily", "outdoor", "humidity", "plan"):
+            selector = sel.AreaSelector() if key == "room" else sel.EntitySelector({
+                "domain": ["automation", "schedule", "calendar"] if key == "plan" else "sensor"
+            })
+            fields[vol.Optional(key, default=old.get(key, vol.UNDEFINED))] = selector
+        return self.async_show_form(
+            step_id="equipment", data_schema=vol.Schema(fields),
+            description_placeholders={"device": state.name if state else entity_id},
+        )

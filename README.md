@@ -138,3 +138,11 @@ Das Panel liest optional `/config/www/haus-panel-profile.json`. Dateien unter `/
 `temperatures` ordnet Bereichs-IDs Temperatursensoren zu. `speakers` enthält die zwei Media-Player in der Reihenfolge Gruppenleitung und zweiter Player. `areas` bildet die beiden Entitäten auf Bereichs-IDs ab. Bei konfiguriertem HAUS-OPS-Radioschalter kann `favorite` eine lokale Sonos-Favoriten-ID für den direkten Gruppenstart mit 8 % angeben. Die Gruppenlautstärke verschiebt beide Pegel um denselben Betrag. Die Raumansicht startet bei Übereinstimmung des Vornamens mit dem Raumnamen im persönlichen Raum, ansonsten im Wohnzimmer.
 
 Das Wetterblatt fragt tägliche HA-Vorhersagen ab. Nur bei `extendForecast: true` und fehlenden Tagen sendet es den auf zwei Nachkommastellen gerundeten HA-Standort an [Open-Meteo](https://open-meteo.com/) und ergänzt die Lücken.
+
+### Klimaanlagen
+
+Die Schneeflocke in Puls und die Klimakachel im Raum öffnen das Glas-Blatt. Klassische Heizkörper bleiben separat. In den Integrationsoptionen lassen sich die gewünschten Klimaanlagen auswählen. „Sensoren je Klimaanlage zuordnen“ zeigt im nächsten Schritt pro Gerät die optionalen Felder für Raum, Leistung, Gesamt- und Tagesverbrauch, Außentemperatur, Feuchte und Einschaltzeitplan. Bei mehreren Integrationen für dieselbe Anlage nur einen Regler auswählen.
+
+Das Blatt verwendet die von der Anlage gemeldeten Betriebsarten und Schrittweiten. Temperaturänderungen werden standardmäßig 800 ms gesammelt. Die Integration speichert den letzten bestätigten Betrieb in Home Assistant. Sie führt beim Start keine Schaltbefehle aus. Ohne vorherigen Betrieb bleibt der Schnellstart ausgeblendet. Eine Restdauer erscheint ab drei verwertbaren Phasen mit gemeldetem Heiz- oder Kühlbetrieb innerhalb der letzten 14 Tage. Ein Plan erscheint nur mit bekanntem nächsten Termin. Die Wochenbilanz nutzt die lokale Zeitzone und verfügbare Recorder-Statistiken ab Montag. Leistungsstatistiken ohne Energiezähler liefern Näherungswerte.
+
+Für die isolierte Demo lässt sich neben `demo: true` die Option `demoMode` auf `heat`, `cool` oder `off` setzen. Alle drei Varianten zeigen dieselbe simulierte Wohnzimmeranlage.

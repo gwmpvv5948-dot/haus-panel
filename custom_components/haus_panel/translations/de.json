@@ -22,6 +22,19 @@
   },
   "options": {
     "step": {
+      "equipment": {
+        "title": "Klimaanlage · {device}",
+        "description": "Leere Felder verwenden die automatische Zuordnung.",
+        "data": {
+          "room": "Raum",
+          "power": "Leistung (W)",
+          "energy": "Gesamtverbrauch (kWh)",
+          "daily": "Tagesverbrauch (kWh)",
+          "outdoor": "Außentemperatur",
+          "humidity": "Luftfeuchte",
+          "plan": "Einschaltzeitplan"
+        }
+      },
       "init": {
         "title": "Haus Panel",
         "data": {
@@ -42,6 +55,13 @@
           "gate_confirm": "Öffnen nur mit Bestätigung",
           "garages": "Garagentore",
           "scenes": "Szenen und Skripte in Anzeigereihenfolge",
+          "ac_devices": "Klimaanlagen (leer für automatische Erkennung)",
+          "ac_assign": "Sensoren je Klimaanlage zuordnen",
+          "ac_start": "Startwerte bei Moduswechsel",
+          "ac_eta": "Restdauer anzeigen",
+          "ac_heat": "Startwert Heizen",
+          "ac_cool": "Startwert Kühlen",
+          "ac_delay": "Sendeverzögerung",
           "fan": "Lüftung",
           "timer": "Lüftungstimer",
           "sonos": "Lautsprecher",

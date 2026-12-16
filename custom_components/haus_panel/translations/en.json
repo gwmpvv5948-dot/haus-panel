@@ -22,6 +22,19 @@
   },
   "options": {
     "step": {
+      "equipment": {
+        "title": "Air conditioner · {device}",
+        "description": "Leave fields empty for automatic discovery.",
+        "data": {
+          "room": "Room",
+          "power": "Power (W)",
+          "energy": "Total usage (kWh)",
+          "daily": "Daily usage (kWh)",
+          "outdoor": "Outdoor temperature",
+          "humidity": "Humidity",
+          "plan": "Start schedule"
+        }
+      },
       "init": {
         "title": "Haus Panel",
         "data": {
@@ -42,6 +55,13 @@
           "gate_confirm": "Require confirmation to open",
           "garages": "Garage doors",
           "scenes": "Scenes and scripts in display order",
+          "ac_devices": "Air conditioners (empty for discovery)",
+          "ac_assign": "Assign sensors for each air conditioner",
+          "ac_start": "Apply mode defaults",
+          "ac_eta": "Show time estimate",
+          "ac_heat": "Heating default",
+          "ac_cool": "Cooling default",
+          "ac_delay": "Send delay",
           "fan": "Ventilation",
           "timer": "Ventilation timer",
           "sonos": "Speakers",
