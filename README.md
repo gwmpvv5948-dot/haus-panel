@@ -70,9 +70,11 @@ Das Panel erkennt ein eindeutiges Cover mit Geräteklasse `garage`. Alternativ d
 
 Der HAUS-OPS-Ersatz für Impulsantriebe benötigt einen eindeutigen Kontakt „Garagentor“ und einen einbezogenen, geschützten Schalter mit Endung `garagentor` und automatischer Relaisabschaltung. Beide Richtungen nutzen denselben Impulstaster. Der Kontakt unterscheidet nur geschlossen und nicht geschlossen. Zum Schließen nach links schieben und bei freier Sicht bestätigen, dass das Tor vollständig offen ist, stillsteht und der Bereich frei ist. Während einer Fahrt kann ein Impuls das Tor stoppen oder die Richtung ändern. Die Bestätigung zum Schließen ist bei Impulsantrieben immer erforderlich.
 
-Die Karte steht dauerhaft im Puls. Unter „Braucht dich“ erscheint sie beim Annähern unter 500 m mit Richtung `towards`, beim Wechsel des gewählten Fahrzeug-Trackers auf `home` in den letzten drei Minuten, bei Bewegung, Störung oder Offen-Warnung. Für moderne Proximity-Sensoren die zusammengehörigen Entfernungs- und Richtungssensoren derselben Person zur Heimzone wählen. Die Personenauswahl kann eindeutige Proximity-Sensoren mit passendem Objektnamen zuordnen. Ein reiner Standort ohne Richtung reicht nicht. Keine automatische Fahrt. Der Ankunftshinweis endet fünf Minuten nach Ankunft oder nach dem Torzyklus.
+Im Puls liegt die Tor-Pille direkt unter dem Hausstatus. Tippen auf den Namen öffnet Sicherheit mit dem heutigen Verlauf. Der Regler löst erst beim Loslassen ab 85 % aus. Die rote Offen-Warnung ersetzt die Pille nach zehn Minuten oder bei Dunkelheit. Warnzeit und Sonnenuntergangsregel sind einstellbar. Nach 30 Minuten ohne Verbindung erscheint ein Hinweis.
 
-Die Offen-Warnung greift nach zehn Minuten (einstellbar), bei Sonnenuntergang oder Abwesenheit. Die neuen Optionen benötigen nach dem Update einen Core-Neustart.
+Beim Laden und stündlich liest das Panel bis zu 30 Tage Torverlauf von Home Assistant. Die verfügbare Dauer hängt von der Recorder-Aufbewahrung ab. Mindestens fünf Öffnungen mit maximal 20 Minuten Abstand zwischen benachbarten Uhrzeiten bilden eine Gruppe, getrennt nach Werktagen und Wochenenden. Im Zeitfenster von ±30 Minuten erscheint „Gleich dran“. Nach links wischen blendet den Vorschlag im aktuellen Browser bis zum nächsten Fenster aus. Der Verlauf bleibt im Arbeitsspeicher. Standort- und Anwesenheitssensoren werden dafür nicht verwendet.
+
+Standardfahrzeit sind acht Sekunden. Bei echten Fahrzuständen kann das Panel den Median der letzten 20 Fahrten übernehmen (3–60 Sekunden). Bei Impulsantrieben ist die Öffnungszeit eine Schätzung, weil ein einzelner Kontakt die vollständig geöffnete Endlage nicht meldet. Stopp setzt einen unterstützten Cover-Befehl voraus. Die Anzeige ersetzt keine Sichtprüfung.
 
 ## Morgen und Nacht
 

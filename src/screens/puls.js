@@ -163,7 +163,7 @@ export function pulseView(m) {
     const avg = temps.reduce((a, b) => a + b, 0) / temps.length
     const gate = gateView(m),
       garage = garageCard(m, false, gate)
-    const card = gate?.arrival || gate?.moving || gate?.warning || gate?.fault ? garage : ''
+    const card = gate?.notice || gate?.state === 'stopped' ? garage : ''
     const list = risks(),
       rows = alarms?.list() || [],
       count = list.length + rows.length + Number(!!card)
@@ -202,20 +202,20 @@ export function pulseView(m) {
     ${btn('weather', icon(state(C.weather) === 'sunny' ? 'sun' : 'cloud', 17) + fmt(attr(C.weather).temperature, 1, '°C'), weather(), 'glass pill weather')}
     </header>
     <div class="orbit"><div class="glass core ${alarm ? 'tint alarm' : yellow ? 'tint yellow' : ''} ${quiet ? 'quiet' : ''}" aria-live="polite"><strong>${!S.online && !Object.keys(S.entities).length ? 'Verbinden …' : status}</strong>
-    ${count ? `<small>${count} Hinweis${count > 1 ? 'e' : ''} offen</small>` : ''}</div>
+    ${count ? `<small>${count} Hinweis${count > 1 ? 'e' : ''}${gate?.warning ? ' · Garage offen' : ' offen'}</small>` : ''}</div>
     ${evening ? light : heat}${evening ? heat : light}
     ${orb('energie', 'bolt', fmt(watts(C.house), 0, 'W'), 'Energie')}
     ${orb('security', secure === total ? 'lock' : 'open', total ? secure + '/' + total : '–', 'Sicherheit')}</div>
+    ${card ? '' : garage}
     <div class="attention-list">${
       count
         ? '<h3>Braucht dich</h3>' +
-          (gate?.arrival ? card : '') +
           ['red', 'yellow', 'other']
             .map((level) => {
               const match = (x) =>
                 (['red', 'yellow'].includes(x.severity) ? x.severity : 'other') === level
               return (
-                (card && !gate.arrival && match(gate) ? card : '') +
+                (card && match(gate) ? card : '') +
                 rows
                   .filter(match)
                   .map(alarms?.card || String)
@@ -226,7 +226,7 @@ export function pulseView(m) {
             .join('')
         : ''
     }</div>
-    ${card ? '' : garage}${routineCard(C, S)}${player()}${automation()}
+    ${routineCard(C, S)}${player()}${automation()}
     ${btn('details', 'Weitere Bereiche ' + icon('next', 16), '', 'more')}
   </section>`
   }

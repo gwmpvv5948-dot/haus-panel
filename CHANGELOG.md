@@ -1,3 +1,11 @@
+## v0.4.0
+
+- Garagen-Pille direkt unter dem Hausstatus und heutiger Torverlauf unter Sicherheit
+- Zeitvorschläge aus dem Torverlauf ohne Annäherungs- oder Anwesenheitssensoren
+- Fahrzeitanzeige, optionale Lernfunktion, Offen- und Verbindungswarnungen
+- Impulstaster erfordern weiterhin eine Sichtbestätigung vor dem Schließen
+- Neue Optionen nach einmaligem Neustart von Home Assistant Core
+
 ## v0.3.7
 
 - „Räume“ öffnet das Wohnzimmer, gefolgt von Esszimmer und Küche. Bad bleibt in der Geräteüberwachung erhalten und entfällt in der Raumauswahl.

@@ -1,3 +1,10 @@
+import {
+  analyseGate,
+  habitAt,
+  dismissHabit,
+  normalizeHistory,
+  loadGateHistory,
+} from '../src/gate-history.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { garageConfig, gateView, garageCard, gateCommand, confirmGate } from '../src/garage.js'
@@ -20,11 +27,11 @@ test('garage requires a unique mapping and closed contact', async () => {
   const entities = { [relay]: { state: 'off' }, [contact]: { state: 'on' } }
   const m = { C: { gate }, S: { entities, online: true, signedIn: true } }
   assert.match(garageCard(m, true), /gate-close/)
-  assert.match(garageCard(m), /Garage schließen/)
+  assert.match(garageCard(m), /‹ Schließen/)
   entities[contact].state = 'off'
   assert.match(garageCard(m, true), /gate-open/)
   entities[relay].state = 'unavailable'
-  assert.match(garageCard(m, true), /Nicht verfügbar/)
+  assert.match(garageCard(m, true), /Keine Verbindung/)
 })
 test('same night after midnight, morning radio independent of sunlight', () => {
   const key = (h) => windowKey('Europe/Berlin', 'night', new Date(h))
@@ -48,57 +55,11 @@ function fixture() {
       last_changed: at(-60),
       attributes: { device_class: 'garage', supported_features: 11 },
     },
-    'sensor.distance': { state: '0.45', attributes: { unit_of_measurement: 'km' } },
-    'sensor.direction': { state: 'towards' },
-    'zone.home': { state: '1' },
   }
-  const gate = garageConfig(
-    null,
-    {
-      gate_vehicle: 'device_tracker.test',
-      gate_distance: 'sensor.distance',
-      gate_direction: 'sensor.direction',
-    },
-    entities,
-  )
+  const gate = garageConfig(null, {}, entities)
+  gate.zone = 'UTC'
   return { C: { gate, sun: 'sun.sun' }, S: { entities, signedIn: true, online: true } }
 }
-test('demo proximity, thresholds, return and open warning', () => {
-  const m = fixture(),
-    e = m.S.entities,
-    door = e['cover.demo']
-  assert.equal(m.C.gate.cover, 'cover.demo')
-  e['sensor.distance'].state = '0.5'
-  assert.equal(gateView(m, now).arrival, false)
-  assert.match(garageCard(m, false, gateView(m, now)), /Garage öffnen/)
-  e['sensor.distance'].state = '0.45'
-  assert.match(garageCard(m, false, gateView(m, now)), /Zum Öffnen schieben/)
-  Object.assign(door, { state: 'open', last_changed: at(0) })
-  assert.equal(gateView(m, now + 599999).warning, false)
-  assert.match(garageCard(m, false, gateView(m, now + 600000)), /Garage seit 10 min offen/)
-  e['zone.home'].state = '0'
-  assert.equal(gateView(m, now).warning, true)
-  e['zone.home'].state = '1'
-  e['sun.sun'] = { state: 'below_horizon' }
-  assert.equal(gateView(m, now).warning, true)
-  door.state = 'closed'
-  assert.equal(gateView(m, now + 660000).arrival, false)
-  door.state = 'opening'
-  assert.match(garageCard(m), /gate-fill unknown/)
-  door.attributes.current_position = 42
-  assert.match(garageCard(m), /width:42%/)
-  door.state = 'jammed'
-  assert.match(garageCard(m), /klemmt/)
-})
-test('recent vehicle arrival expires after five minutes, stale arrivals do not start a card', () => {
-  const m = fixture()
-  m.S.entities['sensor.direction'].state = 'stationary'
-  m.S.entities['device_tracker.test'] = { state: 'home', last_changed: at(0) }
-  assert.ok(!gateView(structuredClone(m), now + 181000).arrival)
-  assert.ok(gateView(m, now + 120000).arrival)
-  assert.ok(gateView(m, now + 299999).arrival)
-  assert.ok(!gateView(m, now + 300000).arrival)
-})
 test('no garage calls on tap, double tap, keyboard or 84% slide. 85% needs confirmation', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   globalThis.document = {
@@ -185,7 +146,7 @@ test('impulse close needs fresh visual confirmation even when opening confirmati
   globalThis.document = { hidden: false, createElement: () => ({ remove() {}, setAttribute() {} }) }
   t.after(() => delete globalThis.document)
   const calls = [],
-    gate = { relay: 'switch.demo', contact: 'binary_sensor.demo', near: [], confirm: false }
+    gate = { relay: 'switch.demo', contact: 'binary_sensor.demo', confirm: false }
   const states = {
     [gate.relay]: { state: 'off', last_changed: at(-1) },
     [gate.contact]: { state: 'on', last_changed: at(-2) },
@@ -223,10 +184,105 @@ test('impulse close needs fresh visual confirmation even when opening confirmati
   states[gate.contact].state = 'off'
   await confirmGate(host)
   assert.equal(calls.length, 0)
-  assert.match(garageCard(m), /Garage öffnen/)
+  assert.match(garageCard(m), /Öffnen ›/)
   states[gate.contact].state = 'on'
   await gateCommand(host, 'close')
   await confirmGate(host)
   await confirmGate(host)
   assert.deepEqual(calls, [['switch', 'turn_on', { entity_id: gate.relay }]])
+})
+
+test('18 weekday trips, 20 minute grouping, timeline, dismissal and warning precedence', () => {
+  const m = fixture(),
+    t = Date.parse('2026-02-02T17:00:00Z')
+  const events = []
+  for (let i = 0; i < 18; i++) {
+    const time =
+      t - (3 + Math.floor(i / 5) * 7 + (i % 5)) * 86400000 + Math.round(2 + (i * 29) / 17) * 60000
+    events.push(
+      { time, state: 'opening' },
+      { time: time + 7000 + (i % 3) * 1000, state: 'open' },
+      { time: time + 60000, state: 'closed' },
+    )
+  }
+  m.S.gateStats = analyseGate(
+    events.sort((a, b) => a.time - b.time),
+    'UTC',
+  )
+  assert.equal(m.S.gateStats.seconds, 8)
+  assert.equal(m.S.gateStats.clusters[0].points.length, 18)
+  assert.ok(!habitAt(m, t - 5 * 3600000))
+  assert.ok(!habitAt(m, t - 86400000))
+  assert.match(garageCard(m, false, gateView(m, t)), /Gleich dran/)
+  const e = m.S.entities,
+    door = e['cover.demo']
+  Object.assign(door, { state: 'open', last_changed: new Date(t - 600000).toISOString() })
+  const v = gateView(m, t)
+  assert.ok(v.warning && !v.habit)
+  assert.match(garageCard(m, false, v), /Garage seit 10 min offen/)
+  e['zone.home'] = { state: '0' }
+  assert.equal(gateView(m, t - 1).warning, false)
+  e['sun.sun'] = { state: 'below_horizon', last_changed: new Date(t - 3600000).toISOString() }
+  assert.match(gateView(m, t - 1).reason, /dunkel seit 16:00/)
+  m.C.gate.sunset = false
+  assert.equal(gateView(m, t - 1).warning, false)
+  dismissHabit(m, t)
+  assert.ok(!habitAt(m, t + 60000))
+  assert.ok(habitAt(m, t + 86400000))
+})
+test('real feedback overrides estimates, timeout and stop reflect actual features', () => {
+  const m = fixture(),
+    e = m.S.entities['cover.demo']
+  Object.assign(e, { state: 'opening', last_changed: at(0) })
+  const view = (ms) => gateView(m, now + ms)
+  assert.equal(view(4000).progress, 0.5)
+  assert.match(view(4000).info, /noch 4 s/)
+  assert.match(garageCard(m, false, view(4000)), /gateStop/)
+  e.attributes.supported_features = 3
+  assert.doesNotMatch(garageCard(m, false, view(4000)), /gateStop/)
+  e.attributes.current_position = 42
+  assert.equal(view(4000).progress, 0.42)
+  delete e.attributes.current_position
+  e.state = 'open'
+  assert.equal(view(6000).state, 'open')
+  assert.equal(m.S.travel, null)
+  e.state = 'opening'
+  assert.equal(view(8000).progress, 0.95)
+  assert.match(view(8000).info, /gleich fertig/)
+  assert.equal(view(22999).timeout, false)
+  assert.match(view(23000).title, /keinen Endzustand/)
+  e.state = 'unavailable'
+  assert.equal(view(1799999).notice, false)
+  assert.equal(view(1800000).notice, true)
+  assert.match(garageCard(m, false, view(1800000)), /aria-disabled="true"/)
+})
+test('history only asks for the gate, once per hour, and normalizes relay contact', async () => {
+  const m = fixture(),
+    g = m.C.gate
+  const calls = []
+  const host = {
+    m,
+    hass: {
+      callWS: async (q) => {
+        calls.push(q)
+        return {
+          'cover.demo': [
+            { s: 'opening', lu: 100 },
+            { s: 'open', lu: 108 },
+          ],
+        }
+      },
+    },
+    queue() {},
+  }
+  await loadGateHistory(host)
+  await loadGateHistory(host)
+  assert.equal(calls.length, 1)
+  assert.deepEqual(calls[0].entity_ids, ['cover.demo'])
+  assert.equal(m.S.gateStats.seconds, 8)
+  assert.equal(
+    normalizeHistory([{ s: 'on', lu: 123 }], { contact: 'binary_sensor.demo' })[0].state,
+    'open',
+  )
+  assert.equal(garageCard({ C: {}, S: {} }), '')
 })

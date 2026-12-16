@@ -72,22 +72,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
   const find = (domain, dc) =>
     ids.map((x) => x.entity_id).filter((id) => id.startsWith(domain + '.') && (!dc || cls(id) === dc))
   const gate = garageConfig(ops?.profile, o, states)
-  if (gate) {
-    // A person alone has no direction. Pair only unique Proximity sensors for the selected target.
-    const proximity = ids.filter((x) => x.platform === 'proximity' && x.entity_id.startsWith('sensor.'))
-    gate.pairs = gate.near.flatMap((id) => {
-      if (id.startsWith('proximity.')) return []
-      const slug = id.split('.')[1]
-      const rows = proximity.filter((x) =>
-        ('_' + x.entity_id.slice(7) + '_').includes('_' + slug + '_'),
-      )
-      const distances = rows.filter((x) => cls(x.entity_id) === 'distance')
-      const directions = rows.filter((x) => /direction|richtung/.test(x.entity_id))
-      return distances.length === 1 && directions.length === 1
-        ? [[distances[0].entity_id, directions[0].entity_id]]
-        : []
-    })
-  }
+  if (gate) gate.zone = hass.config?.time_zone
   const reserved = new Set([...find('cover', 'garage'), gate?.cover, gate?.relay].filter(Boolean))
   const watched = [
     ...(o.doors ?? find('binary_sensor', 'door')),

@@ -1,3 +1,4 @@
+import { loadGateHistory } from './gate-history.js'
 import { gateCommand, confirmGate, gateView } from './garage.js'
 import { sceneIcon } from './ui.js'
 import { resolveNotice, recordWater, waterHistory } from './attention.js'
@@ -116,6 +117,7 @@ export class HausPanel extends HTMLElement {
         this.app.classList.toggle('paused', document.hidden)
         if (!document.hidden) {
           this.sync()
+          loadGateHistory(this)
           this.refresh()
           this.queue()
         }
@@ -125,6 +127,7 @@ export class HausPanel extends HTMLElement {
     this.clock = setInterval(() => {
       if (!document.hidden) {
         this.presence()
+        loadGateHistory(this)
         if (this.m?.C.live?.entry) updateReports(this.hass, this.m.C.live).then(() => this.queue())
         this.queue()
       }
@@ -145,7 +148,7 @@ export class HausPanel extends HTMLElement {
     this.abort.abort()
     this.observer.disconnect()
     this.unsub?.()
-    this.gatePill?.remove()
+    clearTimeout(this.gateTick)
     this.ops?.dispose()
     this.alarms?.dispose()
     clearInterval(this.clock)
@@ -161,7 +164,7 @@ export class HausPanel extends HTMLElement {
     const generation = ++this.generation,
       o = this.options
     this.unsub?.()
-    this.gatePill?.remove()
+    clearTimeout(this.gateTick)
     this.ops?.dispose()
     this.alarms?.dispose()
     this.close()
@@ -205,6 +208,7 @@ export class HausPanel extends HTMLElement {
     for (const [key, value] of Object.entries(C.palette))
       if (typeof value === 'string') this.app.style.setProperty('--' + key, value)
     this.sync(true)
+    loadGateHistory(this)
     this.routePage()
     this.refresh()
     if (o.svg && !o.demo)
@@ -318,6 +322,13 @@ export class HausPanel extends HTMLElement {
   draw() {
     const { S, C, esc } = this.m,
       p = S.page
+    const gate = gateView(this.m)
+    clearTimeout(this.gateTick)
+    if (gate?.moving && !gate.timeout) this.gateTick = setTimeout(() => this.queue(), 100)
+    if (S.gateEnd) {
+      this.haptic('success')
+      S.gateEnd = false
+    }
     const both = this.wide && ['raeume', 'puls'].includes(p)
     this.alarms.remind(this.alarms.list())
     this.app.dataset.page = p
@@ -337,6 +348,35 @@ export class HausPanel extends HTMLElement {
           : p === 'energie'
             ? this.energy()
             : floorPlan(this.m)
+    const oldAlert = main.querySelector('.gate-alert')
+    if (
+      oldAlert &&
+      gate?.state === 'closed' &&
+      oldKey === key &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      const copy = oldAlert.cloneNode(true),
+        b = oldAlert.getBoundingClientRect(),
+        a = this.app.getBoundingClientRect()
+      copy.inert = true
+      copy.classList.remove('gate-alert')
+      Object.assign(copy.style, {
+        position: 'absolute',
+        top: b.top - a.top + 'px',
+        left: b.left - a.left + 'px',
+        width: b.width + 'px',
+        pointerEvents: 'none',
+        zIndex: 4,
+      })
+      this.app.append(copy)
+      copy.animate(
+        [
+          { opacity: 1, transform: 'scale(1)' },
+          { opacity: 0, transform: 'scale(.94)' },
+        ],
+        180,
+      ).onfinish = () => copy.remove()
+    }
     render(main, content, this.localize)
     fitRoom(this)
     if (oldKey !== key) {
@@ -381,7 +421,10 @@ export class HausPanel extends HTMLElement {
     )
     if (this.detail) {
       const dialog = this.$('dialog')
+      const logOpen = dialog.querySelector('.gate-log')?.open
       render(dialog, details(this, ...this.detail), this.localize)
+      const log = dialog.querySelector('.gate-log')
+      if (log && logOpen) log.open = true
       if (this.undoButton && this.undoButton.parentElement !== dialog) dialog.append(this.undoButton)
     }
   }
@@ -434,10 +477,7 @@ export class HausPanel extends HTMLElement {
     if (!dialog.open) dialog.showModal()
   }
   shiftRoom(delta) {
-    const {
-      roomOrder: rooms,
-      S,
-    } = this.m
+    const { roomOrder: rooms, S } = this.m
     if (rooms.length > 1)
       this.go('raeume', rooms[(rooms.indexOf(S.room) + delta + rooms.length) % rooms.length].id)
   }

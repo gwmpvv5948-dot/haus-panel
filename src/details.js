@@ -67,7 +67,8 @@ ${Number.isFinite(a.volume_level) ? `<label>Lautstärke · ${host.m.level(id)} %
       break
     case 'gateConfirm': {
       const closing = host.pendingGate?.command === 'close'
-      const valid = gateView(host.m)?.state === (closing ? 'open' : 'closed') && S.online
+      const valid =
+        [closing ? 'open' : 'closed', 'stopped'].includes(gateView(host.m)?.state) && S.online
       body = valid
         ? (closing
             ? '<p>Nur bei freier Sicht bestätigen. Der Kontakt erkennt keine Torbewegung.</p><p><b>Tor vollständig offen, still und Bereich frei?</b></p>'

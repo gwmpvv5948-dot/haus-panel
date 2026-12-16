@@ -1,3 +1,4 @@
+import { localTime, habitAt, timeline, clockLabel, dismissHabit } from './gate-history.js'
 import { icon, btn } from './ui.js'
 
 export function garageConfig(p, options = {}, states = {}) {
@@ -12,137 +13,211 @@ export function garageConfig(p, options = {}, states = {}) {
   const g = {
     minutes: options.gate_minutes ?? 10,
     confirm: options.gate_confirm ?? true,
-    vehicle: options.gate_vehicle,
-    near: options.gate_near || [],
-    distance: options.gate_distance,
-    direction: options.gate_direction,
+    seconds: options.gate_seconds ?? 8,
+    learn: options.gate_learn ?? true,
+    sunset: options.gate_sunset ?? true,
+    habit: options.gate_habit ?? true,
   }
   if (cover && /^cover\.[a-z0-9_]+$/.test(cover)) return { ...g, cover }
   if (contacts?.length === 1 && relays?.length === 1 && p.circuits.include?.includes(relays[0]))
     return { ...g, contact: contacts[0].entity, relay: relays[0] }
 }
 
-function metres(entity) {
-  const factor = { km: 1000, m: 1, mi: 1609.344, ft: 0.3048 }[
-    entity?.attributes?.unit_of_measurement || 'm'
-  ]
-  const value = parseFloat(entity?.state) * factor
-  return value >= 0 ? value : Infinity
+const labels = {
+  closed: 'Zu',
+  open: 'Offen',
+  opening: 'Öffnet',
+  closing: 'Schließt',
+  stopped: 'Gestoppt · teilweise offen',
+  jammed: 'Tor klemmt',
+  unavailable: 'Keine Verbindung',
 }
-function approaching(g, entities) {
-  if (
-    g.pairs?.some(
-      ([distance, direction]) =>
-        entities[direction]?.state === 'towards' && metres(entities[distance]) < 500,
-    )
-  )
-    return true
-  const dist = entities[g.distance],
-    dir = entities[g.direction]?.state
-  if (dir === 'towards' && metres(dist) < 500) return true
-  return g.near.some((id) => {
-    const e = entities[id],
-      a = e?.attributes
-    if (!a || ['unavailable', 'unknown', 'home'].includes(e.state)) return false
-    if ((a.dir_of_travel || a.direction_of_travel) !== 'towards') return false
-    return metres(a.distance == null ? e : { state: a.distance, attributes: a }) < 500
-  })
-}
-const elapsed = (e, now) => Math.max(0, now - Date.parse(e?.last_changed))
 function status(g, entities) {
   const e = entities[g.cover || g.contact]
   if (e?.attributes?.jammed || e?.attributes?.obstruction || ['jammed', 'stuck'].includes(e?.state))
     return 'jammed'
-  if (g.cover)
-    return ['opening', 'closing', 'closed', 'open'].includes(e?.state) ? e.state : 'unavailable'
-  if (entities[g.relay]?.state !== 'off') return 'unavailable'
+  if (g.cover) return Object.hasOwn(labels, e?.state) ? e.state : 'unavailable'
+  if (!['on', 'off'].includes(entities[g.relay]?.state)) return 'unavailable'
   return e?.state === 'on' ? 'open' : e?.state === 'off' ? 'closed' : 'unavailable'
 }
-const labels = {
-  open: 'Offen',
-  closed: 'Geschlossen',
-  opening: 'Öffnet …',
-  closing: 'Schließt …',
-  unavailable: 'Nicht verfügbar',
-  jammed: 'Tor klemmt',
-}
-export function gateView({ C, S }, now = Date.now()) {
-  const g = C.gate
+const timestamp = (e) => Date.parse(e?.last_changed)
+const moving = (s) => s === 'opening' || s === 'closing'
+const minute = 60000
+export function gateView(m, now = Date.now()) {
+  const { C, S } = m,
+    g = C.gate
   if (!g) return
-  const entities = S.entities,
-    e = entities[g.cover || g.contact],
-    vehicle = entities[g.vehicle]
-  const state = status(g, entities),
-    age = elapsed(e, now),
-    minutes = Math.floor(age / 60000)
-  const near = approaching(g, entities)
-  const home = vehicle?.state === 'home' && elapsed(vehicle, now) < 180000
-  const memory = (S.gateVisit ??= {})
-  if (!near) memory.blocked = false
-  if (state !== 'closed') {
-    memory.until = 0
-    memory.blocked = near
-  } else {
-    if (home) {
-      const arrived = Date.parse(vehicle.last_changed)
-      if (arrived > Date.parse(e.last_changed) && memory.arrived !== arrived) {
-        memory.arrived = arrived
-        memory.until = arrived + 300000
-      }
-      if (near) memory.blocked = true
+  const e = S.entities[g.cover || g.contact],
+    relay = S.entities[g.relay],
+    sun = S.entities[C.sun]
+  const raw = S.online ? status(g, S.entities) : 'unavailable'
+  const changed = timestamp(e),
+    position = Number.isFinite(e?.attributes?.current_position)
+      ? Math.min(100, Math.max(0, e.attributes.current_position))
+      : null
+  const seconds = (g.learn && S.gateStats?.seconds) || g.seconds || 8
+  if (raw !== S.lastGate && raw !== 'unavailable') {
+    if (S.lastGate && Number.isFinite(changed)) {
+      const rows = (S.gateEvents ??= [])
+      if (!rows.length || rows.at(-1).time < changed) rows.push({ time: changed, state: raw })
     }
-    if (near && !memory.blocked && !home) {
-      memory.until = now + 300000
-      memory.arrived = null
-    }
-    if (!near && memory.near && !memory.arrived && memory.until > 0) memory.until = now + 300000
+    S.lastGate = raw
   }
-  memory.near = near
-  const away =
-    ['Urlaub', 'Unterwegs'].includes(entities[C.homeStatus]?.state) ||
-    entities['zone.home']?.state === '0'
-  const warning =
-    state === 'open' && (age >= g.minutes * 60000 || away || entities[C.sun]?.state === 'below_horizon')
-  const fault = ['jammed', 'unavailable'].includes(state)
-  const moving = ['opening', 'closing'].includes(state)
-  const arrival = state === 'closed' && memory.until > now
-  const severity = fault
-    ? 'red'
-    : warning
-      ? entities[C.homeStatus]?.state === 'Zuhause' && !away
-        ? 'yellow'
-        : 'red'
-      : ''
-  const title = arrival
-    ? 'Willkommen · Garage'
-    : state === 'closed'
-      ? 'Garage öffnen'
-      : warning && Number.isFinite(minutes)
-        ? 'Garage seit ' + minutes + ' min offen'
-        : 'Garage · ' + labels[state]
+  if (raw === 'unavailable') {
+    S.gateOffline ??= S.online
+      ? Math.min(
+          now,
+          (!e || (!g.cover && !['on', 'off'].includes(relay?.state)) ? timestamp(relay) : changed) ||
+            now,
+        )
+      : now
+  } else S.gateOffline = null
+  if (
+    moving(raw) &&
+    !S.stopped &&
+    (!S.travel || S.travel.command !== (raw === 'opening' ? 'open' : 'close'))
+  ) {
+    S.travel = { command: raw === 'opening' ? 'open' : 'close', start: changed || now, reported: true }
+  }
+  if (
+    S.travel &&
+    g.relay &&
+    raw === 'closed' &&
+    changed > S.travel.start &&
+    S.travel.command === 'open'
+  )
+    S.travel = null
+  const trip = S.travel
+  let state = raw,
+    progress = 0,
+    timeout = false,
+    remaining = 0
+  if (trip && raw !== 'unavailable' && raw !== 'jammed') {
+    const opening = trip.command === 'open',
+      elapsed = Math.max(0, (now - trip.start) / 1000)
+    const target = opening ? 'open' : 'closed'
+    if (moving(raw)) trip.reported = true
+    const arrived = raw === target && (!opening || !g.relay || elapsed >= seconds)
+    if (arrived || (trip.reported && !moving(raw))) {
+      S.travel = null
+      if (arrived && (!g.relay || !opening)) S.gateEnd = true
+    } else {
+      state = opening ? 'opening' : 'closing'
+      remaining = Math.max(0, Math.ceil(seconds - elapsed))
+      timeout = elapsed >= seconds + 15
+      progress =
+        position == null
+          ? Math.min(0.95, elapsed / seconds)
+          : (opening ? position : 100 - position) / 100
+    }
+  }
+  if (S.stopped) {
+    if (
+      raw === 'closed' ||
+      (raw === 'open' && position === 100) ||
+      (moving(raw) && changed > S.stopped.time)
+    )
+      S.stopped = null
+    else if (!['unavailable', 'jammed'].includes(raw)) state = 'stopped'
+  }
+  const age = Math.max(0, now - changed),
+    minutes = Math.floor(age / minute)
+  const dark = g.sunset !== false && sun?.state === 'below_horizon'
+  const warning = ['open', 'stopped'].includes(state) && (age >= g.minutes * minute || dark)
+  const offline = state === 'unavailable'
+  const fault = offline || state === 'jammed'
+  const notice =
+    warning || timeout || state === 'jammed' || (offline && now - S.gateOffline >= 30 * minute)
+  const time = (t) => (Number.isFinite(t) ? localTime(t, g.zone).hm : '–')
+  const reason = [dark ? 'dunkel seit ' + time(timestamp(sun)) : '', 'offen seit ' + time(changed)]
+    .filter(Boolean)
+    .join(' · ')
+  const title = timeout
+    ? 'Tor meldet keinen Endzustand'
+    : warning && Number.isFinite(minutes)
+      ? 'Garage seit ' + minutes + ' min offen'
+      : 'Garage · ' + labels[state]
+  const info = timeout
+    ? 'Bitte Tor prüfen'
+    : moving(state)
+      ? labels[state] +
+        ' … ' +
+        (position != null
+          ? position + ' % offen'
+          : remaining
+            ? (g.relay ? 'noch ca. ' : 'noch ') + remaining + ' s'
+            : 'gleich fertig …')
+      : state === 'closed'
+        ? 'Zu · seit ' + time(changed)
+        : state === 'open' && Number.isFinite(minutes)
+          ? 'Offen · seit ' + minutes + ' min'
+          : labels[state]
+  const candidate = habitAt(m, now)
+  if (state === 'closed' && candidate) S.habitShown = candidate.value
+  const recent = state === 'open' && age < 2 * minute && candidate && S.habitShown === candidate.value
+  if (state === 'open' && candidate && age >= 2 * minute && S.habitShown === candidate.value) {
+    dismissHabit(m, now)
+    S.habitShown = null
+  }
+  const habit = !notice && (state === 'closed' || recent) ? candidate : null
   return {
     state,
-    arrival,
     warning,
+    reason,
+    notice,
+    habit,
     fault,
-    moving,
-    severity,
-    title,
+    timeout,
+    moving: moving(state),
+    position,
     minutes,
-    position: e?.attributes?.current_position,
+    info,
+    title,
+    progress,
+    now,
     features: e?.attributes?.supported_features,
+    blocked: !!g.relay && relay?.state !== 'off',
+    severity: timeout ? 'yellow' : notice || fault ? 'red' : '',
   }
 }
 
-function can(g, view, command) {
-  if (command === 'stop') return !!g.cover && !!(view.features & 8)
+function can(g, v, command) {
+  if (command === 'stop') return !!g.cover && !!(v.features & 8)
+  if (v.blocked) return false
   if (command === 'open')
-    return view.state === 'closed' && (!g.cover || view.features == null || !!(view.features & 1))
+    return (
+      ['closed', 'stopped'].includes(v.state) && (!g.cover || v.features == null || !!(v.features & 1))
+    )
   return (
     command === 'close' &&
-    view.state === 'open' &&
-    (g.cover ? view.features == null || !!(view.features & 2) : !!g.relay)
+    ['open', 'stopped'].includes(v.state) &&
+    (g.cover ? v.features == null || !!(v.features & 2) : !!g.relay)
   )
+}
+function symbol(v) {
+  const open = v.moving
+    ? v.state === 'opening'
+      ? v.progress
+      : 1 - v.progress
+    : v.position != null
+      ? v.position / 100
+      : v.state === 'open'
+        ? 1
+        : v.state === 'stopped'
+          ? 0.5
+          : 0
+  return `<span class="garage-icon"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 28V11L16 4l13 7v17h-4V13H7v15z"/><svg x="8" y="13" width="16" height="15" overflow="hidden"><path style="transform:translateY(-${open * 15}px)" d="M0 2H16M0 6H16M0 10H16M0 14H16"/></svg></svg></span>`
+}
+function slide(cmd, short, disabled) {
+  const open = cmd === 'open'
+  const text = short
+    ? open
+      ? 'Öffnen ›'
+      : '‹ Schließen'
+    : open
+      ? 'Zum Öffnen schieben ›'
+      : '‹ Zum Schließen schieben'
+  return `<div class="slide gate-slide ${cmd}" data-slide="gate-${cmd}" role="slider" aria-label="${open ? 'Zum Öffnen schieben' : 'Zum Schließen schieben'}" aria-disabled="${disabled}" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span>${text}</span><i>${icon(open ? 'open' : 'lock')}</i></div>`
 }
 export function garageCard(m, details = false, v = gateView(m)) {
   if (!v) return ''
@@ -150,50 +225,41 @@ export function garageCard(m, details = false, v = gateView(m)) {
     C: { gate: g },
     S,
   } = m
-  const { minutes: n, moving, position, arrival } = v
+  const { minutes: n, habit: c, notice, moving: travel, state } = v
+  const compact = !details && !notice && !c && state !== 'stopped'
+  const controls = travel
+    ? can(g, v, 'stop')
+      ? btn('gateStop', 'Stopp', '', 'chip')
+      : ''
+    : v.fault
+      ? slide('open', compact, true)
+      : ['open', 'close']
+          .filter((cmd) => can(g, { ...v, blocked: false }, cmd))
+          .map((cmd) => slide(cmd, compact, v.blocked || !!S.gateBusy || (!S.demo && !S.signedIn)))
+          .join('')
+  const fill = travel ? `<div class="gate-fill ${state}" style="width:${v.progress * 100}%"></div>` : ''
+  const cls = 'glass gate ' + v.severity
+  const head = (title, sub) =>
+    `<button class="gate-head" data-action="security">${symbol(v)}<span><b>${title}</b><small>${sub}</small></span></button>`
+  if (compact)
+    return `<article class="${cls} gate-compact" data-key="gate-pill">${fill}${head('Garage', v.info)}${controls}</article>`
+  if (!details && c)
+    return `<section class="gate-soon"><h3>Gleich dran</h3><article data-key="gate-habit" class="glass notice gate gate-habit"><div>${symbol(v)}<div><b>${state === 'open' ? 'Garage offen' : 'Garage öffnen?'}</b><small>meist um ${clockLabel(c.center)} · ${c.weekend ? 'am Wochenende' : 'werktags'}</small></div><small>← heute nicht</small></div>${timeline(c)}${controls}</article></section>`
+  if (!details)
+    return `<article class="${cls} notice gate-alert" data-key="gate-alert">${fill}${head(v.title, v.warning ? v.reason : v.info)}${controls}</article>`
+  const today = localTime(v.now, g.zone).day
+  const rows = (S.gateEvents || [])
+    .filter((x) => localTime(x.time, g.zone).day === today && Object.hasOwn(labels, x.state))
+    .reverse()
   const age = !Number.isFinite(n)
-    ? ''
+    ? '–'
     : n < 1
       ? 'gerade eben'
       : n < 60
         ? 'vor ' + n + ' min'
         : 'vor ' + Math.floor(n / 60) + ' h'
-  const command = can(g, v, 'open') ? 'open' : can(g, v, 'close') ? 'close' : null
-  const opening = command === 'open'
-  const text = opening ? 'Zum Öffnen schieben ›' : '‹ Zum Schließen schieben'
-  const disabled = !S.online || !!S.gateBusy || (!S.demo && !S.signedIn)
-  const slide = command
-    ? `<div class="slide gate-slide ${command}" data-slide="gate-${command}" role="slider" aria-label="${text}" aria-disabled="${disabled}" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span>${text}</span><i>${icon(opening ? 'open' : 'lock')}</i></div>`
-    : ''
-  const fill = moving
-    ? `<div class="gate-fill ${Number.isFinite(position) ? '' : 'unknown'}" style="width:${Number.isFinite(position) ? Math.max(0, Math.min(100, position)) : 40}%"></div>`
-    : ''
-  const heading = details
-    ? 'Garagentor · ' + labels[v.state]
-    : command === 'close'
-      ? 'Garage schließen'
-      : opening
-        ? 'Garage öffnen'
-        : v.title
-  const sub = details
-    ? 'Letzte Änderung · ' + age
-    : command === 'close'
-      ? v.warning
-        ? v.title
-        : 'Tor offen'
-      : arrival
-        ? 'Willkommen · Tor geschlossen'
-        : v.fault
-          ? 'Antrieb und Verbindung prüfen'
-          : v.state === 'closed'
-            ? 'Tor geschlossen'
-            : moving && Number.isFinite(position)
-              ? position + ' % offen'
-              : ''
-  const stop = moving && can(g, v, 'stop') ? btn('gateStop', 'Stopp', '', 'chip') : ''
-  return `<article class="glass notice gate ${v.severity}" data-key="gate-${v.state}">${fill}<b>${heading}</b>${sub ? '<small>' + sub + '</small>' : ''}${slide}${stop}</article>`
+  return `<article class="${cls} notice" data-key="gate-details">${fill}<b>Garagentor · ${v.info}</b><small>Letzte Änderung · ${age}</small>${controls}<details class="gate-log"><summary>Verlauf von heute</summary>${rows.map((x) => '<small>' + localTime(x.time, g.zone).hm + ' · ' + labels[x.state] + '</small>').join('') || (S.gateHistoryError ? 'Verlauf nicht verfügbar' : S.loadingGate ? 'Lädt …' : 'Keine Änderungen')}</details></article>`
 }
-
 export function confirmGate(host) {
   const request = host.pendingGate
   host.pendingGate = null
@@ -213,8 +279,11 @@ export async function gateCommand(host, command, confirmation) {
   const live = S.demo ? S.entities : host.hass?.states
   if (!live || (!S.demo && !host.hass?.user?.id)) return
   const view = { state: status(g, live), features: live[g.cover]?.attributes?.supported_features }
+  if (g.relay && live[g.relay]?.state !== 'off') return
+  if (S.travel && command !== 'stop') return
+  if (S.stopped && view.state === 'open') view.state = 'stopped'
   if (!can(g, view, command)) return
-  if (command === 'stop' && !['opening', 'closing'].includes(view.state) && !S.gateMotion) return
+  if (command === 'stop' && !['opening', 'closing'].includes(view.state) && !S.travel) return
   const changed = live[g.cover || g.contact]?.last_changed
   const relayChanged = live[g.relay]?.last_changed
   if ((command === 'open' && g.confirm) || (command === 'close' && g.relay)) {
@@ -232,52 +301,40 @@ export async function gateCommand(host, command, confirmation) {
   }
   host.close()
   host.clearUndo()
-  const token = {}
+  const stop = command === 'stop',
+    start = Date.now(),
+    token = {}
   S.gateBusy = token
-  host.queue()
-  const stop = command === 'stop'
-  const message = stop
-    ? 'Stopp gesendet'
-    : g.relay
-      ? command === 'open'
-        ? 'Öffnungsimpuls gesendet'
-        : 'Schließimpuls gesendet'
-      : command === 'open'
-        ? 'Garage öffnet …'
-        : 'Garage schließt …'
-  function clear() {
-    if (S.gateBusy !== token) return
-    S.gateBusy = null
-    S.gateMotion = false
-    host.gatePill?.remove()
-    host.queue()
+  if (!stop) {
+    S.stopped = null
+    S.travel = { command, start }
   }
+  host.haptic('light')
+  host.queue()
   try {
     if (S.demo) {
       if (g.cover)
         S.entities[g.cover] = {
           ...live[g.cover],
-          state: command === 'close' ? 'closed' : 'open',
+          state: stop ? 'stopped' : command === 'close' ? 'closed' : 'open',
           last_changed: new Date().toISOString(),
         }
     } else if (g.cover) await host.hass.callService('cover', command + '_cover', { entity_id: g.cover })
     else await host.hass.callService('switch', 'turn_on', { entity_id: g.relay })
-    if (host.m !== m || S.gateBusy !== token || !host.isConnected) return
-    host.haptic('success')
-    host.gatePill?.remove()
-    const stoppable = !stop && can(g, view, 'stop')
-    S.gateMotion = stoppable
-    const pill = (host.gatePill = document.createElement(stoppable ? 'button' : 'div'))
-    pill.className = 'undo gate-pill'
-    pill.setAttribute('role', stoppable ? 'button' : 'status')
-    pill.textContent = message + (stoppable ? ' · Stopp' : '')
-    if (stoppable) pill.dataset.action = 'gateStop'
-    host.app.append(pill)
-    setTimeout(clear, 5000)
-    host.queue()
+    if (host.m !== m || S.gateBusy !== token) return
+    if (stop) {
+      S.travel = null
+      S.stopped = { time: Date.now() }
+      S.gateEnd = false
+    }
   } catch {
-    clear()
-    host.haptic('warning')
-    host.toast('Garagenbefehl fehlgeschlagen · Zugriff und Zustand prüfen')
+    if (S.gateBusy === token) {
+      if (!stop) S.travel = null
+      host.haptic('warning')
+      host.toast('Garagenbefehl fehlgeschlagen · Zugriff und Zustand prüfen')
+    }
+  } finally {
+    if (S.gateBusy === token) S.gateBusy = null
+    host.queue()
   }
 }

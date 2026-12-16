@@ -94,10 +94,12 @@ class HausOptions(config_entries.OptionsFlow):
                    if not device or s.attributes.get("device_class") == device]
             entities(key, domain, True, ids, device)
         entities("gate_cover", "cover")
-        entities("gate_near", ["proximity", "person", "device_tracker"], True, [])
-        entities("gate_distance", "sensor")
-        entities("gate_direction", "sensor")
-        entities("gate_vehicle", "device_tracker")
+        field("gate_seconds", sel.NumberSelector({
+            "min": 3, "max": 60, "step": 1, "unit_of_measurement": "s", "mode": "box"
+        }), 8)
+        field("gate_learn", sel.BooleanSelector(), True)
+        field("gate_sunset", sel.BooleanSelector(), True)
+        field("gate_habit", sel.BooleanSelector(), True)
         field("gate_minutes", sel.NumberSelector({
             "min": 1, "max": 180, "step": 1, "unit_of_measurement": "min", "mode": "box"
         }), 10)

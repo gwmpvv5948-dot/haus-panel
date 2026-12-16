@@ -1,3 +1,4 @@
+import { dismissHabit } from './gate-history.js'
 import { gateCommand } from './garage.js'
 export function bindGestures(root, host, signal) {
   let g, hold
@@ -7,6 +8,7 @@ export function bindGestures(root, host, signal) {
     if (!g) return
     g.el.classList.remove('gripped')
     if (g.slide) {
+      g.el.style?.removeProperty('--drag')
       g.el.ariaValueNow = '0'
       g.el.querySelector('i').style.transform = ''
     }
@@ -37,12 +39,14 @@ export function bindGestures(root, host, signal) {
       wheel = e.target.closest('.wheel'),
       dial = e.target.closest('.dial')
     const room = e.target.closest('.room') && !e.target.closest('.contacts')
-    const el = tile || slide || wheel || dial || (room && e.target.closest('.room'))
+    const habit = !slide && e.target.closest('.gate-habit')
+    const el = tile || slide || wheel || dial || habit || (room && e.target.closest('.room'))
     if (!el || (slide && (slide.ariaDisabled === 'true' || !e.target.closest('i')))) return
     const id = el.dataset.id || el.dataset.dial
     g = {
       el,
       room,
+      habit,
       tile,
       slide,
       wheel,
@@ -113,14 +117,22 @@ export function bindGestures(root, host, signal) {
       const w = g.el.clientWidth - 48
       const sign = g.slide.dataset.slide === 'gate-close' ? -1 : 1
       g.f = host.m.clamp((sign * dx) / w, 0, 1)
+      g.el.style?.setProperty('--drag', g.f)
       g.el.ariaValueNow = String(Math.round(g.f * 100))
       g.el.querySelector('i').style.transform = 'translateX(' + sign * g.f * w + 'px)'
     }
   })
   listen('pointerup', (e) => {
     if (!g || g.pointer !== e.pointerId) return
-    const { slide, tile, wheel, mode, id, n, start, f, x, y, time } = g
+    const { slide, tile, wheel, mode, id, n, start, f, x, y, time, habit } = g
     cancel()
+    if (habit) {
+      if (x - e.clientX > 120 && x - e.clientX > Math.abs(y - e.clientY) * 1.3) {
+        dismissHabit(host.m)
+        host.queue()
+      }
+      return
+    }
     if (mode === 'swipe') {
       const dx = e.clientX - x
       if (Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(e.clientY - y) * 1.3)
