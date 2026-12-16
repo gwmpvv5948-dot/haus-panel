@@ -8,7 +8,7 @@ const phrases = {
   Unterwegs: 'Away',
   Urlaub: 'Vacation',
   'Fast ruhig': 'Almost calm',
-  'Alles ruhig': 'All quiet',
+  'Alles fein': 'All quiet',
   Achtung: 'Attention',
   'Hinweis offen': 'open alert',
   'Hinweise offen': 'open alerts',

@@ -1,3 +1,10 @@
+## v0.3.1
+
+- Puls mit „Alles fein“, Garagentor per Sekunde Halten und Szenen-Icons
+- Bestätigte Routinen ausblenden und morgens den HAUS-OPS-Radio-Shortcut verwenden
+- Raumwechsel per Wischgeste oder Pfeiltaste, Mini-Player für Musikkacheln
+- Lichtschaltung und Solltemperatur fünf Sekunden lang rückgängig machen
+
 ## v0.3.0
 
 - Statusabhängige Hinweise mit Prioritäten und gemeinsamen Aktionen für Licht, Medien und Lüftung

@@ -28,9 +28,11 @@ Bei Standardpfad `/haus` einmalig in Safari auf dem HA-Server `/haus_panel_files
 
 In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. Für ein Wanddisplay den gewählten Pfad (standardmäßig `/haus`) im Kiosk-Modus aufrufen. Ab 900 px verfügbarer Panelbreite erscheinen Puls und Räume nebeneinander. Der Leistungsmodus verzichtet auf Hintergrundunschärfe im Glas.
 
-- **Räume** oben in der horizontalen Leiste auswählen. **+ N weitere** klappt zusätzliche Geräte auf.
+- **Räume** durch seitliches Wischen oder mit den Pfeilen wechseln. **+ N weitere** klappt zusätzliche Geräte auf.
 - **Geräte** kurz antippen zum Schalten. Zum Dimmen direkt auf der Lichtkachel nach oben oder unten ziehen. Für Rollo, Lüfterstufe oder Lautstärke eine Viertelsekunde ruhig halten und nach dem Aufleuchten senkrecht ziehen. Die letzte Änderung lässt sich fünf Sekunden lang rückgängig machen. Über **•••** sind Lichtfarbe und Lüfterdetails erreichbar.
 - **Klima** mit − und + in Schritten von 0,5 °C einstellen oder die Solltemperatur für den Drehregler antippen. Der Wert wird 600 ms nach der letzten Eingabe gesendet.
+- **Musik** antippen für Wiedergabe und Lautstärke im Mini-Player.
+- **Garage öffnen** eine Sekunde gedrückt halten. Nur für Impulsantriebe mit automatischer Relaisabschaltung verwenden. Erforderlich sind in HAUS-OPS ein eindeutiger Kontakt „Garagentor“ und ein einbezogener, geschützter Schalter mit Endung `garagentor`. Nur bei geschlossenem Kontakt und ausgeschaltetem Relais wird ein Einschaltbefehl gesendet.
 - **Grundriss** über das Symbol im Raumkopf öffnen. Optional eine SVG mit `viewBox` unter `/config/www/` ablegen. Pfade, Rechtecke oder Polygone ohne Transformationen erhalten die jeweilige Bereichs-ID als `id`. Die Datei ist über `/local/` öffentlich erreichbar. Nur schematische, unkritische Pläne verwenden.
 - **Tastatur** mit Tab navigieren, mit Pfeiltasten regeln und mit Leertaste schalten. F2 öffnet Details. Beim Verriegeln den Regler über 80 % bewegen und per Eingabe bestätigen.
 - **Haus sichern** verriegelt ausgewählte Schlösser und schaltet die erfassten Lichter aus. Vor der ersten Verwendung die Sicherheitsauswahl prüfen. Für Benachrichtigungen bei geschlossener App eigene HA-Automationen mit der Companion-App verwenden.
@@ -69,7 +71,7 @@ Bei passender HAUS-OPS-Zuordnung erscheint im Haus-Puls eine Karte. Nur das Best
 - **22–5 Uhr · Gute Nacht** schließt die Rollos Küche und Terrasse, schaltet ausgewählte EG- und Gartenlichter aus und stellt die HAUS-OPS-Lüftung auf Low. Ein laufender Lüftungsboost wird beendet.
 - **5–10 Uhr · Guten Morgen** öffnet dieselben Rollos und schaltet nur bei Sonne unter dem Horizont Esstisch, Küchenschrank und die Fado im Esszimmer ein. Dimmbare Lampen erhalten 30 %. Garten und Lüftung bleiben unverändert.
 
-Der Abgleich der Zielzustände läuft bei geöffnetem Panel bis zu einer Minute. Fehlt die eindeutige Zuordnung beider Rollos, wird die Karte ausgeblendet.
+Morgens startet zusätzlich der konfigurierte HAUS-OPS-Radio-Shortcut. Nach Erfolg bleibt die Karte für dieses Zeitfenster im jeweiligen Browser ausgeblendet. Der Abgleich der Zielzustände läuft bei geöffnetem Panel bis zu einer Minute. Fehlt die eindeutige Zuordnung beider Rollos, wird die Karte ausgeblendet.
 
 ## Zuordnung aus HAUS-OPS und Strommanager
 

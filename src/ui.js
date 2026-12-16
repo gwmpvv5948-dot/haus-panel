@@ -26,3 +26,13 @@ export const icon = (key, size = 22) =>
   `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${['moon', 'pause', 'play', 'cloud'].includes(key) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
 export const btn = (action, text, label = '', cls = '') =>
   `<button class="${cls}" data-action="${action}" ${label ? 'aria-label="' + label + '"' : ''}>${text}</button>`
+
+export function sceneIcon(label) {
+  if (/nacht|night|sleep/i.test(label)) return '🌙'
+  if (/kino|film|movie/i.test(label)) return '🎬'
+  if (/essen|dinner|dining/i.test(label)) return '🍽️'
+  if (/gehe|leave|away/i.test(label)) return '🚪'
+  if (/abend|evening/i.test(label)) return '🌇'
+  if (/hell|bright|morgen/i.test(label)) return '☀️'
+  return '✨'
+}

@@ -1,5 +1,6 @@
 import { extraNotices } from '../attention.js'
 import { modes, quietBolt } from '../home-status.js'
+import { garageCard } from '../garage.js'
 import { routineCard } from '../routines.js'
 import { btn, icon } from '../ui.js'
 export function pulseView(m) {
@@ -131,7 +132,7 @@ export function pulseView(m) {
           if (['http:', 'https:'].includes(u.protocol)) url = esc(u.href)
         }
       } catch {}
-      return `<div class="glass row player"><span class="album">${url ? `<img alt="" src="${url}" referrerpolicy="no-referrer">` : icon('music')}</span><span><b>${esc(a.media_title || 'Sonos')}</b><small>${esc(a.media_artist)} · ${esc(r.name)}</small></span>${btn('toggle:' + id, icon(play ? 'pause' : 'play'), play ? 'Pause' : 'Abspielen', 'play')}</div>`
+      return `<div class="glass row player"><button class="row track" data-action="media:${id}"><span class="album">${url ? `<img alt="" src="${url}" referrerpolicy="no-referrer">` : icon('music')}</span><span><b>${esc(a.media_title || 'Sonos')}</b><small>${esc(a.media_artist)} · ${esc(r.name)}</small></span></button>${btn('toggle:' + id, icon(play ? 'pause' : 'play'), play ? 'Pause' : 'Abspielen', 'play')}</div>`
     }
     return ''
   }
@@ -176,7 +177,7 @@ export function pulseView(m) {
           : 'Warning'
         : count
           ? 'Fast ruhig'
-          : 'Alles ruhig'
+          : 'Alles fein'
     const secure =
       contacts.filter((id) => state(id) === 'off').length +
       C.locks.filter((id) => state(id) === 'locked').length
@@ -215,7 +216,7 @@ export function pulseView(m) {
             .join('')
         : ''
     }</div>
-    ${routineCard(C, S)}${player()}${automation()}
+    ${garageCard(C,S)}${routineCard(C, S)}${player()}${automation()}
     ${btn('details', 'Weitere Bereiche ' + icon('next', 16), '', 'more')}
   </section>`
   }

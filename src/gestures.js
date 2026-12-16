@@ -1,3 +1,4 @@
+import { openGate } from './garage.js'
 export function bindGestures(root, host, signal) {
   let g, hold
   const listen = (name, fn) => root.addEventListener(name, fn, { signal })
@@ -35,11 +36,13 @@ export function bindGestures(root, host, signal) {
       slide = e.target.closest('[data-slide]'),
       wheel = e.target.closest('.wheel'),
       dial = e.target.closest('.dial')
-    const el = tile || slide || wheel || dial
+    const room = e.target.closest('.room') && !e.target.closest('.contacts')
+    const el = tile || slide || wheel || dial || (room && e.target.closest('.room'))
     if (!el || (slide && (slide.ariaDisabled === 'true' || !e.target.closest('i')))) return
     const id = el.dataset.id || el.dataset.dial
     g = {
       el,
+      room,
       tile,
       slide,
       wheel,
@@ -53,6 +56,7 @@ export function bindGestures(root, host, signal) {
     }
     host.dragging = true
     g.dimmer = tile?.matches('.light[role="slider"]')
+    if (room && !tile) return
     if (!tile || g.dimmer) {
       el.setPointerCapture(e.pointerId)
       return
@@ -69,6 +73,13 @@ export function bindGestures(root, host, signal) {
     if (!g || g.pointer !== e.pointerId) return
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y
+    if (g.room && !g.mode && Math.hypot(dx, dy) >= 8) {
+      if (Math.abs(dx) > Math.abs(dy) * 1.3) {
+        clearTimeout(hold)
+        g.mode = 'swipe'
+        if (!g.tile) g.el.setPointerCapture(e.pointerId)
+      } else if (!g.dimmer) return cancel()
+    }
     if (g.tile && !g.mode) {
       if (Math.hypot(dx, dy) < 8) return
       if (!g.dimmer || Math.abs(dx) >= Math.abs(dy)) return cancel()
@@ -109,6 +120,12 @@ export function bindGestures(root, host, signal) {
     if (!g || g.pointer !== e.pointerId) return
     const { slide, tile, wheel, mode, id, n, start, f, x, y, time } = g
     cancel()
+    if (mode === 'swipe') {
+      const dx = e.clientX - x
+      if (Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(e.clientY - y) * 1.3)
+        host.shiftRoom(dx < 0 ? 1 : -1)
+      return
+    }
     if (slide && f > 0.8) host.secure(slide.dataset.slide)
     else if (n != null && n !== start && !host.m.missing(id)) host.changeLevel(id, start, n)
     else if (wheel) host.wheel(wheel, e)
@@ -117,7 +134,11 @@ export function bindGestures(root, host, signal) {
   })
   for (const type of ['pointercancel', 'lostpointercapture'])
     listen(type, (e) => {
-      if (g?.pointer === e.pointerId) cancel()
+      if (
+        g?.pointer === e.pointerId &&
+        !(type === 'lostpointercapture' && g.mode === 'swipe' && e.target !== g.el)
+      )
+        cancel()
     })
   listen('contextmenu', (e) => {
     if (e.target.closest('[data-id]')) e.preventDefault()
@@ -155,8 +176,9 @@ export function bindGestures(root, host, signal) {
     if (el.role === 'slider' && e.key.startsWith('Arrow')) {
       e.preventDefault()
       const step = host.m.kind(id) === 'climate' ? 0.5 : host.m.kind(id) === 'cover' ? 5 : 10
-      host.ops.setLevel(
+      host.changeLevel(
         id,
+        host.m.level(id),
         host.m.clamp(
           +el.ariaValueNow + (['ArrowRight', 'ArrowUp'].includes(e.key) ? step : -step),
           +el.ariaValueMin,
@@ -178,18 +200,22 @@ export function bindAcknowledgement(root, host, signal) {
   }
   function start(button, pointer) {
     if (!button || button.disabled || press) return
+    const gate = button.dataset.gate
+    const duration = gate ? 1000 : 1200
     const token = button.dataset.ack
-    const animation = button.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 1200 })
+    const animation = button.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration })
     const timer = setTimeout(() => {
       cancel()
-      if (button.isConnected && button.dataset.ack === token && !document.hidden)
-        host.alarms?.command(token, true)
-    }, 1200)
+      if (!button.isConnected || button.disabled || document.hidden) return
+      if (gate && gate === button.dataset.gate) return openGate(host, gate)
+      if (!gate && button.dataset.ack === token) host.alarms?.command(token, true)
+    }, duration)
     press = { button, timer, pointer, animation }
   }
   const listen = (ev, fn) => root.addEventListener(ev, fn, { signal })
   listen('pointerdown', (e) => {
-    const button = e.target.closest('[data-ack]')
+    if (press || !e.isPrimary) return cancel()
+    const button = e.target.closest('[data-ack],[data-gate]')
     if (!button || e.button !== 0) return
     button.setPointerCapture(e.pointerId)
     start(button, e.pointerId)
@@ -200,7 +226,7 @@ export function bindAcknowledgement(root, host, signal) {
     if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) cancel()
   })
   listen('keydown', (e) => {
-    if (e.target.matches('[data-ack]') && ['Enter', ' '].includes(e.key)) {
+    if (e.target.matches('[data-ack],[data-gate]') && ['Enter', ' '].includes(e.key)) {
       e.preventDefault()
       if (!e.repeat) start(e.target)
     }
@@ -209,6 +235,7 @@ export function bindAcknowledgement(root, host, signal) {
   listen('focusout', (e) => {
     if (press?.button === e.target) cancel()
   })
+  document.addEventListener('visibilitychange', cancel, { signal })
   window.addEventListener('blur', cancel, { signal })
   signal.addEventListener('abort', cancel)
 }

@@ -114,6 +114,9 @@ export function model(C) {
         .flat()
         .filter((id) => typeof id === 'string'),
       ...Object.values(C.live?.ids || {}),
+      C.gate?.contact,
+      C.gate?.relay,
+      C.routine?.radio,
       C.routine?.lowButton,
       C.routine?.voltage,
       C.routine?.timer,

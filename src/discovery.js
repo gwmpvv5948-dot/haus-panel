@@ -1,5 +1,6 @@
 import { attentionConfig } from './attention.js'
 import { findHomeStatus } from './home-status.js'
+import { garageConfig } from './garage.js'
 import { routineConfig } from './routines.js'
 import { applyProfile } from './profile.js'
 import { pilot, sources } from './power.js'
@@ -157,6 +158,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
   }
   applyProfile(config, ops?.profile, o, ids, area, states)
   config.attention = attentionConfig(config, ops?.profile, chosen, ids, area, states)
+  config.gate = garageConfig(ops?.profile)
   config.routine = routineConfig(config, ops?.profile, areas, hass.config?.time_zone, states)
   return sources(config, ops?.profile, o, status)
 }

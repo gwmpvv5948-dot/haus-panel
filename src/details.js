@@ -6,6 +6,7 @@ export function details(host, key, id) {
   const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
   const titles = {
     attentionDetails: 'Braucht dich',
+    media: name(id),
     homeStatus: 'Home-Status',
     dial: 'Solltemperatur',
     security: 'Sicherheit',
@@ -39,6 +40,15 @@ export function details(host, key, id) {
     )
   let body = ''
   switch (key) {
+    case 'media': {
+      const a = attr(id),
+        playing = state(id) === 'playing',
+        flags = a.supported_features
+      body = `<section class="mini">${icon('music', 40)}<b>${esc(a.media_title || a.source || 'Musik')}</b><small>${esc(a.media_artist || a.media_album_name || (playing ? 'Wiedergabe' : 'Pausiert'))}</small>
+<div class="row">${flags & 16 ? btn('prevTrack:' + id, '⏮', 'Vorheriger Titel', 'chip') : ''}${btn('toggle:' + id, icon(playing ? 'pause' : 'play'), playing ? 'Pause' : 'Abspielen', 'play')}${flags & 32 ? btn('nextTrack:' + id, '⏭', 'Nächster Titel', 'chip') : ''}</div>
+${Number.isFinite(a.volume_level) ? `<label>Lautstärke · ${host.m.level(id)} %<input type="range" min="0" max="100" data-volume="${id}" value="${host.m.level(id)}"></label>` : ''}</section>`
+      break
+    }
     case 'homeStatus':
       body = modes
         .map(

@@ -115,6 +115,10 @@ nav .selected{background:#ffffff35;opacity:1}
 .slide i{position:absolute;left:4px;top:4px;background:#eeeef6de;color:#d73d30;border-radius:50%;transition:transform .34s var(--ease)}
 .slide:active i{transition:none}
 .slide[aria-disabled=true]{opacity:.54}
+.gate{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;touch-action:none;-webkit-touch-callout:none;user-select:none;min-height:54px}
+.track{flex:1;min-width:0;text-align:left;background:none}
+.mini{text-align:center;padding:12px;display:grid;gap:16px;justify-items:center}.mini input{width:100%;height:44px}
+.room header button{font-size:26px}
 .player,.auto{padding:12px 14px}
 .album{background:linear-gradient(140deg,#957fff,#fa77b3);width:50px;height:50px;overflow:hidden}
 .album img{width:100%;height:100%;object-fit:cover}
@@ -199,10 +203,9 @@ input[type=range]{display:block;width:100%;accent-color:var(--heat);margin-top:1
 @media(max-height:760px){.page{gap:9px}.orbit{padding-block:7px;row-gap:12px}.room{gap:8px}.tile{height:129px}.auto,.player,.notice{padding:10px 13px}.flow{height:310px}}
 @media(max-width:375px){.page{padding-inline:11px}.room{padding-inline:11px}.tile{padding:13px}.room header small{font-size:12px}.node small{font-size:11px}.stack{padding-inline:9px}.slide span{font-size:13px}}
 .page.stack{padding-top:0;gap:10px}
-.room-tabs,.contacts{display:flex;gap:8px;overflow-x:auto;overscroll-behavior:none;flex:none}
-.room-tabs,.room-tabs button,.contacts,.contacts button{touch-action:pan-x}
-.room-tabs button,.contacts button{flex:none;padding:0 16px;min-height:44px;border-radius:28px}
-.room-tabs [aria-pressed=true]{background:#ffffff42;box-shadow:inset 0 0 0 1px #ffffff90;font-weight:650}
+.contacts{display:flex;gap:8px;overflow-x:auto;overscroll-behavior:none;flex:none}
+.contacts,.contacts button{touch-action:pan-x}
+.contacts button{flex:none;padding:0 16px;min-height:44px;border-radius:28px}
 .stack .room{height:auto;flex:1;min-height:0;padding:12px;gap:8px}
 .room h2{font-size:23px}.cell .dot,.cell .tile>svg{width:22px;height:22px;left:12px;top:12px}
 .room header button,.expand-room{min-height:44px;min-width:44px;flex:none}

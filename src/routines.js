@@ -50,6 +50,7 @@ export function routineConfig(c, p, areas, zone, states = {}) {
   )
     return
   return {
+    radio: /^(input_button|script)\.[a-z0-9_]+$/.test(p.music?.radio) ? p.music.radio : null,
     lights,
     morning,
     covers,
@@ -69,11 +70,29 @@ export function period(zone, now = new Date()) {
   return h >= 22 || h < 5 ? 'night' : h < 10 ? 'morning' : null
 }
 
+export function windowKey(zone, mode, now = new Date()) {
+  // Shift past midnight into the previous evening while keeping the HA calendar date.
+  const date = new Date(now.getTime() - (mode === 'night' ? 6 : 0) * 3600000)
+  return mode + '-' + new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(date)
+}
+function marked(S, key, value) {
+  try {
+    return localStorage.getItem('haus-panel:' + key) === value || S[key] === value
+  } catch {
+    return S[key] === value
+  }
+}
+function mark(S, key, value) {
+  S[key] = value
+  try {
+    localStorage.setItem('haus-panel:' + key, value)
+  } catch {}
+}
 export function routineCard(C, S) {
   const cfg = C.routine
   if (!cfg) return ''
   const mode = period(cfg.zone)
-  if (!mode) return ''
+  if (!mode || marked(S, 'completed', windowKey(cfg.zone, mode))) return ''
   const night = mode === 'night',
     title = night ? 'Gute Nacht' : 'Guten Morgen',
     symbol = night ? 'moon' : 'sun'
@@ -84,7 +103,7 @@ export function routineCard(C, S) {
       : 'Licht und Lüftung unverändert'
   const result = S.routineResult?.mode === mode ? S.routineResult.text : ''
   return `<article class="glass notice routine" data-key="routine-${mode}">
- <div class="row"><i class="badge">${icon(symbol)}</i><div><b>${title}</b><small>Küche &amp; Terrasse · Rollos ${night ? 'schließen' : 'öffnen'}</small><small>${description}</small>${C.homeStatus ? '<small>Home-Status → ' + (night ? 'Schlafen' : 'Zuhause') + '</small>' : ''}</div></div>
+ <div class="row"><i class="badge">${icon(symbol)}</i><div><b>${title}</b><small>Küche &amp; Terrasse · Rollos ${night ? 'schließen' : 'öffnen'}</small><small>${description}</small>${!night && cfg.radio ? '<small>RadioEins · Küche</small>' : ''}${C.homeStatus ? '<small>Home-Status → ' + (night ? 'Schlafen' : 'Zuhause') + '</small>' : ''}</div></div>
  <div class="slide" data-slide="routine-${mode}" role="slider" tabindex="0" aria-label="${title} starten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="${!!S.runningRoutine || !S.online}"><span>${S.runningRoutine ? 'Wird ausgeführt …' : 'Zum Starten schieben ›'}</span><i>${icon(symbol)}</i></div>
  ${result ? '<small role="status">' + result + '</small>' : ''}</article>`
 }
@@ -135,6 +154,12 @@ export function steps(m, mode) {
       {},
       () => Number(state(cfg.voltage)) === 80 && (!cfg.timer || state(cfg.timer) !== 'active'),
     )
+  if (!night && cfg.radio) {
+    const key = windowKey(cfg.zone, mode)
+    add(cfg.radio, cfg.radio.startsWith('input_button.') ? 'press' : 'turn_on', {}, () =>
+      marked(m.S, 'radioSent', key),
+    )
+  }
   if (C.homeStatus) {
     const option = night ? 'Schlafen' : 'Zuhause'
     add(C.homeStatus, 'select_option', { option }, () => state(C.homeStatus) === option)
@@ -156,6 +181,8 @@ export async function runRoutine(host, mode) {
     mode !== period(cfg.zone)
   )
     return
+  const key = windowKey(cfg.zone, mode)
+  if (marked(S, 'completed', key)) return
   S.runningRoutine = true
   S.routineResult = null
   host.queue()
@@ -174,12 +201,13 @@ export async function runRoutine(host, mode) {
             !S.online ||
             !S.entities[id] ||
             state(id) === 'unavailable' ||
-            (id !== cfg.lowButton && missing(id))
+            (id !== cfg.lowButton && id !== cfg.radio && missing(id))
           )
             throw Error()
           if (id === cfg.lowButton && cfg.timer && state(cfg.timer) === 'active')
             await send(cfg.timer, 'cancel', {})
           await send(id, service, data)
+          if (id === cfg.radio) mark(S, 'radioSent', key)
         } catch {
           failed.add(cmd)
         }
@@ -203,6 +231,7 @@ export async function runRoutine(host, mode) {
     const text = pending.length
       ? pending.length + ' nicht bestätigt · Geräte prüfen'
       : 'Alle Zielzustände bestätigt'
+    if (!pending.length) mark(S, 'completed', key)
     S.routineResult = { mode, text }
     if (host.m === m && host.isConnected) {
       host.toast(text)
