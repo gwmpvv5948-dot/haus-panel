@@ -31,7 +31,7 @@ test('garage requires a unique mapping and closed contact', async () => {
   entities[contact].state = 'off'
   assert.match(garageCard(m, true), /gate-open/)
   entities[relay].state = 'unavailable'
-  assert.match(garageCard(m, true), /Keine Verbindung/)
+  assert.match(garageCard(m, true), /Zuletzt zu/)
 })
 test('same night after midnight, morning radio independent of sunlight', () => {
   const key = (h) => windowKey('Europe/Berlin', 'night', new Date(h))
@@ -285,4 +285,36 @@ test('history only asks for the gate, once per hour, and normalizes relay contac
     'open',
   )
   assert.equal(garageCard({ C: {}, S: {} }), '')
+})
+
+test('offline display uses history and a per-user cache without enabling a command', (t) => {
+  const store = new Map()
+  globalThis.localStorage = { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) }
+  t.after(() => delete globalThis.localStorage)
+  const offline = () => {
+    const m = fixture()
+    m.S.gateUser = 'test'
+    m.S.entities['cover.demo'].state = 'unavailable'
+    return m
+  }
+  const m = offline()
+  assert.match(gateView(m, now).info, /Noch kein Torstatus/)
+  m.S.gateEvents = [
+    { state: 'open', time: now - 600000 },
+    { state: 'unavailable', time: now - 1000 },
+  ]
+  const view = gateView(m, now)
+  assert.equal(view.info, 'Zuletzt offen · 09:50')
+  const html = garageCard(m, false, view)
+  assert.match(html, /gate-close/)
+  assert.match(html, /aria-disabled="true"/)
+  assert.doesNotMatch(garageCard(m, true, view), /Keine Verbindung/)
+  const next = offline()
+  assert.equal(gateView(next, now).info, view.info)
+  next.S.entities['cover.demo'] = { state: 'closed', last_changed: at(0) }
+  assert.equal(gateView(next, now).info, 'Zu · seit 10:00')
+  assert.equal(gateView(offline(), now).info, 'Zuletzt zu · 10:00')
+  const other = offline()
+  other.S.gateUser = 'other'
+  assert.equal(gateView(other, now).info, 'Noch kein Torstatus')
 })

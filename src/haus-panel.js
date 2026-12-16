@@ -237,6 +237,7 @@ export class HausPanel extends HTMLElement {
       changed = true
       S.timeFormat = timeFormat
     }
+    S.gateUser = h.user?.id
     S.signedIn = !!h.user?.id
     S.online = online
     S.lang = lang

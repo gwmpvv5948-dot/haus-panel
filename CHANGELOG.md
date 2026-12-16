@@ -1,3 +1,7 @@
+## v0.4.1
+
+- Bei fehlender Rückmeldung zeigt die Garage den letzten bekannten Zustand mit Zeitangabe. Der Schieber bleibt bis zur Live-Rückmeldung gesperrt.
+
 ## v0.4.0
 
 - Garagen-Pille direkt unter dem Hausstatus und heutiger Torverlauf unter Sicherheit

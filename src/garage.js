@@ -30,7 +30,7 @@ const labels = {
   closing: 'Schließt',
   stopped: 'Gestoppt · teilweise offen',
   jammed: 'Tor klemmt',
-  unavailable: 'Keine Verbindung',
+  unavailable: 'Messung unterbrochen',
 }
 function status(g, entities) {
   const e = entities[g.cover || g.contact]
@@ -43,6 +43,65 @@ function status(g, entities) {
 const timestamp = (e) => Date.parse(e?.last_changed)
 const moving = (s) => s === 'opening' || s === 'closing'
 const minute = 60000
+// Display only. Commands always recheck the live contact and relay.
+function rememberGate(g, S, raw, changed, now) {
+  const key =
+    S.gateUser && !S.demo ? 'haus-panel:last-gate:' + S.gateUser + ':' + (g.cover || g.contact) : null
+  const valid = (x) =>
+    x &&
+    Object.hasOwn(labels, x.state) &&
+    x.state !== 'unavailable' &&
+    Number.isFinite(x.time) &&
+    x.time <= now
+  if (key && !S.gateCacheRead) {
+    S.gateCacheRead = true
+    try {
+      const saved = JSON.parse(localStorage.getItem(key))
+      if (valid(saved)) S.gateReading = saved
+    } catch {}
+  }
+  const contact = S.online && g.contact ? S.entities[g.contact]?.state : null
+  const state = contact === 'on' ? 'open' : contact === 'off' ? 'closed' : raw
+  const live = state !== 'unavailable'
+  const reading = live
+    ? {
+        state,
+        time: Number.isFinite(changed)
+          ? changed
+          : S.gateReading?.state === state
+            ? S.gateReading.time
+            : now,
+      }
+    : S.gateEvents?.findLast(valid)
+  if (!reading) return S.gateReading
+  const prior = S.gateReading
+  if (
+    prior &&
+    ((!live && prior.time >= reading.time) ||
+      (prior.state === reading.state && prior.time === reading.time))
+  )
+    return prior
+  S.gateReading = { state: reading.state, time: reading.time }
+  if (key)
+    try {
+      localStorage.setItem(key, JSON.stringify(S.gateReading))
+    } catch {}
+  return S.gateReading
+}
+function lastLabel(reading, now, zone) {
+  if (!reading) return 'Noch kein Torstatus'
+  const { day, hm } = localTime(reading.time, zone)
+  const date = day === localTime(now, zone).day ? '' : day.split('-').reverse().join('.') + ' '
+  const label = {
+    closed: 'zu',
+    open: 'offen',
+    opening: 'öffnend',
+    closing: 'schließend',
+    stopped: 'gestoppt',
+    jammed: 'blockiert',
+  }[reading.state]
+  return 'Zuletzt ' + label + ' · ' + date + hm
+}
 export function gateView(m, now = Date.now()) {
   const { C, S } = m,
     g = C.gate
@@ -55,6 +114,7 @@ export function gateView(m, now = Date.now()) {
     position = Number.isFinite(e?.attributes?.current_position)
       ? Math.min(100, Math.max(0, e.attributes.current_position))
       : null
+  const last = rememberGate(g, S, raw, changed, now)
   const seconds = (g.learn && S.gateStats?.seconds) || g.seconds || 8
   if (raw !== S.lastGate && raw !== 'unavailable') {
     if (S.lastGate && Number.isFinite(changed)) {
@@ -171,8 +231,9 @@ export function gateView(m, now = Date.now()) {
     moving: moving(state),
     position,
     minutes,
-    info,
-    title,
+    lastState: offline ? last?.state : undefined,
+    info: offline ? lastLabel(last, now, g.zone) : info,
+    title: offline ? 'Garage · Letzter Stand' : title,
     progress,
     now,
     features: e?.attributes?.supported_features,
@@ -195,17 +256,23 @@ function can(g, v, command) {
   )
 }
 function symbol(v) {
-  const open = v.moving
-    ? v.state === 'opening'
-      ? v.progress
-      : 1 - v.progress
-    : v.position != null
-      ? v.position / 100
-      : v.state === 'open'
-        ? 1
-        : v.state === 'stopped'
-          ? 0.5
-          : 0
+  const open = v.lastState
+    ? v.lastState === 'open'
+      ? 1
+      : v.lastState === 'closed'
+        ? 0
+        : 0.5
+    : v.moving
+      ? v.state === 'opening'
+        ? v.progress
+        : 1 - v.progress
+      : v.position != null
+        ? v.position / 100
+        : v.state === 'open'
+          ? 1
+          : v.state === 'stopped'
+            ? 0.5
+            : 0
   return `<span class="garage-icon"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 28V11L16 4l13 7v17h-4V13H7v15z"/><svg x="8" y="13" width="16" height="15" overflow="hidden"><path style="transform:translateY(-${open * 15}px)" d="M0 2H16M0 6H16M0 10H16M0 14H16"/></svg></svg></span>`
 }
 function slide(cmd, short, disabled) {
@@ -232,7 +299,7 @@ export function garageCard(m, details = false, v = gateView(m)) {
       ? btn('gateStop', 'Stopp', '', 'chip')
       : ''
     : v.fault
-      ? slide('open', compact, true)
+      ? slide(v.lastState === 'open' ? 'close' : 'open', compact, true)
       : ['open', 'close']
           .filter((cmd) => can(g, { ...v, blocked: false }, cmd))
           .map((cmd) => slide(cmd, compact, v.blocked || !!S.gateBusy || (!S.demo && !S.signedIn)))
@@ -258,7 +325,7 @@ export function garageCard(m, details = false, v = gateView(m)) {
       : n < 60
         ? 'vor ' + n + ' min'
         : 'vor ' + Math.floor(n / 60) + ' h'
-  return `<article class="${cls} notice" data-key="gate-details">${fill}<b>Garagentor · ${v.info}</b><small>Letzte Änderung · ${age}</small>${controls}<details class="gate-log"><summary>Verlauf von heute</summary>${rows.map((x) => '<small>' + localTime(x.time, g.zone).hm + ' · ' + labels[x.state] + '</small>').join('') || (S.gateHistoryError ? 'Verlauf nicht verfügbar' : S.loadingGate ? 'Lädt …' : 'Keine Änderungen')}</details></article>`
+  return `<article class="${cls} notice" data-key="gate-details">${fill}<b>Garagentor · ${v.info}</b><small>${state === 'unavailable' ? 'Aktueller Torstatus unbestätigt · Bedienung gesperrt' : 'Letzte Änderung · ' + age}</small>${controls}<details class="gate-log"><summary>Verlauf von heute</summary>${rows.map((x) => '<small>' + localTime(x.time, g.zone).hm + ' · ' + labels[x.state] + '</small>').join('') || (S.gateHistoryError ? 'Verlauf nicht verfügbar' : S.loadingGate ? 'Lädt …' : 'Keine Änderungen')}</details></article>`
 }
 export function confirmGate(host) {
   const request = host.pendingGate
