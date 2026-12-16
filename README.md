@@ -146,3 +146,11 @@ Die Schneeflocke in Puls und die Klimakachel im Raum öffnen das Glas-Blatt. Kla
 Das Blatt verwendet die von der Anlage gemeldeten Betriebsarten und Schrittweiten. Temperaturänderungen werden standardmäßig 800 ms gesammelt. Die Integration speichert den letzten bestätigten Betrieb in Home Assistant. Sie führt beim Start keine Schaltbefehle aus. Ohne vorherigen Betrieb bleibt der Schnellstart ausgeblendet. Eine Restdauer erscheint ab drei verwertbaren Phasen mit gemeldetem Heiz- oder Kühlbetrieb innerhalb der letzten 14 Tage. Ein Plan erscheint nur mit bekanntem nächsten Termin. Die Wochenbilanz nutzt die lokale Zeitzone und verfügbare Recorder-Statistiken ab Montag. Leistungsstatistiken ohne Energiezähler liefern Näherungswerte.
 
 Für die isolierte Demo lässt sich neben `demo: true` die Option `demoMode` auf `heat`, `cool` oder `off` setzen. Alle drei Varianten zeigen dieselbe simulierte Wohnzimmeranlage.
+
+### Hauslüftung mit HAUS-OPS
+
+Im lokalen Profil `/config/www/haus-panel-profile.json` enthält `ventilation` die Stufenrückmeldung `voltage` (number), die fünf `buttons` (input_button für 0, 80, 150, 175 und 230 V in dieser Reihenfolge) und `timer` (Timer-Helfer). Optional sind `humidity`, `humidityName`, `co2`, `filter` und `plan`. Ohne CO₂-Zuordnung verwendet der Vorschlag den höchsten steigenden Raumwert. Sensoren, Schwelle und Dauer sind in den Optionen einstellbar.
+
+Das Lüfterrad im Puls und „Weitere Bereiche → Lüftung“ öffnen die zentrale Steuerung. Max bleibt aktiv, Turbo nutzt die vorhandene HAUS-OPS-Automation für Stoßlüftung und Rückkehr zur Grundstufe. Nur einen Timer wählen, der diese Automation steuert. Für laufende Timer die Wiederherstellung beim Start von Home Assistant am Helfer aktivieren. Der Ring stellt die Dauer in Fünf-Minuten-Schritten ein. Die Mitte schaltet aus oder auf Normal. Separat vorhandene Raumventilatoren bleiben unabhängig.
+
+Für eine Simulation im Demomodus `demoVent` auf `running`, `suggestion` oder `offline` setzen.

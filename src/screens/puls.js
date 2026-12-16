@@ -1,3 +1,4 @@
+import { staleAir } from '../ventilation.js'
 import { extraNotices } from '../attention.js'
 import { modes, quietBolt } from '../home-status.js'
 import { garageCard, gateView } from '../garage.js'
@@ -170,9 +171,10 @@ export function pulseView(m) {
     const gate = gateView(m),
       garage = garageCard(m, false, gate)
     const card = gate?.notice || gate?.state === 'stopped' ? garage : ''
+    const hint = staleAir(m)
     const list = risks(),
       rows = alarms?.list() || [],
-      count = list.length + rows.length + Number(!!card)
+      count = list.length + rows.length + Number(!!card) + Number(!!hint)
     const combined = [...rows, ...list, ...(card ? [gate] : [])]
     const alarm = combined.some((row) => row.severity === 'red')
     const yellow = combined.some((row) => row.severity === 'yellow')
@@ -205,6 +207,7 @@ export function pulseView(m) {
     const heat = orb('heat', 'temp', fmt(avg, 1, '°C'), 'Heizung')
     return `<section class="page pulse">
     <header><div><small>${hr < 5 ? 'Gute Nacht' : hr < 11 ? 'Guten Morgen' : hr < 18 ? 'Guten Tag' : 'Guten Abend'}${S.first ? ', ' + esc(S.first) : ''}</small><h1>${C.homeStatus ? btn('homeStatus', esc(missing(C.homeStatus) ? 'Status –' : state(C.homeStatus)) + ' <span>⌄</span>', 'Home-Status · ' + esc(state(C.homeStatus)), 'mode-title') : 'Zuhause'}</h1></div>
+    ${C.vent ? btn('ventSheet', icon('breeze',21), 'Lüftung', 'glass vent-entry') : ''}
     ${Object.keys(C.ac || {}).length ? btn('ac', icon('snow',21), 'Klimaanlage', 'glass ac-pill') : ''}
     ${btn('weather', icon(state(C.weather) === 'sunny' ? 'sun' : 'cloud', 17) + fmt(attr(C.weather).temperature, 1, '°C'), weather(), 'glass pill weather')}
     </header>
@@ -230,7 +233,7 @@ export function pulseView(m) {
                 list.filter(match).map(notice).join('')
               )
             })
-            .join('')
+            .join('') + hint
         : ''
     }</div>
     ${routineCard(C, S)}${player()}${automation()}

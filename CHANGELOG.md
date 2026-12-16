@@ -1,3 +1,7 @@
+## v0.7.0
+
+- Hauslüftung aus HAUS-OPS mit Timer-Ring, vier Leistungsstufen, Luftwerten und CO₂-Empfehlungen im Puls.
+
 ## v0.6.1
 
 - Leuchten können im lokalen Profil einem Raum zugeordnet werden. Temperatur, Feuchte und CO₂ lassen sich einzeln je Raum festlegen.

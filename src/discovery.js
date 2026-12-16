@@ -6,6 +6,7 @@ import { routineConfig } from './routines.js'
 import { applyProfile } from './profile.js'
 import { pilot, sources } from './power.js'
 import { readOps, alarmConfig, airBindings } from './alarms.js'
+import { configureVent } from './ventilation.js'
 import { household, configureHousehold } from './household.js'
 import base from './config.js'
 
@@ -71,6 +72,7 @@ export async function discover(hass, options) {
   )
   config.radioShortcut = ops?.profile?.music?.radio
   configureHousehold(config, local)
+  configureVent(config, local, hass.states)
   findAC(config, hass.states, registry, devices, local, memory)
   return config
 }

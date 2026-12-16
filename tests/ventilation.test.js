@@ -1,0 +1,98 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import config from '../src/config.js'
+import { demo } from '../src/demo.js'
+import { model } from '../src/model.js'
+import {
+  advance,
+  ringMinutes,
+  configureVent,
+  ventState,
+  ventilation,
+  ventAction,
+  syncVent,
+  rising,
+  staleAir,
+} from '../src/ventilation.js'
+function fixture(t, mode = 'suggestion') {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const m = model({ ...structuredClone(config), demoVent: mode })
+  demo(m)
+  m.S.demo = false
+  m.S.online = true
+  const calls = []
+  return {
+    m,
+    calls,
+    v: m.C.vent,
+    isConnected: true,
+    hass: { config: {}, callService: async (...args) => calls.push(args) },
+    queue() {},
+    toast() {},
+  }
+}
+test('Ring rastet ein und schlägt nicht um', () => {
+  for (const n of [15, 30, 45, 60, 90, 120]) assert.equal(ringMinutes(n * 3 - 8), n)
+  assert.equal(advance(358, 358, 5), 360)
+  assert.equal(advance(2, 2, 355), 0)
+  assert.equal(ringMinutes(1), 0)
+})
+test('HAUS-OPS übernimmt nur vollständige Stufenprofile', (t) => {
+  const { v } = fixture(t),
+    c = { vent_minutes: 45, vent_max: 30 }
+  configureVent(c, { ventilation: { ...v, voltage: 'fan.demo' } }, {})
+  assert.equal(c.vent, undefined)
+  configureVent(c, { ventilation: v }, {})
+  assert.equal(c.vent.turbo, 30)
+})
+test('Vorschlag ab zwanzig Minuten Anstieg und zwei Stunden Pause', (t) => {
+  const h = fixture(t),
+    now = Date.now()
+  const samples = [1010, 1100, 1240].map((n, i) => [now - (2 - i) * 600000, n])
+  assert.equal(rising(samples, now), 20)
+  samples[2][1] = 1090
+  assert.equal(rising(samples, now), 0)
+  assert.match(staleAir(h.m), /Luft verbraucht/)
+  ventAction(h, 'dismiss')
+  assert.equal(staleAir(h.m, h.v.dismissed - 1), '')
+  assert.ok(staleAir(h.m, h.v.dismissed))
+})
+test('Turbo nutzt nur den vorhandenen Timer und kehrt zurück', async (t) => {
+  const h = fixture(t)
+  ventAction(h, 'boost')
+  assert.equal(ventState(h.m).minutes, 20)
+  t.mock.timers.tick(600)
+  await Promise.resolve()
+  assert.deepEqual(h.calls, [['timer', 'start', { entity_id: h.v.timer, duration: 1200 }]])
+  const timer = h.m.S.entities[h.v.timer]
+  timer.state = 'active'
+  timer.attributes.finishes_at = new Date(Date.now() + 1200000).toISOString()
+  syncVent(h)
+  assert.equal(h.v.job, undefined)
+  assert.equal(ventState(h.m).level, 4)
+  timer.state = 'idle'
+  assert.equal(ventState(h.m).level, 2)
+})
+test('Stufenwechsel bündelt, beendet zuerst den Timer und nutzt keine fan-Dienste', async (t) => {
+  const h = fixture(t, 'running')
+  ventAction(h, '3')
+  ventAction(h, '1')
+  t.mock.timers.tick(599)
+  assert.equal(h.calls.length, 0)
+  t.mock.timers.tick(1)
+  await Promise.resolve()
+  assert.deepEqual(h.calls, [
+    ['timer', 'cancel', { entity_id: h.v.timer }],
+    ['input_button', 'press', { entity_id: h.v.buttons[1] }],
+  ])
+  t.mock.timers.tick(5000)
+  assert.ok(h.v.error)
+  assert.equal(ventState(h.m).minutes, 25)
+})
+test('Offline sperrt alle Stufen und behält die letzte Anzeige', (t) => {
+  const h = fixture(t, 'offline')
+  assert.match(ventilation(h), /zuletzt Stufe 1/)
+  for (const a of ['toggle', 'boost', '1', 'stop']) ventAction(h, a)
+  t.mock.timers.tick(600)
+  assert.deepEqual(h.calls, [])
+})

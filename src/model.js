@@ -144,6 +144,8 @@ export function model(C) {
       C.routine?.timer,
       C.ops?.level,
       C.ops?.helper,
+      C.vent?.voltage, C.vent?.timer, ...(C.vent?.buttons || []),
+      C.vent?.co2, C.vent?.humidity, C.vent?.filter, C.vent?.plan,
       ...(C.ops?.yellow || []),
       ...(C.ops?.air || []).flatMap((binding) => binding.sensors),
       ...(C.suggestions || []),

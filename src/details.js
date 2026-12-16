@@ -1,3 +1,4 @@
+import { ventilation } from './ventilation.js'
 import { acSheet } from './ac-sheet.js'
 import { waterHTML } from './water.js'
 import { climateHTML } from './room-climate.js'
@@ -9,6 +10,7 @@ import pkg from '../package.json' with { type: 'json' }
 import { btn, icon } from './ui.js'
 export function details(host, key, id) {
   const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
+  if (key === 'fan' && C.vent && !id) return ventilation(host)
   if (key === 'ac') return acSheet(host,id)
   const titles = {
     roomClimate: '<small>' + esc(host.climateView?.room.name) + '</small>Raumklima',
@@ -22,7 +24,7 @@ export function details(host, key, id) {
     water: 'Wasser',
     circuits: 'Stromkreise',
     car: 'Fahrzeug',
-    fan: 'Lüftung',
+    fan: key === 'fan' && id && C.vent ? esc(name(id)) : 'Lüftung',
     lights: 'Licht und Rollos',
     heat: 'Heizung',
     weather: 'Wetter',
@@ -168,7 +170,7 @@ ${Number.isFinite(a.volume_level) ? `<label class="volume"><span>Lautstärke</sp
         ['AUS', ...(attr(fan).preset_modes || C.stages)]
           .map((s, i) => btn('fan:' + i, esc(s), '', 'chip'))
           .join('') +
-        (C.timer
+        (!C.vent && C.timer
           ? '<p>Timer · ' +
             esc(state(C.timer)) +
             '</p>' +

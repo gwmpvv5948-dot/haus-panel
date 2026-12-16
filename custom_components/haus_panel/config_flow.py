@@ -120,6 +120,9 @@ class HausOptions(config_entries.OptionsFlow):
         field("ac_start", sel.BooleanSelector(), True)
         field("ac_eta", sel.BooleanSelector(), True)
         for key, low, high, step, unit, default in (
+            ("vent_max", 30, 180, 5, "min", 120),
+            ("vent_minutes", 5, 120, 5, "min", 20),
+            ("vent_threshold", 500, 3000, 50, "ppm", 1000),
             ("ac_heat", 16, 30, 0.5, "°C", 22),
             ("ac_cool", 16, 30, 0.5, "°C", 23),
             ("ac_delay", 0, 3000, 50, "ms", 800),
@@ -127,6 +130,11 @@ class HausOptions(config_entries.OptionsFlow):
             field(key, sel.NumberSelector({
                 "min": low, "max": high, "step": step, "unit_of_measurement": unit, "mode": "box"
             }), default)
+        for key in ("vent_co2", "vent_humidity", "vent_filter"):
+            entities(key, "sensor")
+        entities("vent_plan", ["automation", "schedule"])
+        entities("vent_timer", "timer")
+        field("vent_suggest", sel.BooleanSelector(), True)
         entities("fan", "fan")
         entities("timer", "timer")
         entities("sonos", "media_player", True, [])

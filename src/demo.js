@@ -96,6 +96,22 @@ export function demo({ S, C, all, kind, totals }) {
   })
   put(C.person, 'home')
   put(C.timer, 'idle')
+  if (C.demoVent) {
+    const room = C.rooms.find(r => r.co2)
+    const v = C.vent = {
+      voltage: 'number.demo_vent', timer: C.timer,
+      buttons: [0,1,2,3,4].map(i => 'input_button.demo_stage_' + i),
+      co2: room.co2, humidity: room.humidity, humidityName: room.name,
+      filter: 'sensor.demo_filter', max: 120, turbo: 20, threshold: 1000,
+      suggest: true, last: 2, trends: { [room.co2]: 40 },
+    }
+    put(v.voltage, C.demoVent === 'offline' ? 'unavailable' : '150')
+    S.entities[v.voltage].last_changed = new Date(Date.now()-3600000).toISOString()
+    v.buttons.forEach(id => put(id, 'unknown'))
+    put(v.co2, C.demoVent === 'suggestion' ? 1240 : 720)
+    put(v.filter, 62)
+    if (C.demoVent === 'running') put(v.timer, 'active', { finishes_at: new Date(Date.now()+1500000).toISOString() })
+  }
   ;[C.solar, C.house, C.charge, C.grid, C.battery, C.car, C.ev, C.water, ...C.circuits].forEach(
     (id, i) => put(id, [6200, 1400, 2100, -2700, 62, 71, 1100, 0, 900, 500][i] ?? 0),
   )

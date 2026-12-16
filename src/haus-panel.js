@@ -1,3 +1,5 @@
+import ventStyle from './vent-style.js'
+import { syncVent, bindVent, ventAction, trend } from './ventilation.js'
 import { acAction, bindAC } from './ac-sheet.js'
 import { acHistory } from './ac-history.js'
 import { syncAC } from './ac.js'
@@ -34,7 +36,7 @@ import { english } from './english.js'
 export class HausPanel extends HTMLElement {
   constructor() {
     super()
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}</style><div class="app">
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}</style><div class="app">
       <div class="sky"><i></i><i></i><i></i></div>
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
@@ -91,6 +93,7 @@ export class HausPanel extends HTMLElement {
     this.abort = new AbortController()
     const { signal } = this.abort
     bindAC(this, signal)
+    bindVent(this, signal)
     bindViewport(this, signal)
     bindGestures(this.shadowRoot, this, signal)
     bindAcknowledgement(this.shadowRoot, this, signal)
@@ -202,6 +205,7 @@ export class HausPanel extends HTMLElement {
             rooms: structuredClone(C.rooms),
             demo: true,
             demoMode: o.demoMode,
+            demoVent: o.demoVent,
             leistungsmodus: o.leistungsmodus,
             startbildschirm: o.startbildschirm || 'puls',
             ueberschuss_schwelle_w: o.ueberschuss_schwelle_w ?? 2000,
@@ -297,6 +301,7 @@ export class HausPanel extends HTMLElement {
       this.presence()
     }
     syncAC(this)
+    syncVent(this)
     if (changed) gateView(this.m)
     if (changed) this.queue()
     if (reconnect && !force) this.refresh()
@@ -314,6 +319,7 @@ export class HausPanel extends HTMLElement {
     S.location = p.state
   }
   refresh() {
+    trend(this)
     if (this.m) waterHistory(this)
     if (this.detail?.[0] === 'ac' && this.m) acHistory(this, this.m.C.ac[this.detail[1]])
     if (this.m) statistics(this.hass, this.m, () => this.queue())
@@ -754,8 +760,12 @@ export class HausPanel extends HTMLElement {
         const data = +id ? { preset_mode: (attr(fan).preset_modes || C.stages)[+id - 1] } : {}
         return this.ops.act(fan, +id ? 'turn_on' : 'turn_off', data, +id ? 'on' : 'off', data)
       }
+      case 'vent':
+        return ventAction(this, id)
+      case 'ventSheet':
+        return this.show('fan')
       case 'detail':
-        return id === 'fan' ? this.show(id, C.fan) : this.show(id)
+        return id === 'fan' ? this.show(id, C.vent ? undefined : C.fan) : this.show(id)
       default:
         return this.show(key, id)
     }
