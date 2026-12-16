@@ -1,3 +1,8 @@
+## v0.5.3
+
+- Unter „Weitere Bereiche“ zeigt Wasser die Daten des Wassermanagers mit Tages- und Jahresverbrauch, Prognose, Zählerstand und Ablesezeit.
+- Zählerkurve für heute und antippbare Tagesbalken für 14 Tage. Fehlende Tageswerte sind schraffiert.
+
 ## v0.5.2
 
 - Tipp auf die Temperatur öffnet das Raumklima mit CO₂-Bogen, Messorten und interaktiven Verläufen für Temperatur, Luftfeuchtigkeit und CO₂.

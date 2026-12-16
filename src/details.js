@@ -1,6 +1,7 @@
+import { waterHTML } from './water.js'
 import { climateHTML } from './room-climate.js'
 import { forecastView } from './forecast.js'
-import { extraNotices, waterReading } from './attention.js'
+import { extraNotices } from './attention.js'
 import { garageCard, gateView } from './garage.js'
 import { modes } from './home-status.js'
 import pkg from '../package.json' with { type: 'json' }
@@ -129,7 +130,7 @@ ${Number.isFinite(a.volume_level) ? `<label class="volume"><span>Lautstärke</sp
         '</p>'
       break
     case 'water':
-      body = waterReading(host.m).text
+      body = waterHTML(host)
       break
     case 'attentionDetails':
       {

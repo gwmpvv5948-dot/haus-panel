@@ -1,3 +1,4 @@
+import { waterIds } from './water.js'
 import { reading } from './power.js'
 export function model(C) {
   // Keep the full inventory for climate readings, alerts and routines.
@@ -141,6 +142,7 @@ export function model(C) {
       ...C.rooms.flatMap((r) => [r.temp, r.humidity, r.co2]),
       ...C.circuits,
       ...C.meters,
+      ...waterIds,
       ...Object.values(C.scenes),
       ...Object.values(C).filter((v) => typeof v === 'string' && v.includes('.')),
     ].filter(Boolean),

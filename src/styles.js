@@ -363,4 +363,24 @@ dialog:has(.air) .detail-body{margin-top:8px}
 .air-chart .row:last-child{border-top:1px solid #fff2;padding-top:10px;font-size:14px}
 @media(max-height:760px){.air{gap:8px}.air-hero{padding:7px 0}.air-hero svg{width:180px}.air-hero b{top:52px;font-size:29px}.air-metrics button{padding:9px 6px}.air-plot{max-height:128px}}
 @media(max-width:370px){.air-metrics span:before{display:none}.air-metrics button{font-size:12px;padding-inline:5px}.air-chart button{padding:0 7px}}
+
+dialog.glass:has(.water-view){padding:14px;width:min(96%,440px);max-height:94dvh;background:radial-gradient(ellipse at 0 0,#206c91aa,transparent 70%),radial-gradient(ellipse at 100% 90%,#07696699,transparent 58%),#0e172bf5}
+dialog:has(.water-view) .detail-body{margin-top:8px}
+.water-view{display:grid;gap:10px;font-variant-numeric:tabular-nums;font-size:15px}
+.water-view>strong{font-size:15px;color:#99edff}.water-view small,.water-cards span{font-size:12px;color:#fffd}
+.water-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:left}
+.water-view .glass{border-radius:20px;padding:12px;min-width:0}
+.water-cards b{display:block;font-size:clamp(17px,5vw,22px);margin:5px 0;letter-spacing:-.6px}
+.water-cards>div:first-child{background:linear-gradient(130deg,#17b4db80,#1882d044)}
+.water-cards>div:nth-child(3) b{color:#8cf3e0}
+.water-cards small{display:block;font-size:11px}
+.water-graph svg{width:100%;margin-top:4px;fill:#fffd;font-size:11px}
+.water-bars{display:flex;height:95px;margin:12px 0 5px}
+.water-bars button{align-items:flex-end;flex:1}
+.water-bars i{display:block;width:75%;border-radius:5px;background:linear-gradient(#7bddff,#358fdc)}
+.water-bars .gap{background:repeating-linear-gradient(-45deg,#fff2 0 2px,transparent 2px 6px)}
+.water-bars [aria-pressed=true] i{outline:2px solid white;outline-offset:1px}
+.water-bars [aria-pressed=true] i:not(.gap){background:#79f2cc}
+.water-view a{padding:10px;color:#b8faff;text-decoration:none}
+@media(max-height:740px){.water-view{gap:6px}.water-view .glass{padding:9px}.water-bars{height:64px}.water-graph svg{max-height:100px}}
 `

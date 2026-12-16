@@ -506,6 +506,7 @@ export class HausPanel extends HTMLElement {
     this.app.classList.remove('expanded')
   }
   show(key, id) {
+    if (key === 'water') this.m.S.waterDay = 13
     if (key === 'weather') fetchForecast(this)
     this.detail = [key, id]
     const dialog = this.$('dialog')
@@ -607,6 +608,9 @@ export class HausPanel extends HTMLElement {
     const { S, C, name, esc, attr } = this.m
     const [key, id] = value.split(':')
     switch (key) {
+      case 'waterDay':
+        S.waterDay = +id
+        return this.queue()
       case 'roomClimate':
         return loadClimate(this, ['temp', 'humidity', 'co2'].find(k => S.room[k]) || 'temp', 1)
       case 'airMetric':

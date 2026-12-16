@@ -1,8 +1,30 @@
+import { waterIds, daysFor } from './water.js'
 export function demo({ S, C, all, kind, totals }) {
   S.demo = true
   const put = (id, v, attributes = {}) => {
     if (id) S.entities[id] = { state: String(v), attributes }
   }
+  const days = daysFor(new Date().toISOString().slice(0, 10))
+  put(waterIds[0], 165, {
+    unit_of_measurement: 'L',
+    last_meter_m3: 422.365,
+    last_meter_at: new Date().toISOString(),
+    daily_liters: Object.fromEntries(
+      days.map((day, i) => [day, i === 2 ? null : 220 + Math.round(100 * Math.sin(i))]),
+    ),
+    today_points: [
+      [0, 0],
+      [360, 0],
+      [370, 52],
+      [380, 69],
+      [520, 85],
+      [540, 120],
+      [720, 165],
+    ],
+  })
+  put(waterIds[1], 52.365, { unit_of_measurement: 'm³' })
+  put(waterIds[2], 85.524, { unit_of_measurement: 'm³', average_liters: 221.06, remaining_days: 150 })
+  put(waterIds[3], 370, { year: days[13].slice(0, 4) })
   for (const id of all) put(id, 'off')
   C.rooms.forEach((r, i) => {
     put(r.temp, [21.1, 20.4, 20.5, 20, 19, 19, 6][i] ?? 20)
