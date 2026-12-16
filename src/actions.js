@@ -67,12 +67,18 @@ export function actions(m, host) {
     else send()
   }
   function setLevel(id, n) {
+    if (kind(id) === 'media_player')
+      return act(id, 'volume_set', { volume_level: n / 100 }, state(id), { volume_level: n / 100 })
+    if (kind(id) === 'fan')
+      return n
+        ? act(id, 'set_percentage', { percentage: n }, 'on', { percentage: n })
+        : act(id, 'turn_off', {}, 'off', { percentage: 0 })
     if (kind(id) === 'cover')
       return act(id, 'set_cover_position', { position: n }, n ? 'open' : 'closed', {
         current_position: n,
       })
     if (kind(id) === 'climate')
-      return act(id, 'set_temperature', { temperature: n }, state(id), { temperature: n }, 1000)
+      return act(id, 'set_temperature', { temperature: n }, state(id), { temperature: n }, 600)
     if (!n) return act(id, 'turn_off', {}, 'off')
     act(id, 'turn_on', { brightness_pct: n }, 'on', { brightness: n * 2.55 })
   }

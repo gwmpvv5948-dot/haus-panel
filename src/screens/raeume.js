@@ -1,85 +1,96 @@
 import { icon, btn } from '../ui.js'
-export function roomView({
-  C,
-  S,
-  kind,
-  devices,
-  level,
-  attr,
-  num,
-  state,
-  missing,
-  fmt,
-  esc,
-  name,
-  clamp,
-}) {
+export function roomView({ C, S, kind, devices, level, attr, num, state, missing, fmt, esc, name }) {
   function tile(id) {
     const k = kind(id),
       a = attr(id),
       off = missing(id),
       n = level(id)
+    if (k === 'climate' && !off) {
+      const actual = a.current_temperature ?? num(C.rooms.find((r) => r.climate === id)?.temp)
+      return `<div class="glass tile climate" data-key="${id}" aria-label="${name(id)}">
+ <small>Ist ${fmt(actual, 1, '°C')}</small>
+ ${btn('dial:' + id, 'Soll <b>' + fmt(n, 1, '°C') + '</b>', name(id) + ' · Soll ' + fmt(n, 1, '°C'))}
+ <div>${btn('minus:' + id, '−', 'Temperatur senken')}${btn('plus:' + id, '+', 'Temperatur erhöhen')}</div></div>`
+    }
     const lamp = k === 'light',
       blind = k === 'cover',
-      heat = k === 'climate',
-      music = k === 'media_player'
+      music = k === 'media_player',
+      fan = k === 'fan'
     const dim =
-      lamp && (!a.supported_color_modes || a.supported_color_modes.some((mode) => mode !== 'onoff'))
-    const slider = dim || blind || heat
-    const min = heat ? (a.min_temp ?? 16) : 0,
-      max = heat ? (a.max_temp ?? 28) : 100
-    const on = !off && (lamp ? n > 0 : ['on', 'playing', 'heat', 'auto', 'cool'].includes(state(id)))
-    const rgb = a.rgb_color
+      lamp &&
+      (!a.supported_color_modes ||
+        a.supported_color_modes.some((mode) => !['onoff', 'unknown'].includes(mode)))
+    const slider =
+      dim ||
+      blind ||
+      (music && Number.isFinite(a.volume_level)) ||
+      (fan && (Number.isFinite(a.percentage) || a.supported_features & 1))
+    const on = !off && ['on', 'playing', 'open'].includes(state(id))
     const color = lamp
-      ? rgb?.length === 3
-        ? 'rgb(' + rgb.map(Number).join(',') + ')'
+      ? a.rgb_color?.length === 3
+        ? 'rgb(' + a.rgb_color.map(Number).join(',') + ')'
         : C.colors[id] || C.palette.gold
-      : heat
-        ? C.palette.heat
-        : C.palette.music
-    const label = blind
-      ? C.names[id]
-        ? name(id)
-        : 'Rollo offen'
-      : heat
-        ? 'Soll · ↔'
-        : music
-          ? 'Sonos'
-          : k === 'fan'
-            ? 'Lüftung'
-            : name(id)
-    const text = off
-      ? 'Offline'
-      : heat
-        ? fmt(n, 1, '°C')
-        : blind || (dim && on)
-          ? fmt(n, 0, '%')
-          : on
-            ? 'An'
-            : 'Aus'
+      : C.palette.music
+    const label = name(id)
+    const text = off ? 'Offline' : slider && (on || music || blind) ? fmt(n, 0, '%') : on ? 'An' : 'Aus'
     const role = slider
-      ? `role="slider" aria-valuenow="${n}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuetext="${text}" aria-orientation="${heat ? 'horizontal' : 'vertical'}"`
+      ? `role="slider" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="${text}" aria-orientation="vertical"`
       : `aria-pressed="${on}"`
     let graphic = icon(music ? 'music' : 'power')
-    if (lamp) graphic = (dim ? '<i class="liquid"></i>' : '') + '<i class="dot"></i>'
+    if (lamp) graphic = '<i class="dot"></i>'
+    if (slider) graphic = '<i class="liquid"></i>' + graphic
     if (blind) graphic = '<i class="slats"></i>'
-    if (heat)
-      graphic = `<svg class="arc" viewBox="0 0 120 68" aria-hidden="true"><path d="M8 60a52 52 0 0 1 104 0"/><path pathLength="100" stroke-dasharray="${clamp(((n - min) * 100) / (max - min))} 100" d="M8 60a52 52 0 0 1 104 0"/></svg>`
-    return `<button data-id="${id}" data-key="${id}" class="glass tile ${k} ${off ? 'offline' : on ? 'tint active' : ''}" style="--c:${color};--level:${n / 100}" aria-label="${label}" ${off ? 'disabled' : role}>${off ? '' : graphic}<strong>${text}</strong><span>${label}</span></button>`
+    const extra =
+      !off && (lamp || fan)
+        ? btn((lamp ? 'color:' : 'fanSheet:') + id, '•••', label + ' Details', 'tile-more')
+        : ''
+    return `<div class="cell" data-key="${id}"><button data-id="${id}" class="glass tile ${k} ${off ? 'offline' : on ? 'tint active' : ''}" style="--c:${color};--level:${n / 100}" aria-label="${label}" ${off ? 'disabled' : role}>${off ? '' : graphic}<strong>${text}</strong><span>${label}</span></button>${extra}</div>`
   }
   function rooms() {
     const r = S.room
     if (!r) return '<section class="page empty">Keine Bereiche eingerichtet</section>'
-    const air = num(r.co2)
-    const open = r.contacts.filter((id) => state(id) === 'on')
-    return `<section class="page stack"><div class="edges"></div>
-      <article class="glass room" data-key="${r.id}">
-      <header><div><h2>${esc(r.name)}</h2><small>${fmt(num(r.temp), 1, '°C')} · ${fmt(num(r.humidity), 0, '%')} Feuchte · CO₂ ${!Number.isFinite(air) ? '–' : air < 1000 ? 'gut' : 'hoch'}</small></div>
-      <div class="pages">${btn('plan', icon('plan', 20), 'Grundriss')}<div>${C.rooms.map((x) => `<i class="${x === r ? 'here' : ''}"></i>`).join('')}</div></div></header>
-      ${open.map((id) => btn('info:' + id, name(id) + ' offen', '', 'contact')).join('')}
-      <div class="grid">${devices(r).map(tile).join('') || '<small>Keine Geräte</small>'}</div>
-      <footer>${btn('prev', icon('prev', 18), 'Voriger Raum')}<span>Tippen zum Schalten · Halten für Farbe</span>${btn('next', icon('next', 18), 'Nächster Raum')}</footer>
-      </article></section>`
+    const air = num(r.co2),
+      open = r.contacts.filter((id) => state(id) === 'on')
+    return `<section class="page stack">
+ <div class="room-tabs">${C.rooms.map((x) => `<button class="glass" aria-pressed="${x === r}" data-action="room:${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
+ <article class="glass room" data-key="${r.id}">
+ <header><div><h2>${esc(r.name)}</h2><small>${fmt(num(r.temp), 1, '°C')} · ${fmt(num(r.humidity), 0, '%')} Feuchte · CO₂ ${!Number.isFinite(air) ? '–' : air < 1000 ? 'gut' : 'hoch'}</small></div>${btn('plan', icon('plan', 20), 'Grundriss')}</header>
+ <div class="grid">${devices(r).map(tile).join('') || '<small>Keine Geräte</small>'}</div>
+ ${btn('expandRoom', '', '', 'expand-room')}
+ ${open.length ? '<div class="contacts">' + open.map((id) => btn('info:' + id, name(id) + ' offen', '', 'contact')).join('') + '</div>' : ''}
+ </article></section>`
   }
   return { tile, rooms }
+}
+
+// Measure the space actually left after the header, safe areas and contacts.
+export function fitRoom(host) {
+  const grid = host.$('.room .grid')
+  if (!grid) return
+  const more = host.$('.expand-room'),
+    items = [...grid.children],
+    expanded = host.m.S.expandedRoom === host.m.S.room.id
+  const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length
+  const gap = parseFloat(getComputedStyle(grid.parentElement).rowGap)
+  const buttonHeight = parseFloat(getComputedStyle(more).minHeight)
+  const available = grid.clientHeight - 12 + (more.hidden ? 0 : more.offsetHeight + gap)
+  const rows = Math.ceil(items.length / cols)
+  const fit = (h) => Math.max(1, Math.floor((h + 10) / 124))
+  const capacity = rows <= fit(available) ? rows : fit(available - buttonHeight - gap)
+  const count = Math.max(0, items.length - capacity * cols)
+  more.hidden = !count
+  more.textContent = expanded
+    ? host.localize
+      ? 'Less'
+      : 'Weniger'
+    : '+ ' + count + (host.localize ? ' more' : ' weitere')
+  more.setAttribute('aria-expanded', String(expanded))
+  items.forEach((item, i) => (item.hidden = !expanded && i >= capacity * cols))
+  grid.style.setProperty(
+    '--size',
+    Math.max(
+      114,
+      Math.min(170, Math.floor((available - (count ? buttonHeight + gap : 0) + 10) / capacity) - 10),
+    ) + 'px',
+  )
 }

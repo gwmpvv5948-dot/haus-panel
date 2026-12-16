@@ -1,112 +1,99 @@
 export function bindGestures(root, host, signal) {
-  let g, hold, initial
-  const points = new Map()
+  let g, hold
   const listen = (name, fn) => root.addEventListener(name, fn, { signal })
-  const horizontal = (x, y) => Math.abs(y) < Math.abs(x) * Math.tan(Math.PI / 6)
-  function show(el, n) {
-    const { fmt, kind } = host.m
-    const heat = kind(el.dataset.id) === 'climate'
-    const text = heat ? fmt(n, 1, '°C') : n || kind(el.dataset.id) === 'cover' ? fmt(n, 0, '%') : 'Aus'
-    el.setAttribute('aria-valuenow', n)
-    el.setAttribute('aria-valuetext', text)
-    el.querySelector('strong').textContent = text
-    el.style.setProperty('--level', n / 100)
-    if (heat)
-      el.querySelector('path:last-child').setAttribute(
-        'stroke-dasharray',
-        (100 * (n - g.min)) / (g.max - g.min) + ' 100',
-      )
+  function cancel() {
+    clearTimeout(hold)
+    if (!g) return
+    g.el.classList.remove('gripped')
+    if (g.slide) {
+      g.el.ariaValueNow = '0'
+      g.el.querySelector('i').style.transform = ''
+    }
+    if (g.mode === 'level' || g.dial) {
+      host.$('main')._html = null
+      host.$('dialog')._html = null
+    }
+    host.dragging = false
+    g = null
+    host.queue()
   }
+  signal.addEventListener('abort', cancel)
+  root.addEventListener(
+    'touchmove',
+    (e) => {
+      if (g?.mode === 'level' && e.cancelable) e.preventDefault()
+    },
+    { passive: false, signal },
+  )
   listen('pointerdown', (e) => {
-    if (e.button !== 0 || e.clientX < 22 || !host.m) return
-    const tile = e.target.closest('[data-id]:not(:disabled)'),
-      room = e.target.closest('.room'),
-      slide = e.target.closest('[data-slide]'),
-      wheel = e.target.closest('.wheel')
-    if ((!tile && !room && !slide && !wheel) || slide?.ariaDisabled === 'true') return
-    if (!tile && e.target.closest('button')) return
-    if (slide && !e.target.closest('i')) return
-    const el = tile || slide || wheel || room
-    el.setPointerCapture(e.pointerId)
-    points.set(e.pointerId, e)
-    if (points.size > 1) {
-      clearTimeout(hold)
-      if (g?.room) {
-        initial = distance()
-        g.mode = 'pinch'
-      }
+    if (g) {
+      cancel()
       return
     }
-    const id = tile?.dataset.id
+    if (!e.isPrimary || e.button !== 0 || !host.m) return
+    const tile = e.target.closest('[data-id]:not(:disabled)'),
+      slide = e.target.closest('[data-slide]'),
+      wheel = e.target.closest('.wheel'),
+      dial = e.target.closest('.dial')
+    const el = tile || slide || wheel || dial
+    if (!el || (slide && (slide.ariaDisabled === 'true' || !e.target.closest('i')))) return
+    const id = el.dataset.id || el.dataset.dial
     g = {
       el,
       tile,
       slide,
       wheel,
+      dial,
       id,
-      room,
+      pointer: e.pointerId,
       x: e.clientX,
       y: e.clientY,
-      min: +el.ariaValueMin,
-      max: +el.ariaValueMax,
-      start: +el.ariaValueNow,
-      pointer: e.pointerId,
+      time: e.timeStamp,
+      start: id ? host.m.level(id) : 0,
     }
     host.dragging = true
-    if (tile)
-      hold = setTimeout(() => {
-        if (g && !g.mode) {
-          g.mode = 'held'
-          host.haptic('light')
-          host.action((host.m.kind(id) === 'light' ? 'color:' : 'info:') + id)
-        }
-      }, 450)
-  })
-  function distance() {
-    const [a, b] = points.values()
-    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
-  }
-  listen('pointermove', (e) => {
-    if (!g || !points.has(e.pointerId)) return
-    points.set(e.pointerId, e)
-    if (g.mode === 'pinch') {
-      if (points.size === 2 && distance() < initial * 0.77) {
-        g.mode = 'held'
-        host.action('plan')
-      }
+    if (!tile) {
+      el.setPointerCapture(e.pointerId)
       return
     }
-    if (g.pointer !== e.pointerId || g.mode === 'held') return
+    hold = setTimeout(() => {
+      if (!g || !el.isConnected || el.role !== 'slider') return
+      g.mode = 'level'
+      el.classList.add('gripped')
+      el.setPointerCapture(e.pointerId)
+      host.haptic('light')
+    }, 250)
+  })
+  listen('pointermove', (e) => {
+    if (!g || g.pointer !== e.pointerId) return
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y
-    if (!g.mode && Math.hypot(dx, dy) < 6) return
-    clearTimeout(hold)
-    const heat = g.id && host.m.kind(g.id) === 'climate'
-    if (!g.mode)
-      g.mode = g.slide
-        ? 'slide'
-        : g.wheel
-          ? 'color'
-          : g.room && !heat && horizontal(dx, dy)
-            ? 'swipe'
-            : g.tile?.role === 'slider'
-              ? 'level'
-              : 'scroll'
-    if (g.mode === 'swipe') {
-      g.dx = dx
-      g.room.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 65 + 'deg)'
-    } else if (g.mode === 'level') {
-      const step = heat ? 0.5 : host.m.kind(g.id) === 'cover' ? 5 : 1
-      let n = host.m.clamp(
-        Math.round((g.start + (heat ? dx / 13 : (-dy * 100) / g.el.offsetHeight)) / step) * step,
-        g.min,
-        g.max,
-      )
-      if (step === 1 && Math.abs((n % 10) - 5) >= 4) n = Math.round(n / 10) * 10
-      const snap = step === 1 ? 10 : step
-      if (Math.floor(n / snap) !== Math.floor((g.n ?? g.start) / snap)) host.haptic('selection')
-      g.n = n
-      show(g.el, n)
+    if (g.tile && !g.mode) {
+      if (Math.hypot(dx, dy) > 8) cancel()
+      return
+    }
+    if (g.mode === 'level') {
+      if (Math.abs(dy) < 3 && g.n == null) return
+      const step = host.m.kind(g.id) === 'cover' ? 5 : 1
+      const n = (g.n = host.m.clamp(
+        Math.round((g.start - (dy * 100) / g.el.offsetHeight) / step) * step,
+      ))
+      g.el.ariaValueNow = String(n)
+      g.el.ariaValueText = host.m.fmt(n, 0, '%')
+      g.el.querySelector('strong').textContent = g.el.ariaValueText
+      g.el.style.setProperty('--level', n / 100)
+    } else if (g.dial) {
+      const b = g.el.getBoundingClientRect()
+      const x = e.clientX - b.left - b.width / 2,
+        y = e.clientY - b.top - b.height / 2
+      if (Math.hypot(x, y) < b.width * 0.22) return
+      const deg = host.m.clamp((Math.atan2(x, -y) * 180) / Math.PI, -135, 135)
+      const min = +g.el.ariaValueMin,
+        max = +g.el.ariaValueMax
+      g.n = Math.round((min + ((deg + 135) / 270) * (max - min)) * 2) / 2
+      g.el.ariaValueNow = String(g.n)
+      g.el.style.setProperty('--angle', deg + 'deg')
+      g.el.querySelector('strong').textContent = host.m.fmt(g.n, 1, '°C')
     } else if (g.slide) {
       const w = g.el.clientWidth - 48
       g.f = host.m.clamp(dx / w, 0, 1)
@@ -114,46 +101,26 @@ export function bindGestures(root, host, signal) {
       g.el.querySelector('i').style.transform = 'translateX(' + g.f * w + 'px)'
     }
   })
-  function end(e) {
-    points.delete(e.pointerId)
+  listen('pointerup', (e) => {
     if (!g || g.pointer !== e.pointerId) return
-    clearTimeout(hold)
-    const { slide, tile, wheel, room, mode, id, n, dx, f } = g
-    g = null
-    host.dragging = false
-    const valid = e.type === 'pointerup'
-    if (room) {
-      room.style.transform = ''
-      if (dx && !matchMedia('(prefers-reduced-motion: reduce)').matches && Math.abs(dx) <= 60)
-        room.animate([{ transform: 'translateX(' + dx + 'px)' }, { transform: 'none' }], 190)
-    }
-    if (!valid && tile) {
-      host.$('main')._html = null
-      host.$('dialog')._html = null
-    }
-    if (slide) {
-      slide.ariaValueNow = '0'
-      slide.querySelector('i').style.transform = ''
-      if (valid && f > 0.8) host.secure(slide.dataset.slide)
-    } else if (valid && mode === 'swipe' && Math.abs(dx) > 60) {
-      host.move(dx < 0 ? 1 : -1)
-    } else if (valid && n != null) host.ops.setLevel(id, n)
-    else if (valid && wheel) host.wheel(wheel, e)
-    else if (valid && tile && !mode) host.tap(id)
-    host.queue()
-  }
-  listen('pointerup', end)
-  listen('pointercancel', end)
-  signal.addEventListener('abort', () => {
-    clearTimeout(hold)
-    host.dragging = false
+    const { slide, tile, wheel, mode, id, n, start, f, x, y, time } = g
+    cancel()
+    if (slide && f > 0.8) host.secure(slide.dataset.slide)
+    else if (n != null && n !== start && !host.m.missing(id)) host.changeLevel(id, start, n)
+    else if (wheel) host.wheel(wheel, e)
+    else if (tile && !mode && e.timeStamp - time < 250 && Math.hypot(e.clientX - x, e.clientY - y) < 8)
+      host.tap(id)
   })
+  for (const type of ['pointercancel', 'lostpointercapture'])
+    listen(type, (e) => {
+      if (g?.pointer === e.pointerId) cancel()
+    })
   listen('contextmenu', (e) => {
     if (e.target.closest('[data-id]')) e.preventDefault()
   })
   listen('keydown', (e) => {
     const el = e.target,
-      id = el.dataset.id
+      id = el.dataset.id || el.dataset.dial
     if (e.key === 'Escape') host.close()
     if (el.matches('g[data-action]') && [' ', 'Enter'].includes(e.key)) {
       e.preventDefault()

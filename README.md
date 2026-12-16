@@ -28,8 +28,10 @@ Bei Standardpfad `/haus` einmalig in Safari auf dem HA-Server `/haus_panel_files
 
 In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. Für ein Wanddisplay den gewählten Pfad (standardmäßig `/haus`) im Kiosk-Modus aufrufen. Ab 900 px verfügbarer Panelbreite erscheinen Puls und Räume nebeneinander. Der Leistungsmodus verzichtet auf Hintergrundunschärfe im Glas.
 
-- **Licht** antippen zum Schalten, senkrecht ziehen zum Dimmen, lange drücken für Farbe und Details. Rollos senkrecht und Heizung waagerecht ziehen. Zwischen den Kacheln scrollen. Waagerecht über die Karte wischen zum Raumwechsel.
-- **Grundriss** über das Symbol im Raumkopf oder Zusammenziehen mit zwei Fingern öffnen. Optional eine SVG mit `viewBox` unter `/config/www/` ablegen. Pfade, Rechtecke oder Polygone ohne Transformationen erhalten die jeweilige Bereichs-ID als `id`. Die Datei ist über `/local/` öffentlich erreichbar. Nur schematische, unkritische Pläne verwenden.
+- **Räume** oben in der horizontalen Leiste auswählen. **+ N weitere** klappt zusätzliche Geräte auf.
+- **Geräte** kurz antippen zum Schalten. Für Helligkeit, Rollo, Lüfterstufe oder Lautstärke eine Viertelsekunde ruhig halten und nach dem Aufleuchten senkrecht ziehen. Die letzte Änderung lässt sich fünf Sekunden lang rückgängig machen. Über **•••** sind Lichtfarbe und Lüfterdetails erreichbar.
+- **Klima** mit − und + in Schritten von 0,5 °C einstellen oder die Solltemperatur für den Drehregler antippen. Der Wert wird 600 ms nach der letzten Eingabe gesendet.
+- **Grundriss** über das Symbol im Raumkopf öffnen. Optional eine SVG mit `viewBox` unter `/config/www/` ablegen. Pfade, Rechtecke oder Polygone ohne Transformationen erhalten die jeweilige Bereichs-ID als `id`. Die Datei ist über `/local/` öffentlich erreichbar. Nur schematische, unkritische Pläne verwenden.
 - **Tastatur** mit Tab navigieren, mit Pfeiltasten regeln und mit Leertaste schalten. F2 öffnet Details. Beim Verriegeln den Regler über 80 % bewegen und per Eingabe bestätigen.
 - **Haus sichern** verriegelt ausgewählte Schlösser und schaltet die erfassten Lichter aus. Vor der ersten Verwendung die Sicherheitsauswahl prüfen. Für Benachrichtigungen bei geschlossener App eigene HA-Automationen mit der Companion-App verwenden.
 
@@ -69,3 +71,7 @@ logger:
 ## Entwicklung
 
 Node.js 22 mit `npm ci`, `npm test` und `npm run build` verwenden. `npm run watch` beobachtet die Quellen. Nur `src/` bearbeiten und das erzeugte Bundle samt Source Map im selben Commit einchecken. Versions-Tags im Format `v0.1.0` lösen den Release-Workflow aus. Lizenz MIT.
+
+### Touch-Test
+
+Nach `npm run build` einmal `npm install --no-save --package-lock=false playwright-core@1.58.2` ausführen. Mit `CHROME_PATH=/pfad/zu/chrome node tests/touch.cjs` den Test gegen lokale, simulierte Geräte starten. Er verwendet keine Verbindung zum HA-Server.

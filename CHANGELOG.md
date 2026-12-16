@@ -1,3 +1,9 @@
+## v0.2.5
+
+- Geräte erst nach 250 ms Halten regeln, Ziehen fünf Sekunden lang rückgängig machen
+- Raumleiste und anpassbares Raster mit aufklappbaren Geräten
+- Ist- und Solltemperatur mit Halbschritten, gebündelter Übertragung und Drehregler
+
 ## v0.2.4
 
 - Eigener iPhone-Startpunkt mit Haus-Symbol und direktem Aufruf von /haus im Web-App-Modus

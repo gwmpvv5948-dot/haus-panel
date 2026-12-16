@@ -24,8 +24,9 @@ export function demo({ S, C, all, kind, totals }) {
   put(
     C.rooms[0].extras.find((id) => kind(id) === 'media_player'),
     'playing',
-    { media_title: 'Midnight City', media_artist: 'M83' },
+    { volume_level: 0.4, media_title: 'Midnight City', media_artist: 'M83' },
   )
+  put(C.fan, 'on', { percentage: 40 })
   put(C.locks[0], 'unlocked', { friendly_name: 'Haustür' })
   put(C.door, 'off', { friendly_name: 'Haustür' })
   put(C.garage, 'off', { friendly_name: 'Garage' })

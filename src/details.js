@@ -3,6 +3,7 @@ import { btn, icon } from './ui.js'
 export function details(host, key, id) {
   const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
   const titles = {
+    dial: 'Solltemperatur',
     security: 'Sicherheit',
     details: 'Weitere Bereiche',
     water: 'Wasser',
@@ -127,6 +128,14 @@ export function details(host, key, id) {
         })
         .join('')
       break
+    case 'dial': {
+      const a = attr(id),
+        min = a.min_temp ?? 16,
+        max = a.max_temp ?? 28,
+        n = host.m.level(id)
+      body = `<p>${name(id)}</p><div tabindex="0" role="slider" aria-label="Solltemperatur" aria-valuenow="${n}" aria-valuemin="${min}" aria-valuemax="${max}" data-dial="${id}" class="dial" style="--angle:${(270 * (n - min)) / (max - min) - 135}deg"><strong>${fmt(n, 1, '°C')}</strong></div>`
+      break
+    }
     case 'color': {
       const a = attr(id),
         modes = a.supported_color_modes || []

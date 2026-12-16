@@ -106,22 +106,15 @@ nav .selected{background:#ffffff35;opacity:1}
 .auto{padding:14px 16px;gap:8px}
 .more{display:flex;align-self:center;gap:2px;font-size:12px;padding:4px 10px}
 .stack{padding:21px 12px 4px;position:relative;overflow:hidden;width:min(100%,800px);flex-shrink:1}
-.stack:before,.edges{content:'';position:absolute;top:1px;left:10%;width:80%;height:72px;background:#ffd27733;border-radius:32px;box-shadow:inset 0 2px 2px #ffffff65;pointer-events:none}
-.edges{top:10px;left:6%;width:88%;background:#ffbb403d}
 .room{position:relative;height:100%;padding:16px 14px 6px;display:flex;flex-direction:column;gap:12px;border-radius:38px;touch-action:pan-y;container-type:inline-size}
 .room header{padding:0 4px}
 .room header small{font-size:13px}
-.pages{text-align:right;max-width:27%}
-.pages button{padding:3px 4px}
-.pages>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;margin-top:3px}
-.pages i{width:5px;height:5px;border-radius:20px;background:#ffffff75}
-.pages .here{width:14px;background:white}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
 .room .grid{min-height:0;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;flex:1;overscroll-behavior:none;padding:2px 3px 12px}
 @container (min-width:510px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (min-width:695px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tile{height:clamp(130px,18vh,162px);flex-direction:column;position:relative;align-items:flex-start;justify-content:flex-end;isolation:isolate;overflow:hidden;border-radius:28px;gap:2px;padding:15px;touch-action:pan-y;text-shadow:0 1px 5px #0003}
-.tile[role=slider],.wheel{touch-action:none}
+.wheel{touch-action:none}
 .tile span{font-size:14px;opacity:.87}
 .tile>svg:not(.arc),.dot{position:absolute;top:16px;left:16px}
 .tile.glass.tint{background:linear-gradient(145deg,color-mix(in srgb,var(--c) 59%,transparent),color-mix(in srgb,var(--c) 12%,transparent));box-shadow:var(--edge),0 0 17px color-mix(in srgb,var(--c) 25%,transparent)}
@@ -131,9 +124,6 @@ nav .selected{background:#ffffff35;opacity:1}
 .liquid:after{content:'';position:absolute;inset:-9px -12% auto;border-radius:50%;height:22px;background:#fff2b577;box-shadow:inset 0 9px #fff3ae50}
 .slats{transform-origin:top;transform:scaleY(calc(1 - var(--level)));background:repeating-linear-gradient(#ffffff70 0 15px,#ffffff40 16px 19px);border-bottom:4px solid #fffc}
 .climate{align-items:center}
-.climate strong{position:absolute;top:46%;transform:translateY(-50%);font-size:clamp(18px,6.5cqw,24px)}
-.arc{position:absolute;top:12%;width:80%;fill:none;stroke:#ffffff42;stroke-width:10;stroke-linecap:round}
-.arc path+path{stroke:var(--heat);filter:drop-shadow(0 0 5px #ff8b5899)}
 .offline{background:repeating-linear-gradient(-45deg,#33334066 0 6px,#9993 7px 10px);opacity:.8}
 .contact{color:#ffe7bd;font-size:14px}
 footer{justify-content:space-between;gap:2px;font-size:12px;text-align:center}
@@ -190,4 +180,31 @@ input[type=range]{display:block;width:100%;accent-color:var(--heat);margin-top:1
 @media(prefers-reduced-transparency:reduce){.app .glass,.app .glass.tint{backdrop-filter:none;-webkit-backdrop-filter:none;background:linear-gradient(145deg,color-mix(in srgb,var(--c,#66709b) 55%,#202039),#212237)}}
 @media(max-height:760px){.page{gap:9px}.orbit{padding-block:7px;row-gap:12px}.room{gap:8px}.tile{height:129px}.auto,.player,.notice{padding:10px 13px}.flow{height:310px}}
 @media(max-width:375px){.page{padding-inline:11px}.room{padding-inline:11px}.tile{padding:13px}.room header small{font-size:12px}.node small{font-size:11px}.stack{padding-inline:9px}.slide span{font-size:13px}}
+.page.stack{padding-top:0;gap:10px}
+.room-tabs,.contacts{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;overscroll-behavior:none;flex:none}
+.room-tabs,.room-tabs button,.contacts,.contacts button{touch-action:pan-x}
+.room-tabs button,.contacts button{flex:none;padding:0 16px;min-height:44px;border-radius:28px}
+.room-tabs [aria-pressed=true]{background:#ffffff42;box-shadow:inset 0 0 0 1px #ffffff90;font-weight:650}
+.stack .room{height:auto;flex:1;min-height:0;padding:12px;gap:8px}
+.room h2{font-size:23px}.cell .dot,.cell .tile>svg{width:22px;height:22px;left:12px;top:12px}
+.room header button,.expand-room{min-height:44px;min-width:44px;flex:none}
+.expand-room{background:#ffffff17;border-radius:24px}
+.room .grid{padding:6px;gap:10px}
+.cell{position:relative;min-width:0}
+.cell .tile{width:100%;height:100%;min-height:114px;padding:12px}
+.cell,.grid>.climate{height:var(--size,146px);min-width:0}
+.grid [hidden],.expand-room[hidden]{display:none}
+.tile-more{position:absolute;right:0;top:0;width:44px;height:44px}
+.tile.glass.gripped{transform:scale(1.04);z-index:2;box-shadow:var(--edge),0 0 22px var(--c),inset 0 0 16px #fff5}
+.tile.climate{display:flex;padding:2px;gap:0;justify-content:center;align-items:center;background:linear-gradient(130deg,#d94e5755,#965ae15c)}
+.climate button{min-width:44px;min-height:44px;gap:4px}
+.climate div{display:flex;gap:8px}
+.climate div button{background:#ffffff20;border-radius:50%;font-size:24px}
+.dial{position:relative;display:grid;place-items:center;width:min(64vw,260px);aspect-ratio:1;margin:24px auto;border-radius:50%;background:conic-gradient(from 225deg,#ffbf70,#ff6977 75%,transparent 75%);touch-action:none}
+.dial:before{content:'';position:absolute;inset:12px;background:#251f36;border-radius:50%}
+.dial:after{content:'';position:absolute;inset:-3px;background:radial-gradient(circle at 50% 10px,white 9px,transparent 10px);transform:rotate(var(--angle))}
+.dial strong{z-index:1;font-size:32px}
+.undo{position:absolute;z-index:15;bottom:calc(78px + var(--bottom));left:50%;transform:translateX(-50%);background:#201c38f5;border:1px solid #fff5;padding:12px 16px;border-radius:30px;width:max-content;max-width:94%;min-height:44px;font-size:14px}
+dialog .undo{position:sticky;bottom:0;left:0;transform:none;width:100%}
+@media(max-height:500px){.stack .room{padding:4px 10px;gap:3px}.room h2{display:none}.room header{min-height:30px}.room header button{min-height:30px}.room .expand-room{min-height:32px}}
 `

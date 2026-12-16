@@ -72,13 +72,19 @@ export function model(C) {
   const kind = (id) => id?.split('.')[0]
   const clamp = (n, a = 0, b = 100) => Math.min(b, Math.max(a, n))
   const level = (id) =>
-    kind(id) === 'climate'
-      ? (attr(id).temperature ?? 20)
-      : kind(id) === 'cover'
-        ? (attr(id).current_position ?? (state(id) === 'open' ? 100 : 0))
-        : state(id) === 'on'
-          ? Math.round((attr(id).brightness ?? 255) / 2.55)
-          : 0
+    kind(id) === 'media_player'
+      ? Math.round((attr(id).volume_level ?? 0) * 100)
+      : kind(id) === 'fan'
+        ? state(id) === 'off'
+          ? 0
+          : (attr(id).percentage ?? 100)
+        : kind(id) === 'climate'
+          ? (attr(id).temperature ?? 20)
+          : kind(id) === 'cover'
+            ? (attr(id).current_position ?? (state(id) === 'open' ? 100 : 0))
+            : state(id) === 'on'
+              ? Math.round((attr(id).brightness ?? 255) / 2.55)
+              : 0
   const weather = () =>
     ({
       sunny: 'sonnig',

@@ -10,7 +10,7 @@ import { bindGestures, bindAcknowledgement } from './gestures.js'
 import styles from './styles.js'
 import { icon, btn } from './ui.js'
 import { pulseView } from './screens/puls.js'
-import { roomView } from './screens/raeume.js'
+import { roomView, fitRoom } from './screens/raeume.js'
 import { energyView, statistics } from './screens/energie.js'
 import { floorPlan } from './screens/grundriss.js'
 import { details } from './details.js'
@@ -132,6 +132,7 @@ export class HausPanel extends HTMLElement {
     this.audio?.close()
     this.audio = null
     this.tones = false
+    this.clearUndo()
     this.abort.abort()
     this.observer.disconnect()
     this.unsub?.()
@@ -145,6 +146,7 @@ export class HausPanel extends HTMLElement {
     this.app.classList.add('paused')
   }
   async init() {
+    this.clearUndo()
     if (!this.isConnected || !this.hass || !this.hasConfig) return
     const generation = ++this.generation,
       o = this.options
@@ -264,6 +266,7 @@ export class HausPanel extends HTMLElement {
     if (this.m) statistics(this.hass, this.m, () => this.queue())
   }
   resize() {
+    if (this.m) this.queue()
     const wide = !this.narrow && this.clientWidth >= 900
     if (wide !== this.wide) {
       this.wide = wide
@@ -289,13 +292,6 @@ export class HausPanel extends HTMLElement {
     this.path = path
     this.routePage()
     window.dispatchEvent(new CustomEvent('location-changed'))
-  }
-  move(step) {
-    const { C, S } = this.m
-    if (!S.room) return
-    const next = C.rooms[(C.rooms.indexOf(S.room) + step + C.rooms.length) % C.rooms.length]
-    this.direction = step
-    this.go('raeume', next.id)
   }
   queue() {
     if (!this.frame && this.isConnected)
@@ -350,7 +346,12 @@ export class HausPanel extends HTMLElement {
         .finished.then(() => clone.remove())
     }
     render(main, content, this.localize)
+    fitRoom(this)
     if (oldKey !== key) {
+      const current = this.$('.room-tabs [aria-pressed=true]')
+      if (current)
+        current.parentElement.scrollLeft =
+          current.offsetLeft - (current.parentElement.clientWidth - current.offsetWidth) / 2
       main.dataset.key = key
       const target = this.$('.room') || main
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -358,13 +359,12 @@ export class HausPanel extends HTMLElement {
           [
             {
               opacity: 0.25,
-              transform: this.direction ? 'translateX(' + this.direction * 50 + '%)' : 'scale(.965)',
+              transform: 'scale(.965)',
             },
             { opacity: 1, transform: 'none' },
           ],
           { duration: 300, easing: 'ease-out' },
         )
-      this.direction = 0
     }
     if (S.plan && p === 'grundriss')
       for (const el of main.querySelectorAll('g path')) {
@@ -391,7 +391,11 @@ export class HausPanel extends HTMLElement {
         btn('scenes', icon('spark', 26), 'Szenen', 'glass sparkle'),
       this.localize,
     )
-    if (this.detail) render(this.$('dialog'), details(this, ...this.detail), this.localize)
+    if (this.detail) {
+      const dialog = this.$('dialog')
+      render(dialog, details(this, ...this.detail), this.localize)
+      if (this.undoButton && this.undoButton.parentElement !== dialog) dialog.append(this.undoButton)
+    }
   }
   emit(type, detail) {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }))
@@ -430,6 +434,7 @@ export class HausPanel extends HTMLElement {
   close() {
     this.detail = null
     this.$('dialog').close()
+    if (this.undoButton) this.app.append(this.undoButton)
     this.$('.scenes').replaceChildren()
     this.app.classList.remove('expanded')
   }
@@ -441,9 +446,37 @@ export class HausPanel extends HTMLElement {
   }
   tap(id) {
     const k = this.m.kind(id)
-    if (k === 'fan') this.show('fan', id)
-    else if (['cover', 'climate'].includes(k)) this.action('info:' + id)
+    if (k === 'cover') this.ops.setLevel(id, this.m.level(id) > 0 ? 0 : 100)
     else this.ops.toggle(id)
+  }
+  clearUndo() {
+    clearTimeout(this.undoTimer)
+    this.undoButton?.remove()
+    this.undoButton = null
+  }
+  changeLevel(id, before, n) {
+    const { S, kind, fmt, name } = this.m
+    if (!S.online) return this.toast('Keine Verbindung')
+    this.clearUndo()
+    const heat = kind(id) === 'climate'
+    const format = (v) => fmt(v, heat ? 1 : 0, heat ? '°C' : '%')
+    this.ops.setLevel(id, n)
+    const button = (this.undoButton = document.createElement('button'))
+    button.className = 'undo'
+    button.innerHTML =
+      name(id) +
+      ' ' +
+      format(before) +
+      ' → ' +
+      format(n) +
+      (this.localize ? ' · Undo' : ' · Rückgängig')
+    button.onclick = () => {
+      this.clearUndo()
+      if (!this.m.missing(id)) this.ops.setLevel(id, before)
+    }
+    const dialog = this.$('dialog')
+    ;(dialog.open ? dialog : this.app).append(button)
+    this.undoTimer = setTimeout(() => this.clearUndo(), 5000)
   }
   secure(id) {
     if (this.m.S.draft[id]) return
@@ -502,9 +535,23 @@ export class HausPanel extends HTMLElement {
         return this.go(key, S.room?.id)
       case 'room':
         return this.go('raeume', id)
-      case 'next':
-      case 'prev':
-        return this.move(key === 'next' ? 1 : -1)
+      case 'expandRoom':
+        S.expandedRoom = S.expandedRoom === S.room.id ? null : S.room.id
+        return this.queue()
+      case 'fanSheet':
+        return this.show('fan', id)
+      case 'minus':
+      case 'plus': {
+        const a = attr(id),
+          before = this.m.level(id)
+        const n = this.m.clamp(
+          before + (key === 'plus' ? 0.5 : -0.5),
+          a.min_temp ?? 16,
+          a.max_temp ?? 28,
+        )
+        if (n !== before && !this.m.missing(id)) this.ops.setLevel(id, n)
+        return
+      }
       case 'plan':
         return this.go('grundriss')
       case 'toggle':
