@@ -425,7 +425,10 @@ export async function gateCommand(host, command, confirmation) {
   if (command === 'stop' && !['opening', 'closing'].includes(view.state) && !S.travel) return
   const changed = live[sensor]?.last_changed
   const relayChanged = live[g.relay]?.last_changed
-  const direct = g.relay && gateBackup(g, live) && live[gateCheck].state.split('|')[4] === 'direct'
+  const direct =
+    g.relay &&
+    (live['sensor.haus_panel_gate_direct']?.state === g.contact ||
+      (gateBackup(g, live) && live[gateCheck].state.split('|')[4] === 'direct'))
   if (
     confirmation ||
     (!direct && ((command === 'open' && active.confirm) || (command === 'close' && g.relay)))
@@ -458,7 +461,7 @@ export async function gateCommand(host, command, confirmation) {
   S.gateBusy = token
   if (!stop) {
     S.stopped = null
-    S.travel = { command, start, pulse: !!g.relay && !!gateBackup(g, live) }
+    S.travel = { command, start, pulse: !!g.relay && !!(direct || gateBackup(g, live)) }
   }
   if (stop && g.relay) S.travel.pulse = false
   host.haptic('light')

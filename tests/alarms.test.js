@@ -61,6 +61,26 @@ test('uses saved HAUS-OPS entity names and explicit selections, filters non-aler
   assert.deepEqual(alarmConfig({}, { ops_yellow: ['alert.b'] }, mappings).yellow, ['alert.b'])
   assert.deepEqual(alarmConfig({ 'alert.c_gelb': {} }, {}, {}).yellow, ['alert.c_gelb'])
 })
+test('auto discovery includes new yellow alerts beyond the imported list exactly once', () => {
+  const states = {
+    'alert.washer_gelb': { state: 'on' },
+    'sensor.other_gelb': {},
+    'alert.door_gelb': {},
+  }
+  const ops = { yellow: ['alert.door_gelb'] }
+  const { m, live, host } = fixture()
+  live[level] = { state: 'gelb' }
+  live['alert.washer_gelb'] = { state: 'on', attributes: { friendly_name: 'Waschmaschine fertig' } }
+  const view = { ...m, C: { ...m.C, ops: alarmConfig(live, {}, ops) } }
+  view.alarms = alarmMonitor(view, host)
+  const html = pulseView(view).puls()
+  assert.match(html, /Waschmaschine fertig/)
+  assert.match(html, /tint yellow/)
+  assert.deepEqual(alarmConfig(states, {}, ops).yellow, ['alert.door_gelb', 'alert.washer_gelb'])
+  assert.deepEqual(alarmConfig(states, { ops_yellow: ['alert.door_gelb'] }, ops).yellow, [
+    'alert.door_gelb',
+  ])
+})
 test('red takes priority, escapes causes, acknowledges helper, clears only with level', async () => {
   const { monitor, m, calls, send, signals } = fixture()
   const { puls } = pulseView(m)

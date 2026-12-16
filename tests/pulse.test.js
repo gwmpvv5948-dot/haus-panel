@@ -401,6 +401,8 @@ test('MQTT fallback requires fresh matching live check and expires across confir
   gateView(m)
   await gateCommand(host, 'open')
   assert.equal(calls.length, 3)
+  states[check].state = 'unavailable'
+  states['sensor.haus_panel_gate_direct'] = { state: gate.contact }
   m.S.travel = null
   states[gate.contact].state = 'on'
   await gateCommand(host, 'close')

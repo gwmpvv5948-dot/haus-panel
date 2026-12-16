@@ -1,3 +1,7 @@
+## v0.4.4
+
+- Automatische Alarmauswahl ergänzt die HAUS-OPS-Liste um weitere gelbe HA-Alarme, etwa für die Waschmaschine. Manuelle Auswahl bleibt erhalten.
+
 ## v0.4.3
 
 - Lokal wählbare direkte Bedienung nach vollständigem Schieben ohne Sichtbestätigungsdialog.

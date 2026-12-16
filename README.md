@@ -130,3 +130,4 @@ Bei einem ausgefallenen Impulstor-Kontakt kann ein lokaler HA-Sensor `sensor.hau
 Die Zuordnung aktiviert auch den Impuls-Stopp für Antriebe mit der Folge Fahrt, Stopp, Gegenrichtung. Nur bei diesem Verhalten einrichten. Während der geschätzten Fahrt sendet Stopp einmal switch.turn_on ohne Rückfrage. Nur bei sichtbarer Bewegung verwenden. Ein bereits stehendes Tor kann anlaufen. Nach dem Impuls ist die Richtung unbestätigt. Bis zur geschlossenen Rückmeldung den lokalen Taster nutzen.
 
 Bei ausdrücklich gewünschter Direktbedienung das Feld `|direct` an den Prüfwert anhängen. Dann löst vollständiges Schieben den Impuls ohne Rückfrage aus. Der Endkontakt kann weder Stillstand noch einen freien Fahrweg bestätigen.
+Alternativ setzt der lokale Konfigurationssensor `sensor.haus_panel_gate_direct` mit der Entitäts-ID des Hauptkontakts als Wert die Direktbedienung unabhängig von der REST-Verfügbarkeit. Die Kontaktprüfung bleibt erforderlich.

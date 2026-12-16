@@ -43,7 +43,7 @@ export function alarmConfig(states, options, ops = {}) {
   )
   const yellow = ids(options.ops_yellow).length
     ? ids(options.ops_yellow)
-    : ids(ops.yellow ?? Object.keys(states).filter((id) => id.endsWith('_gelb')))
+    : ids([...ids(ops.yellow), ...Object.keys(states).filter((id) => id.endsWith('_gelb'))])
   return {
     level,
     helper,
