@@ -87,6 +87,11 @@ nav .selected{background:#ffffff35;opacity:1}
 .ops-actions button:disabled{opacity:.55}
 .ops:nth-of-type(n+3){backdrop-filter:none;-webkit-backdrop-filter:none}
 
+.routine .row{justify-content:flex-start}
+.routine small{display:block;font-size:13px;margin-top:3px}
+.routine .badge,.routine .slide i{color:#ffe7ab;background:#ffffff24}
+.routine .slide i{background:#58439b}
+.routine[data-key=routine-morning] .slide i{background:#995021}
 .notice{padding:14px 16px;display:grid;gap:11px}
 .row{width:100%;text-align:left;gap:11px}
 .row span:nth-child(2){flex:1;min-width:0}

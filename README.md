@@ -37,6 +37,15 @@ In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. F�
 
 ![Wanddisplay im Demo-Modus](https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/wand.png)
 
+## Morgen und Nacht
+
+Bei passender HAUS-OPS-Zuordnung erscheint im Haus-Puls eine Karte. Nur das Bestätigen per Schieberegler startet die Routine. Maßgeblich ist die Zeitzone von Home Assistant.
+
+- **22–5 Uhr · Gute Nacht** schließt die Rollos Küche und Terrasse, schaltet ausgewählte EG- und Gartenlichter aus und stellt die HAUS-OPS-Lüftung auf Low. Ein laufender Lüftungsboost wird beendet.
+- **5–10 Uhr · Guten Morgen** öffnet dieselben Rollos und schaltet nur bei Sonne unter dem Horizont Esstisch, Küchenschrank und die Fado im Esszimmer ein. Dimmbare Lampen erhalten 30 %. Garten und Lüftung bleiben unverändert.
+
+Der Abgleich der Zielzustände läuft bei geöffnetem Panel bis zu einer Minute. Fehlt die eindeutige Zuordnung beider Rollos, wird die Karte ausgeblendet.
+
 ## Zuordnung aus HAUS-OPS und Strommanager
 
 Mit gespeicherter Lichtauswahl übernimmt Haus Panel Leuchten einschließlich Lichtschaltern, Rollos, Raumklima, Schalter und Lautsprecher aus HAUS-OPS. Die Zugangsliste bestimmt die Sicherheitsanzeige. Manuell gewählte Kontakte und Schlösser haben Vorrang. Offline-Zustände erscheinen an den Gerätekacheln, Sicherheitsausfälle zusätzlich im Haus-Puls. Bei doppelt belegten Thermostaten wird nur eine eindeutige Raumzuordnung über das Kürzel verwendet.

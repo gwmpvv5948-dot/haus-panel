@@ -1,3 +1,4 @@
+import { runRoutine } from './routines.js'
 import { bindViewport } from './viewport.js'
 import { updateReports } from './power.js'
 import { alarmMonitor } from './alarms.js'
@@ -479,6 +480,7 @@ export class HausPanel extends HTMLElement {
     this.undoTimer = setTimeout(() => this.clearUndo(), 5000)
   }
   secure(id) {
+    if (id.startsWith('routine-')) return runRoutine(this, id.slice(8))
     if (this.m.S.draft[id]) return
     if (id === 'leave' && this.m.S.securing) return
     this.ops.secure(id)

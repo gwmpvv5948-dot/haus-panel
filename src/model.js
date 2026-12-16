@@ -111,6 +111,9 @@ export function model(C) {
     [
       ...all,
       ...Object.values(C.live?.ids || {}),
+      C.routine?.lowButton,
+      C.routine?.voltage,
+      C.routine?.timer,
       C.ops?.level,
       C.ops?.helper,
       ...(C.ops?.yellow || []),

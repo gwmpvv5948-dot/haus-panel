@@ -1,3 +1,8 @@
+## v0.2.7
+
+- Zeitabhängige Morgen- und Nachtroutine mit manueller Bestätigung im Haus-Puls
+- Nur Küchen- und Terrassenrollo, gezielte Lichtauswahl und Rückmeldung der Gerätezustände
+
 ## v0.2.6
 
 - Dimmbare Lampen direkt durch vertikales Ziehen regeln. Seitliche Gesten ändern die Helligkeit nicht.

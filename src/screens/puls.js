@@ -1,3 +1,4 @@
+import { routineCard } from '../routines.js'
 import { btn, icon } from '../ui.js'
 export function pulseView({
   alarms,
@@ -150,7 +151,7 @@ export function pulseView({
     ${orb('energie', 'bolt', fmt(watts(C.house), 0, 'W'), 'Energie')}
     ${orb('security', secure === contacts.length + C.locks.length ? 'lock' : 'open', contacts.length + C.locks.length ? secure + '/' + (contacts.length + C.locks.length) : '–', 'Sicherheit')}</div>
     ${count ? '<h3>Braucht dich</h3>' + rows.map(alarms?.card || String).join('') + list.map(notice).join('') : ''}
-    ${player()}${automation()}
+    ${routineCard(C, S)}${player()}${automation()}
     ${btn('details', 'Weitere Bereiche ' + icon('next', 16), '', 'more')}
   </section>`
   }

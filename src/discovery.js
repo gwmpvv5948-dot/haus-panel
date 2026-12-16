@@ -1,3 +1,4 @@
+import { routineConfig } from './routines.js'
 import { applyProfile } from './profile.js'
 import { pilot, sources } from './power.js'
 import { readOps, alarmConfig, airBindings } from './alarms.js'
@@ -151,7 +152,9 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
     solar: o.solar || '@solar',
     house: o.house || '@house',
   }
-  return sources(applyProfile(config, ops?.profile, o, ids, area, states), ops?.profile, o, status)
+  applyProfile(config, ops?.profile, o, ids, area, states)
+  config.routine = routineConfig(config, ops?.profile, areas, hass.config?.time_zone, states)
+  return sources(config, ops?.profile, o, status)
 }
 export async function loadPlan(file, rooms) {
   if (!file) return
