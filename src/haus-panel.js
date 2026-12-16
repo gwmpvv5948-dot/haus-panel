@@ -1,3 +1,4 @@
+import { chooseMode } from './home-status.js'
 import { runRoutine } from './routines.js'
 import { bindViewport } from './viewport.js'
 import { updateReports } from './power.js'
@@ -508,6 +509,8 @@ export class HausPanel extends HTMLElement {
     const { S, C, name, esc, attr } = this.m
     const [key, id] = value.split(':')
     switch (key) {
+      case 'setMode':
+        return chooseMode(this, id)
       case 'mute':
         return this.alarms.command(id, false)
       case 'demoAlert':

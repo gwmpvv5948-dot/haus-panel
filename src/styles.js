@@ -17,6 +17,10 @@ svg{display:block;flex-shrink:0}
 h1,h2,h3,p{margin:0}
 h1,h2,strong{letter-spacing:-.035em;font-weight:720}
 h1{font-size:34px}
+.mode-title{font:inherit;letter-spacing:inherit;padding:0;min-height:44px;font-size:clamp(23px,7.8vw,34px)}
+.mode-title span{font-size:19px;opacity:.7}
+.mode-choice.chip{min-height:48px;width:100%}
+.mode-choice[aria-pressed=true]{background:#7655cc99}
 h2{font-size:30px}
 h3{font-size:13px;font-weight:650;letter-spacing:.095em;text-transform:uppercase;opacity:.62;margin:4px 8px -4px}
 small,.more,footer{font-size:14px;color:rgba(255,255,255,.66);display:block}

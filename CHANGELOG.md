@@ -1,3 +1,8 @@
+## v0.2.9
+
+- Gemeinsamen Home-Status im Haus-Puls auswählen und mit den Morgen- und Nachtroutinen setzen
+- Bei „Zuhause“ den Hinweis für den Riegelkontakt ausblenden, ohne den Sicherheitsstand zu ändern
+
 ## v0.2.8
 
 - Scrollleisten im gesamten Haus Panel ausblenden, auch im aufgeklappten Raumraster. Die Inhalte bleiben scrollbar.

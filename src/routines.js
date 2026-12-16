@@ -84,7 +84,7 @@ export function routineCard(C, S) {
       : 'Licht und Lüftung unverändert'
   const result = S.routineResult?.mode === mode ? S.routineResult.text : ''
   return `<article class="glass notice routine" data-key="routine-${mode}">
- <div class="row"><i class="badge">${icon(symbol)}</i><div><b>${title}</b><small>Küche &amp; Terrasse · Rollos ${night ? 'schließen' : 'öffnen'}</small><small>${description}</small></div></div>
+ <div class="row"><i class="badge">${icon(symbol)}</i><div><b>${title}</b><small>Küche &amp; Terrasse · Rollos ${night ? 'schließen' : 'öffnen'}</small><small>${description}</small>${C.homeStatus ? '<small>Home-Status → ' + (night ? 'Schlafen' : 'Zuhause') + '</small>' : ''}</div></div>
  <div class="slide" data-slide="routine-${mode}" role="slider" tabindex="0" aria-label="${title} starten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="${!!S.runningRoutine || !S.online}"><span>${S.runningRoutine ? 'Wird ausgeführt …' : 'Zum Starten schieben ›'}</span><i>${icon(symbol)}</i></div>
  ${result ? '<small role="status">' + result + '</small>' : ''}</article>`
 }
@@ -135,6 +135,10 @@ export function steps(m, mode) {
       {},
       () => Number(state(cfg.voltage)) === 80 && (!cfg.timer || state(cfg.timer) !== 'active'),
     )
+  if (C.homeStatus) {
+    const option = night ? 'Schlafen' : 'Zuhause'
+    add(C.homeStatus, 'select_option', { option }, () => state(C.homeStatus) === option)
+  }
   return commands
 }
 
@@ -142,7 +146,16 @@ export async function runRoutine(host, mode) {
   const m = host.m,
     { S, C, state, missing } = m,
     cfg = C.routine
-  if (!cfg || S.runningRoutine || S.demo || !S.online || !mode || mode !== period(cfg.zone)) return
+  if (
+    !cfg ||
+    S.settingMode ||
+    S.runningRoutine ||
+    S.demo ||
+    !S.online ||
+    !mode ||
+    mode !== period(cfg.zone)
+  )
+    return
   S.runningRoutine = true
   S.routineResult = null
   host.queue()

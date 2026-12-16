@@ -1,3 +1,4 @@
+import { quietBolt } from '../home-status.js'
 import { routineCard } from '../routines.js'
 import { btn, icon } from '../ui.js'
 export function pulseView({
@@ -41,6 +42,7 @@ export function pulseView({
         )
     }
     for (const id of contacts.filter((k) => state(k) === 'on')) {
+      if (quietBolt(C, S, id)) continue
       const r = C.rooms.find((r) => r.contacts.includes(id))
       if (!r || C.watched?.includes(id) || rain())
         add(
@@ -142,7 +144,7 @@ export function pulseView({
     )
     const heat = orb('heat', 'temp', fmt(avg, 1, '°C'), 'Heizung')
     return `<section class="page pulse">
-    <header><div><small>${hr < 5 ? 'Gute Nacht' : hr < 11 ? 'Guten Morgen' : hr < 18 ? 'Guten Tag' : 'Guten Abend'}${S.first ? ', ' + esc(S.first) : ''}</small><h1>Zuhause</h1></div>
+    <header><div><small>${hr < 5 ? 'Gute Nacht' : hr < 11 ? 'Guten Morgen' : hr < 18 ? 'Guten Tag' : 'Guten Abend'}${S.first ? ', ' + esc(S.first) : ''}</small><h1>${C.homeStatus ? btn('homeStatus', esc(missing(C.homeStatus) ? 'Status –' : state(C.homeStatus)) + ' <span>⌄</span>', 'Home-Status · ' + esc(state(C.homeStatus)), 'mode-title') : 'Zuhause'}</h1></div>
     ${btn('weather', icon(state(C.weather) === 'sunny' ? 'sun' : 'cloud', 17) + fmt(attr(C.weather).temperature, 1, '°C'), weather(), 'glass pill weather')}
     </header>
     <div class="orbit"><div class="glass core ${alarm ? 'tint alarm' : yellow ? 'tint yellow' : ''} ${quiet ? 'quiet' : ''}" aria-live="polite"><strong>${!S.online && !Object.keys(S.entities).length ? 'Verbinden …' : status}</strong>

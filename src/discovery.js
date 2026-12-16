@@ -1,3 +1,4 @@
+import { findHomeStatus } from './home-status.js'
 import { routineConfig } from './routines.js'
 import { applyProfile } from './profile.js'
 import { pilot, sources } from './power.js'
@@ -119,6 +120,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
   const config = {
     ...base,
     ...o,
+    homeStatus: findHomeStatus(states),
     ops: {
       ...alarmConfig(states, o, ops),
       air: airBindings(ops?.air, states, areas, devicesById, registry),

@@ -37,6 +37,12 @@ In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. F�
 
 ![Wanddisplay im Demo-Modus](https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/wand.png)
 
+## Home-Status
+
+Einen Dropdown-Helfer **Home-Status** mit **Zuhause**, **Schlafen**, **Unterwegs** und **Urlaub** anlegen. Das Panel erkennt ihn beim Laden anhand des Namens und der Optionen. Im Haus-Puls auf die Statusüberschrift tippen, um den gemeinsamen Wert zu ändern. Eine manuelle Auswahl schaltet keine Geräte. Die bestätigten Routinen setzen den Status auf **Schlafen** bzw. **Zuhause**.
+
+Bei **Zuhause** entfällt ausschließlich der Hinweis zum offenen HAUS-OPS-Riegelkontakt „Türschloss“. Die Sicherheitsübersicht, der tatsächliche Haustürkontakt, Offline-Hinweise und Alarme bleiben unverändert.
+
 ## Morgen und Nacht
 
 Bei passender HAUS-OPS-Zuordnung erscheint im Haus-Puls eine Karte. Nur das Bestätigen per Schieberegler startet die Routine. Maßgeblich ist die Zeitzone von Home Assistant.

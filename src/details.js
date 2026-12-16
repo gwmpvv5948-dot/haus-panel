@@ -1,8 +1,10 @@
+import { modes } from './home-status.js'
 import pkg from '../package.json' with { type: 'json' }
 import { btn, icon } from './ui.js'
 export function details(host, key, id) {
   const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
   const titles = {
+    homeStatus: 'Home-Status',
     dial: 'Solltemperatur',
     security: 'Sicherheit',
     details: 'Weitere Bereiche',
@@ -35,6 +37,14 @@ export function details(host, key, id) {
     )
   let body = ''
   switch (key) {
+    case 'homeStatus':
+      body = modes
+        .map(
+          (mode) =>
+            `<button class="chip mode-choice" data-action="setMode:${mode}" aria-pressed="${state(C.homeStatus) === mode}" ${S.settingMode || S.runningRoutine || !S.online ? 'disabled' : ''}>${mode}${state(C.homeStatus) === mode ? ' ✓' : ''}</button>`,
+        )
+        .join('')
+      break
     case 'years':
       body = host.years()
       break
