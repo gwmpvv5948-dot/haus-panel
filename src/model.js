@@ -114,6 +114,13 @@ export function model(C) {
         .flat()
         .filter((id) => typeof id === 'string'),
       ...Object.values(C.live?.ids || {}),
+      C.gate?.cover,
+      C.gate?.vehicle,
+      C.gate?.distance,
+      C.gate?.direction,
+      ...(C.gate?.near || []),
+      ...(C.gate?.pairs || []).flat(),
+      'zone.home',
       C.gate?.contact,
       C.gate?.relay,
       C.routine?.radio,
@@ -153,7 +160,10 @@ export function model(C) {
       if (kind(id) === 'climate') return fmt(value, 1, '°C')
       const percent = fmt(value, 0, '%')
       if (kind(id) !== 'cover') return percent
-      return percent + (S.lang?.startsWith('de') || !S.lang ? ' offen' : ' open')
+      const de = !S.lang || S.lang.startsWith('de')
+      if (value === 0) return de ? 'Geschlossen' : 'Closed'
+      if (value === 100) return de ? 'Offen' : 'Open'
+      return percent + (de ? ' offen' : ' open')
     },
     esc,
     name,

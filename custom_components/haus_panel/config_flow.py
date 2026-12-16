@@ -93,6 +93,15 @@ class HausOptions(config_entries.OptionsFlow):
             ids = [s.entity_id for s in self.hass.states.async_all(domain)
                    if not device or s.attributes.get("device_class") == device]
             entities(key, domain, True, ids, device)
+        entities("gate_cover", "cover")
+        entities("gate_near", ["proximity", "person", "device_tracker"], True, [])
+        entities("gate_distance", "sensor")
+        entities("gate_direction", "sensor")
+        entities("gate_vehicle", "device_tracker")
+        field("gate_minutes", sel.NumberSelector({
+            "min": 1, "max": 180, "step": 1, "unit_of_measurement": "min", "mode": "box"
+        }), 10)
+        field("gate_confirm", sel.BooleanSelector(), True)
         entities("scenes", ["scene", "script"], True, [])
         entities("fan", "fan")
         entities("timer", "timer")

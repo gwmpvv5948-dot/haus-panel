@@ -1,6 +1,6 @@
 import { extraNotices } from '../attention.js'
 import { modes, quietBolt } from '../home-status.js'
-import { garageCard } from '../garage.js'
+import { garageCard, gateView } from '../garage.js'
 import { routineCard } from '../routines.js'
 import { btn, icon } from '../ui.js'
 export function pulseView(m) {
@@ -55,6 +55,7 @@ export function pulseView(m) {
         )
     }
     for (const id of contacts.filter((k) => state(k) === 'on')) {
+      if (id === C.gate?.contact) continue
       if (quietBolt(C, S, id)) continue
       const r = C.rooms.find((r) => r.contacts.includes(id))
       if (
@@ -104,6 +105,7 @@ export function pulseView(m) {
         ? missing(id) && (contacts.includes(id) || C.locks.includes(id) || id === C.alarm)
         : state(id) === 'unavailable',
     )) {
+      if (id === C.gate?.contact) continue
       const r = C.rooms.find((r) =>
         [...r.extras, ...r.lights, r.climate, r.cover, ...r.contacts].includes(id),
       )
@@ -159,10 +161,13 @@ export function pulseView(m) {
       .map(num)
       .filter(Number.isFinite)
     const avg = temps.reduce((a, b) => a + b, 0) / temps.length
+    const gate = gateView(m),
+      garage = garageCard(m, false, gate)
+    const card = gate?.arrival || gate?.moving || gate?.warning || gate?.fault ? garage : ''
     const list = risks(),
       rows = alarms?.list() || [],
-      count = list.length + rows.length
-    const combined = [...rows, ...list]
+      count = list.length + rows.length + Number(!!card)
+    const combined = [...rows, ...list, ...(card ? [gate] : [])]
     const alarm = combined.some((row) => row.severity === 'red')
     const yellow = combined.some((row) => row.severity === 'yellow')
     const quiet =
@@ -178,7 +183,9 @@ export function pulseView(m) {
         : count
           ? 'Fast ruhig'
           : 'Alles fein'
+    const total = contacts.length + C.locks.length + Number(!!C.gate?.cover)
     const secure =
+      Number(!!C.gate?.cover && gate.state === 'closed') +
       contacts.filter((id) => state(id) === 'off').length +
       C.locks.filter((id) => state(id) === 'locked').length
     const orb = (action, symbol, text, label) =>
@@ -198,25 +205,28 @@ export function pulseView(m) {
     ${count ? `<small>${count} Hinweis${count > 1 ? 'e' : ''} offen</small>` : ''}</div>
     ${evening ? light : heat}${evening ? heat : light}
     ${orb('energie', 'bolt', fmt(watts(C.house), 0, 'W'), 'Energie')}
-    ${orb('security', secure === contacts.length + C.locks.length ? 'lock' : 'open', contacts.length + C.locks.length ? secure + '/' + (contacts.length + C.locks.length) : '–', 'Sicherheit')}</div>
+    ${orb('security', secure === total ? 'lock' : 'open', total ? secure + '/' + total : '–', 'Sicherheit')}</div>
     <div class="attention-list">${
       count
         ? '<h3>Braucht dich</h3>' +
+          (gate?.arrival ? card : '') +
           ['red', 'yellow', 'other']
             .map((level) => {
               const match = (x) =>
                 (['red', 'yellow'].includes(x.severity) ? x.severity : 'other') === level
               return (
+                (card && !gate.arrival && match(gate) ? card : '') +
                 rows
                   .filter(match)
                   .map(alarms?.card || String)
-                  .join('') + list.filter(match).map(notice).join('')
+                  .join('') +
+                list.filter(match).map(notice).join('')
               )
             })
             .join('')
         : ''
     }</div>
-    ${garageCard(C,S)}${routineCard(C, S)}${player()}${automation()}
+    ${card ? '' : garage}${routineCard(C, S)}${player()}${automation()}
     ${btn('details', 'Weitere Bereiche ' + icon('next', 16), '', 'more')}
   </section>`
   }

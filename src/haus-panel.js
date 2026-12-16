@@ -1,3 +1,4 @@
+import { gateCommand, confirmGate, gateView } from './garage.js'
 import { sceneIcon } from './ui.js'
 import { resolveNotice, recordWater, waterHistory } from './attention.js'
 import { chooseMode } from './home-status.js'
@@ -144,6 +145,7 @@ export class HausPanel extends HTMLElement {
     this.abort.abort()
     this.observer.disconnect()
     this.unsub?.()
+    this.gatePill?.remove()
     this.ops?.dispose()
     this.alarms?.dispose()
     clearInterval(this.clock)
@@ -159,6 +161,7 @@ export class HausPanel extends HTMLElement {
     const generation = ++this.generation,
       o = this.options
     this.unsub?.()
+    this.gatePill?.remove()
     this.ops?.dispose()
     this.alarms?.dispose()
     this.close()
@@ -230,6 +233,7 @@ export class HausPanel extends HTMLElement {
       changed = true
       S.timeFormat = timeFormat
     }
+    S.signedIn = !!h.user?.id
     S.online = online
     S.lang = lang
     S.first = h.user?.name?.split(' ')[0]
@@ -256,6 +260,7 @@ export class HausPanel extends HTMLElement {
       }
       this.presence()
     }
+    if (changed) gateView(this.m)
     if (changed) this.queue()
     if (reconnect && !force) this.refresh()
   }
@@ -415,6 +420,7 @@ export class HausPanel extends HTMLElement {
       )
   }
   close() {
+    this.pendingGate = null
     this.detail = null
     this.$('dialog').close()
     if (this.undoButton) this.app.append(this.undoButton)
@@ -511,6 +517,10 @@ export class HausPanel extends HTMLElement {
     const { S, C, name, esc, attr } = this.m
     const [key, id] = value.split(':')
     switch (key) {
+      case 'gateStop':
+        return gateCommand(this, 'stop')
+      case 'gateConfirmOpen':
+        return confirmGate(this)
       case 'resolve':
         return resolveNotice(this, id)
       case 'setMode':

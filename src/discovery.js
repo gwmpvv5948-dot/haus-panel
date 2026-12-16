@@ -71,6 +71,24 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
   const cls = (id) => states[id]?.attributes.device_class
   const find = (domain, dc) =>
     ids.map((x) => x.entity_id).filter((id) => id.startsWith(domain + '.') && (!dc || cls(id) === dc))
+  const gate = garageConfig(ops?.profile, o, states)
+  if (gate) {
+    // A person alone has no direction. Pair only unique Proximity sensors for the selected target.
+    const proximity = ids.filter((x) => x.platform === 'proximity' && x.entity_id.startsWith('sensor.'))
+    gate.pairs = gate.near.flatMap((id) => {
+      if (id.startsWith('proximity.')) return []
+      const slug = id.split('.')[1]
+      const rows = proximity.filter((x) =>
+        ('_' + x.entity_id.slice(7) + '_').includes('_' + slug + '_'),
+      )
+      const distances = rows.filter((x) => cls(x.entity_id) === 'distance')
+      const directions = rows.filter((x) => /direction|richtung/.test(x.entity_id))
+      return distances.length === 1 && directions.length === 1
+        ? [[distances[0].entity_id, directions[0].entity_id]]
+        : []
+    })
+  }
+  const reserved = new Set([...find('cover', 'garage'), gate?.cover, gate?.relay].filter(Boolean))
   const watched = [
     ...(o.doors ?? find('binary_sensor', 'door')),
     ...(o.garages ?? find('binary_sensor', 'garage_door')),
@@ -81,7 +99,9 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
     : areas
   const floors = [...new Set(chosen.map((a) => a.floor_id || ''))]
   const rooms = chosen.map((a) => {
-    const local = ids.filter((x) => area(x) === a.area_id).map((x) => x.entity_id)
+    const local = ids
+      .filter((x) => area(x) === a.area_id && !reserved.has(x.entity_id))
+      .map((x) => x.entity_id)
     const of = (d) => local.filter((id) => id.startsWith(d + '.'))
     const sensor = (dc) => of('sensor').find((id) => cls(id) === dc)
     const floor = floors.indexOf(a.floor_id || '')
@@ -158,7 +178,20 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
   }
   applyProfile(config, ops?.profile, o, ids, area, states)
   config.attention = attentionConfig(config, ops?.profile, chosen, ids, area, states)
-  config.gate = garageConfig(ops?.profile)
+  config.gate = gate
+  for (const r of config.rooms) {
+    if (reserved.has(r.cover)) r.cover = null
+    r.extras = r.extras.filter((id) => !reserved.has(id))
+    r.lights = r.lights.filter((id) => !reserved.has(id))
+  }
+  if (gate)
+    config.scenes = Object.fromEntries(
+      Object.entries(config.scenes).filter(
+        ([, id]) =>
+          !/(garage|garagentor)/i.test(id + ' ' + (states[id]?.attributes?.friendly_name || '')) &&
+          !states[id]?.attributes?.entity_id?.some?.((key) => reserved.has(key)),
+      ),
+    )
   config.routine = routineConfig(config, ops?.profile, areas, hass.config?.time_zone, states)
   return sources(config, ops?.profile, o, status)
 }

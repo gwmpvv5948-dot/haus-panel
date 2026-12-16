@@ -1,4 +1,4 @@
-import { openGate } from './garage.js'
+import { gateCommand } from './garage.js'
 export function bindGestures(root, host, signal) {
   let g, hold
   const listen = (name, fn) => root.addEventListener(name, fn, { signal })
@@ -111,9 +111,10 @@ export function bindGestures(root, host, signal) {
       g.el.querySelector('strong').textContent = host.m.fmt(g.n, 1, '°C')
     } else if (g.slide) {
       const w = g.el.clientWidth - 48
-      g.f = host.m.clamp(dx / w, 0, 1)
+      const sign = g.slide.dataset.slide === 'gate-close' ? -1 : 1
+      g.f = host.m.clamp((sign * dx) / w, 0, 1)
       g.el.ariaValueNow = String(Math.round(g.f * 100))
-      g.el.querySelector('i').style.transform = 'translateX(' + g.f * w + 'px)'
+      g.el.querySelector('i').style.transform = 'translateX(' + sign * g.f * w + 'px)'
     }
   })
   listen('pointerup', (e) => {
@@ -124,6 +125,19 @@ export function bindGestures(root, host, signal) {
       const dx = e.clientX - x
       if (Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(e.clientY - y) * 1.3)
         host.shiftRoom(dx < 0 ? 1 : -1)
+      return
+    }
+    if (slide?.dataset.slide.startsWith('gate-')) {
+      const cmd = slide.dataset.slide.slice(5)
+      const distance = (e.clientX - x) * (cmd === 'close' ? -1 : 1)
+      if (
+        f >= 0.85 &&
+        distance >= (slide.clientWidth - 48) * 0.85 &&
+        Math.abs(e.clientY - y) < 55 &&
+        slide.isConnected &&
+        slide.ariaDisabled !== 'true'
+      )
+        gateCommand(host, cmd)
       return
     }
     if (slide && f > 0.8) host.secure(slide.dataset.slide)
@@ -151,6 +165,7 @@ export function bindGestures(root, host, signal) {
       e.preventDefault()
       host.action(el.dataset.action)
     }
+    if (el.dataset.slide?.startsWith('gate-')) return
     if (el.dataset.slide) {
       if (e.key === 'End' || e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home') {
         e.preventDefault()
@@ -200,22 +215,20 @@ export function bindAcknowledgement(root, host, signal) {
   }
   function start(button, pointer) {
     if (!button || button.disabled || press) return
-    const gate = button.dataset.gate
-    const duration = gate ? 1000 : 1200
+    const duration = 1200
     const token = button.dataset.ack
     const animation = button.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration })
     const timer = setTimeout(() => {
       cancel()
       if (!button.isConnected || button.disabled || document.hidden) return
-      if (gate && gate === button.dataset.gate) return openGate(host, gate)
-      if (!gate && button.dataset.ack === token) host.alarms?.command(token, true)
+      if (button.dataset.ack === token) host.alarms?.command(token, true)
     }, duration)
     press = { button, timer, pointer, animation }
   }
   const listen = (ev, fn) => root.addEventListener(ev, fn, { signal })
   listen('pointerdown', (e) => {
     if (press || !e.isPrimary) return cancel()
-    const button = e.target.closest('[data-ack],[data-gate]')
+    const button = e.target.closest('[data-ack]')
     if (!button || e.button !== 0) return
     button.setPointerCapture(e.pointerId)
     start(button, e.pointerId)
@@ -226,7 +239,7 @@ export function bindAcknowledgement(root, host, signal) {
     if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) cancel()
   })
   listen('keydown', (e) => {
-    if (e.target.matches('[data-ack],[data-gate]') && ['Enter', ' '].includes(e.key)) {
+    if (e.target.matches('[data-ack]') && ['Enter', ' '].includes(e.key)) {
       e.preventDefault()
       if (!e.repeat) start(e.target)
     }

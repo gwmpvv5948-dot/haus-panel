@@ -1,4 +1,5 @@
 import { extraNotices, waterReading } from './attention.js'
+import { garageCard, gateView } from './garage.js'
 import { modes } from './home-status.js'
 import pkg from '../package.json' with { type: 'json' }
 import { btn, icon } from './ui.js'
@@ -10,6 +11,7 @@ export function details(host, key, id) {
     homeStatus: 'Home-Status',
     dial: 'Solltemperatur',
     security: 'Sicherheit',
+    gateConfirm: 'Garage öffnen?',
     details: 'Weitere Bereiche',
     water: 'Wasser',
     circuits: 'Stromkreise',
@@ -63,8 +65,21 @@ ${Number.isFinite(a.volume_level) ? `<label>Lautstärke · ${host.m.level(id)} %
     case 'info':
       body = esc(state(id)) + ' · Demo'
       break
+    case 'gateConfirm':
+      body =
+        gateView(host.m)?.state === 'closed' && S.online
+          ? '<p>Ist der Torbereich frei und einsehbar?</p>' +
+            btn('gateConfirmOpen', 'Öffnen bestätigen', '', 'chip') +
+            btn('close', 'Abbrechen', '', 'chip')
+          : 'Torstatus geändert · Bitte erneut prüfen'
+      break
     case 'security':
-      body = [...C.locks, ...contacts, C.alarm].filter(Boolean).map(entry).join('')
+      body =
+        garageCard(host.m, true) +
+        [...C.locks, ...contacts.filter((k) => k !== C.gate?.contact), C.alarm]
+          .filter(Boolean)
+          .map(entry)
+          .join('')
       break
     case 'details':
       body =

@@ -1,3 +1,10 @@
+## v0.3.4
+
+- Dauerhafte Garagenkarte im Puls und Torstatus unter Sicherheit
+- Schieberegler mit 85 % Schwelle, optionaler Bestätigung und Stopp bei unterstützten Antrieben
+- Kontext für Annäherung, Ankunft, Bewegung, Störung und einstellbare Offen-Warnung
+- Rollos zeigen an den Endpositionen „Geschlossen“ und „Offen“
+
 ## v0.3.3
 
 - Rollos direkt vertikal ziehen wie Lampen. Tippen bleibt ohne Wirkung. Der Regler zeigt den geöffneten Anteil in Prozent.

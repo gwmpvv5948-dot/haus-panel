@@ -32,7 +32,7 @@ In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. F�
 - **Geräte** kurz antippen zum Schalten. Für Helligkeit oder Rolloposition direkt auf der Kachel nach oben oder unten ziehen. Ein Tipp auf ein Rollo hat keine Wirkung. Für Lüfterstufe oder Lautstärke eine Viertelsekunde ruhig halten und nach dem Aufleuchten senkrecht ziehen. Die letzte Änderung lässt sich fünf Sekunden lang rückgängig machen. Über **•••** sind Lichtfarbe und Lüfterdetails erreichbar.
 - **Klima** mit − und + in Schritten von 0,5 °C einstellen oder die Solltemperatur für den Drehregler antippen. Der Wert wird 600 ms nach der letzten Eingabe gesendet.
 - **Musik** antippen für Wiedergabe und Lautstärke im Mini-Player.
-- **Garage öffnen** eine Sekunde gedrückt halten. Nur für Impulsantriebe mit automatischer Relaisabschaltung verwenden. Erforderlich sind in HAUS-OPS ein eindeutiger Kontakt „Garagentor“ und ein einbezogener, geschützter Schalter mit Endung `garagentor`. Nur bei geschlossenem Kontakt und ausgeschaltetem Relais wird ein Einschaltbefehl gesendet.
+- **Garage öffnen** im Puls oder unter Sicherheit. Den Griff mindestens 85 % nach rechts schieben und bei aktivierter Bestätigung im Blatt bestätigen. Nur bei freier Sicht bedienen. Ein Tipp auf den Regler löst nichts aus.
 - **Grundriss** über das Symbol im Raumkopf öffnen. Optional eine SVG mit `viewBox` unter `/config/www/` ablegen. Pfade, Rechtecke oder Polygone ohne Transformationen erhalten die jeweilige Bereichs-ID als `id`. Die Datei ist über `/local/` öffentlich erreichbar. Nur schematische, unkritische Pläne verwenden.
 - **Tastatur** mit Tab navigieren, mit Pfeiltasten regeln und mit Leertaste schalten. F2 öffnet Details. Beim Verriegeln den Regler über 80 % bewegen und per Eingabe bestätigen.
 - **Haus sichern** verriegelt ausgewählte Schlösser und schaltet die erfassten Lichter aus. Vor der ersten Verwendung die Sicherheitsauswahl prüfen. Für Benachrichtigungen bei geschlossener App eigene HA-Automationen mit der Companion-App verwenden.
@@ -63,6 +63,16 @@ Rot steht vor Gelb. Der Haus-Puls wertet Live-Zustände aus, solange das Panel g
 Bei einem Hauszähler verwendet das Panel die Zählerdifferenz der letzten fünf Minuten seit dem Statuswechsel. Zuhause gelten die Verbrauchsgrenzen aus HAUS-OPS (Standard 300 Liter in 30 Minuten) oder der konfigurierte Grenzwert eines direkten Durchflusssensors. Ohne Recorder beginnt die Auswertung mit den Live-Messungen. Einheitenlose HAUS-OPS-Zähler werden als m³ gelesen.
 
 Die Aktionen betreffen die aktuell gemeldete Gruppe. Bei einem TV-Stromschalter meldet das Panel nur die Stromversorgung. Das Ausschalten trennt die Versorgung. Die Lüftungsaktion beendet einen aktiven Boost. Weder Bewegungs- noch Wasserhinweise schalten automatisch Geräte.
+
+## Garagentor
+
+Das Panel erkennt ein eindeutiges Cover mit Geräteklasse `garage`. Alternativ das Tor in den Integrationsoptionen wählen. Die Bestätigung ist standardmäßig aktiv. Home Assistant prüft die Berechtigungen bei jedem Aufruf. Bei unterstützten Antrieben steht zum Schließen ein Regler nach links und für die laufende Fahrt Stopp zur Verfügung. Keinen Torbefehl in Szenen oder Skripte für das Szenenmenü aufnehmen.
+
+Der HAUS-OPS-Ersatz für Impulsantriebe benötigt einen eindeutigen Kontakt „Garagentor“ und einen einbezogenen, geschützten Schalter mit Endung `garagentor` und automatischer Relaisabschaltung. Er kann nur bei geschlossenem Kontakt und ausgeschaltetem Relais einen Öffnungsimpuls senden. Der Kontakt unterscheidet nur geschlossen und nicht geschlossen.
+
+Die Karte steht dauerhaft im Puls. Unter „Braucht dich“ erscheint sie beim Annähern unter 500 m mit Richtung `towards`, beim Wechsel des gewählten Fahrzeug-Trackers auf `home` in den letzten drei Minuten, bei Bewegung, Störung oder Offen-Warnung. Für moderne Proximity-Sensoren die zusammengehörigen Entfernungs- und Richtungssensoren derselben Person zur Heimzone wählen. Die Personenauswahl kann eindeutige Proximity-Sensoren mit passendem Objektnamen zuordnen. Ein reiner Standort ohne Richtung reicht nicht. Keine automatische Fahrt. Der Ankunftshinweis endet fünf Minuten nach Ankunft oder nach dem Torzyklus.
+
+Die Offen-Warnung greift nach zehn Minuten (einstellbar), bei Sonnenuntergang oder Abwesenheit. Die neuen Optionen benötigen nach dem Update einen Core-Neustart.
 
 ## Morgen und Nacht
 

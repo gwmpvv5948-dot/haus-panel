@@ -102,3 +102,12 @@ test('waits for a matching lock update and rolls back rejected service calls', a
   assert.equal(m.state(light), 'on')
   ops.dispose()
 })
+
+test('blind endpoints and intermediate positions share one label formatter', () => {
+  const { formatLevel } = model(C)
+  assert.deepEqual(
+    [0, 1, 50, 99, 100].map((n) => formatLevel('cover.demo', n)),
+    ['Geschlossen', '1 % offen', '50 % offen', '99 % offen', 'Offen'],
+  )
+  assert.equal(formatLevel('light.demo', 100), '100 %')
+})
