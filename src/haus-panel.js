@@ -1,5 +1,5 @@
 import { loadGateHistory } from './gate-history.js'
-import { gateCheck, gateBackup, gateCommand, confirmGate, gateView } from './garage.js'
+import { gateDirect, gateCheck, gateBackup, gateCommand, confirmGate, gateView } from './garage.js'
 import { sceneIcon } from './ui.js'
 import { resolveNotice, recordWater, waterHistory } from './attention.js'
 import { chooseMode } from './home-status.js'
@@ -256,6 +256,7 @@ export class HausPanel extends HTMLElement {
     S.dateLocale = h.locale?.language || lang
     if (!S.demo && online) {
       if (this.m.C.gate?.contact) {
+        monitored.add(gateDirect)
         monitored.add(gateCheck)
         const backup = gateBackup(this.m.C.gate, h.states)
         if (backup) monitored.add(backup)
@@ -330,7 +331,8 @@ export class HausPanel extends HTMLElement {
       p = S.page
     const gate = gateView(this.m)
     clearTimeout(this.gateTick)
-    if (gate?.moving && !gate.timeout) this.gateTick = setTimeout(() => this.queue(), 100)
+    if (gate?.impulse?.refresh) this.gateTick = setTimeout(() => this.queue(), Math.max(1,gate.impulse.refresh-Date.now()))
+    else if (gate?.moving && !gate.timeout) this.gateTick = setTimeout(() => this.queue(), 100)
     else if (gate?.checkExpires) this.gateTick = setTimeout(() => this.queue(), Math.max(1,gate.checkExpires-Date.now()))
     if (S.gateEnd) {
       this.haptic('success')

@@ -405,7 +405,110 @@ test('MQTT fallback requires fresh matching live check and expires across confir
   states['sensor.haus_panel_gate_direct'] = { state: gate.contact }
   m.S.travel = null
   states[gate.contact].state = 'on'
-  await gateCommand(host, 'close')
+  await gateCommand(host, 'pulse')
   assert.equal(calls.length, 4)
   assert.equal(host.pendingGate, null)
+})
+
+test('impulse slider requires half of total width regardless of contact and shows stop for eight seconds', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1700000000000 })
+  globalThis.document = {
+    hidden: false,
+    createElement: () => ({ dataset: {}, remove() {}, setAttribute() {} }),
+  }
+  t.after(() => delete globalThis.document)
+  const root = new EventTarget(),
+    calls = [],
+    ctrl = new AbortController(),
+    m = fixture()
+  const host = {
+    m,
+    isConnected: true,
+    hass: {
+      states: m.S.entities,
+      user: { id: 'demo' },
+      callService(...args) {
+        calls.push(args)
+      },
+    },
+    show(key) {
+      this.detail = [key]
+    },
+    queue() {},
+    close() {
+      this.detail = null
+    },
+    clearUndo() {},
+    haptic() {},
+    app: { append() {} },
+    toast() {
+      assert.fail()
+    },
+  }
+  m.clamp = (n, a, b) => Math.max(a, Math.min(n, b))
+  Object.assign(root, {
+    dataset: { slide: 'gate-pulse' },
+    isConnected: true,
+    clientWidth: 248,
+    classList: { remove() {} },
+    setPointerCapture() {},
+    matches() {
+      return false
+    },
+    closest: (s) => (['[data-slide]', 'i'].includes(s) ? root : null),
+    querySelector: () => ({ style: {} }),
+  })
+  bindGestures(root, host, ctrl.signal)
+  const event = (type, x, key) =>
+    root.dispatchEvent(
+      Object.assign(new Event(type), {
+        key,
+        button: 0,
+        isPrimary: true,
+        pointerId: 1,
+        clientX: x,
+        clientY: 20,
+      }),
+    )
+
+  const gate = { contact: 'binary_sensor.test', relay: 'switch.test', habit: false, minutes: 10 }
+  m.C = { ...m.C, gate }
+  const live = m.S.entities
+  m.S.signedIn = true
+  live['sensor.haus_panel_gate_direct'] = { state: gate.contact }
+  live[gate.contact] = { state: 'unavailable' }
+  live[gate.relay] = { state: 'off' }
+  const drag = (dx) => {
+    event('pointerdown', 0)
+    event('pointermove', dx)
+    event('pointerup', dx)
+  }
+  assert.match(garageCard(m), /gate-pulse/)
+  drag(0)
+  drag(123)
+  assert.equal(calls.length, 0)
+  drag(124)
+  await Promise.resolve()
+  assert.equal(calls.length, 1)
+  assert.match(garageCard(m), /gateStop/)
+  await gateCommand(host, 'stop')
+  assert.equal(calls.length, 1)
+  t.mock.timers.tick(1000)
+  await gateCommand(host, 'stop')
+  assert.equal(calls.length, 2)
+  assert.match(garageCard(m), /gate-pulse/)
+  drag(150)
+  assert.equal(calls.length, 2)
+  t.mock.timers.tick(1000)
+  live[gate.contact].state = 'on'
+  drag(150)
+  await Promise.resolve()
+  assert.equal(calls.length, 3)
+  t.mock.timers.tick(8000)
+  assert.match(garageCard(m), /gate-pulse/)
+  await gateCommand(host, 'stop')
+  live[gate.relay].state = 'unavailable'
+  drag(150)
+  assert.equal(calls.length, 3)
+  ctrl.abort()
 })

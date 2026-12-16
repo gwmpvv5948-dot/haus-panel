@@ -1,3 +1,7 @@
+## v0.4.5
+
+- Der lokale Direktmodus bietet unabhängig vom Torkontakt einen Impulsschieber mit 50 % Mindestweg der gesamten Breite. Nach einem Impuls erscheint Stopp für acht Sekunden. Nach Stopp erscheint sofort wieder der Schieber. Die Impulssperre dauert eine Sekunde.
+
 ## v0.4.4
 
 - Automatische Alarmauswahl ergänzt die HAUS-OPS-Liste um weitere gelbe HA-Alarme, etwa für die Waschmaschine. Manuelle Auswahl bleibt erhalten.

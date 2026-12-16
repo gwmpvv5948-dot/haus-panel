@@ -135,6 +135,9 @@ nav .selected{background:#ffffff35;opacity:1}
 .gate-head b,.gate-head small{display:block}
 .gate .garage-icon{width:42px;height:42px;flex:none;border-radius:50%;background:#ffb13433;color:#ffca73;display:grid;place-items:center}
 .garage-icon path{transition:transform .1s ease-in-out}
+.gate-compact .gate-slide.impulse,.gate-compact .impulse-stop{width:53%;min-width:145px;max-width:210px;flex:none}
+.gate .impulse-stop{min-height:44px;background:#ffbc71;color:#34200d;font-weight:650}
+.gate .impulse-stop:disabled{opacity:.55}
 .gate-compact .gate-head b{font-size:15.5px;font-weight:600}
 .gate-compact .gate-head small{font-size:13px;line-height:1.13}
 .gate-compact .gate-slide{width:132px;height:50px;flex:none}

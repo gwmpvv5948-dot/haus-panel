@@ -142,9 +142,12 @@ export function bindGestures(root, host, signal) {
     if (slide?.dataset.slide.startsWith('gate-')) {
       const cmd = slide.dataset.slide.slice(5)
       const distance = (e.clientX - x) * (cmd === 'close' ? -1 : 1)
+      const width = slide.clientWidth
+      const required = cmd === 'pulse' ? width / 2 : (width - 48) * 0.85
       if (
-        f >= 0.85 &&
-        distance >= (slide.clientWidth - 48) * 0.85 &&
+        width >= 96 &&
+        f >= required / (width - 48) &&
+        distance >= required &&
         Math.abs(e.clientY - y) < 55 &&
         slide.isConnected &&
         slide.ariaDisabled !== 'true'
