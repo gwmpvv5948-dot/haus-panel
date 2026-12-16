@@ -28,8 +28,7 @@ b{font-size:17px;font-weight:620}
 strong{font-size:26px}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 header>div:first-child{min-width:0}
-header>div>small,h2,.row span:not(.badge,.album) b,.row span small,.tile.cover strong{font-size:clamp(16px,5.4cqw,22px)}
-.tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
+header>div>small,h2,.row span:not(.badge,.album) b,.row span small,.tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
 .sky,.sky i{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .sky i{width:min(92%,700px);height:55%;border-radius:50%;filter:blur(60px);opacity:.69;background:var(--sky0);left:-20%;top:-12%;animation:drift 18s ease-in-out infinite}
 .sky i:nth-child(2){left:auto;right:-21%;top:26%;background:var(--sky1);animation-delay:-6s}
@@ -95,7 +94,7 @@ nav .selected{background:#ffffff35;opacity:1}
 .ops:nth-of-type(n+3){backdrop-filter:none;-webkit-backdrop-filter:none}
 
 .routine .row{justify-content:flex-start}
-.routine small{display:block;font-size:13px;margin-top:3px}
+.routine small{margin-top:3px}
 .routine .badge,.routine .slide i{color:#ffe7ab;background:#ffffff24}
 .routine .slide i{background:#58439b}
 .routine[data-key=routine-morning] .slide i{background:#995021}
@@ -136,10 +135,17 @@ nav .selected{background:#ffffff35;opacity:1}
 .album{background:linear-gradient(140deg,#957fff,#fa77b3);width:50px;height:50px;overflow:hidden}
 .album img{width:100%;height:100%;object-fit:cover}
 .play{background:#f8f6ff;color:#171423;border-radius:50%}
-.auto b,.player b{font-size:15px}
-.auto small,.player small{font-size:13px}
+/* Use the same text hierarchy for all Pulse cards, including HAUS-OPS. */
+.pulse b{font-size:16px;font-weight:600;line-height:1.25}
+.pulse small,.pulse .more,.pulse .slide span,.pulse .ops-actions button,.pulse .resolve{font-size:14px;line-height:1.3}
+.pulse small{font-weight:400}
+.pulse .weather,.pulse .orb{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.pulse .row>span:not(.album,.badge),.pulse .routine .row>div{min-width:0}
+.pulse .notice .row span b,.pulse .notice .row span small{white-space:normal;overflow-wrap:anywhere}
+.pulse .slide span{padding-inline:48px 8px;text-align:center}
+.pulse .gate-slide.close span{padding-inline:8px 48px}
 .auto{padding:14px 16px;gap:8px}
-.more{display:flex;align-self:center;gap:2px;font-size:12px;padding:4px 10px}
+.more{display:flex;align-self:center;gap:2px;padding:4px 10px}
 .stack{padding:21px 12px 4px;position:relative;overflow:hidden;width:min(100%,800px);flex-shrink:1}
 .room{position:relative;height:100%;padding:16px 14px 6px;display:flex;flex-direction:column;gap:12px;border-radius:38px;touch-action:pan-y;container-type:inline-size}
 .room header{padding:0 4px}

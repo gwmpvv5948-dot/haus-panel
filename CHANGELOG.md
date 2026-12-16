@@ -1,3 +1,7 @@
+## v0.3.6
+
+- Einheitliche Kartentitel, Unterzeilen und Bedienelemente im Puls. Die größenabhängige Rolloschrift gilt wieder nur für Rollos.
+
 ## v0.3.5
 
 - Garagenkarte wechselt zwischen Öffnen und Schließen. Impulsantriebe erfordern zum Schließen eine zusätzliche Sichtbestätigung.
