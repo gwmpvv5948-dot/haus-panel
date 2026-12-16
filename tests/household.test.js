@@ -140,3 +140,33 @@ test('local station uses only the configured speaker pair, no stale device targe
     ],
   ])
 })
+
+test('local lights appear once and room sensors feed live readings and thermostat', () => {
+  const c = structuredClone(C)
+  const [from, to] = c.rooms
+  from.lights.push('light.panels')
+  from.extras.push('light.strip')
+  const local = {
+    areas: { 'light.panels': to.id, 'light.strip': to.id, 'light.ignore': 'missing' },
+    roomSensors: { [from.id]: { temp: 'sensor.t', humidity: 'sensor.h', co2: 'sensor.c' } },
+  }
+  configureHousehold(c, local)
+  configureHousehold(c, local)
+  const m = model(c)
+  for (const id of ['light.panels', 'light.strip']) {
+    assert.equal(m.devices(to).filter((x) => x === id).length, 1)
+    assert.ok(!m.devices(from).includes(id))
+    assert.ok(m.monitored.has(id))
+  }
+  assert.ok(!m.monitored.has('light.ignore'))
+  assert.deepEqual([from.temp, from.humidity, from.co2], ['sensor.t', 'sensor.h', 'sensor.c'])
+  for (const id of [from.temp, from.humidity, from.co2]) {
+    assert.equal(c.airSources[id], from.name)
+    assert.ok(m.monitored.has(id))
+  }
+  assert.deepEqual(c.roomTemperatureOverrides, [from.id])
+  m.S.room = from
+  m.S.entities[from.temp] = { state: '21.5' }
+  m.S.entities[from.climate] = { state: 'heat', attributes: { current_temperature: 19, temperature: 22 } }
+  assert.match(roomView(m).tile(from.climate), /Ist 21[.,]5 °C/)
+})

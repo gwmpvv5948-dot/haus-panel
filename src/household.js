@@ -12,11 +12,27 @@ export async function household() {
 export function configureHousehold(c, local) {
   const valid = (id, domain) =>
     typeof id === 'string' && id.startsWith(domain + '.') && /^[a-z_]+\.[a-z0-9_]+$/.test(id)
+  for (const [id, area] of Object.entries(local?.areas || {})) {
+    if (!valid(id, 'light')) continue
+    const target = c.rooms.find((room) => room.id === area)
+    if (!target) continue
+    for (const room of c.rooms) {
+      if (room !== target) room.lights = room.lights.filter((key) => key !== id)
+      room.extras = room.extras.filter((key) => key !== id)
+    }
+    if (!target.lights.includes(id)) target.lights.push(id)
+  }
   for (const r of c.rooms) {
-    const id = local?.temperatures?.[r.id]
-    if (valid(id, 'sensor')) {
-      r.temp = id
-      ;(c.roomTemperatureOverrides ??= []).push(r.id)
+    const sensors = local?.roomSensors?.[r.id]
+    for (const key of ['temp', 'humidity', 'co2']) {
+      const id = sensors?.[key] ?? (key === 'temp' ? local?.temperatures?.[r.id] : null)
+      if (!valid(id, 'sensor')) continue
+      r[key] = id
+      if (sensors?.[key]) (c.airSources ??= {})[id] = r.name
+      if (key === 'temp') {
+        c.roomTemperatureOverrides ??= []
+        if (!c.roomTemperatureOverrides.includes(r.id)) c.roomTemperatureOverrides.push(r.id)
+      }
     }
   }
   const speakers = local?.speakers

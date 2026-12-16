@@ -1,3 +1,7 @@
+## v0.6.1
+
+- Leuchten können im lokalen Profil einem Raum zugeordnet werden. Temperatur, Feuchte und CO₂ lassen sich einzeln je Raum festlegen.
+
 ## v0.6.0
 
 - Eigenes Glas-Blatt für Klimaanlagen mit Temperaturlineal, Luftstrom, Modus, Lüfter, Lamellen und Voreinstellungen. Die Heizungssteuerung bleibt getrennt.
