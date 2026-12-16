@@ -1,3 +1,7 @@
+## v0.2.6
+
+- Dimmbare Lampen direkt durch vertikales Ziehen regeln. Seitliche Gesten ändern die Helligkeit nicht.
+
 ## v0.2.5
 
 - Geräte erst nach 250 ms Halten regeln, Ziehen fünf Sekunden lang rückgängig machen

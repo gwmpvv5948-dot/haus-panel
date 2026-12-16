@@ -52,7 +52,8 @@ export function bindGestures(root, host, signal) {
       start: id ? host.m.level(id) : 0,
     }
     host.dragging = true
-    if (!tile) {
+    g.dimmer = tile?.matches('.light[role="slider"]')
+    if (!tile || g.dimmer) {
       el.setPointerCapture(e.pointerId)
       return
     }
@@ -69,8 +70,11 @@ export function bindGestures(root, host, signal) {
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y
     if (g.tile && !g.mode) {
-      if (Math.hypot(dx, dy) > 8) cancel()
-      return
+      if (Math.hypot(dx, dy) < 8) return
+      if (!g.dimmer || Math.abs(dx) >= Math.abs(dy)) return cancel()
+      g.mode = 'level'
+      g.el.classList.add('gripped')
+      host.haptic('light')
     }
     if (g.mode === 'level') {
       if (Math.abs(dy) < 3 && g.n == null) return

@@ -114,7 +114,7 @@ nav .selected{background:#ffffff35;opacity:1}
 @container (min-width:510px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (min-width:695px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tile{height:clamp(130px,18vh,162px);flex-direction:column;position:relative;align-items:flex-start;justify-content:flex-end;isolation:isolate;overflow:hidden;border-radius:28px;gap:2px;padding:15px;touch-action:pan-y;text-shadow:0 1px 5px #0003}
-.wheel{touch-action:none}
+.tile.light[role=slider],.wheel{touch-action:none}
 .tile span{font-size:14px;opacity:.87}
 .tile>svg:not(.arc),.dot{position:absolute;top:16px;left:16px}
 .tile.glass.tint{background:linear-gradient(145deg,color-mix(in srgb,var(--c) 59%,transparent),color-mix(in srgb,var(--c) 12%,transparent));box-shadow:var(--edge),0 0 17px color-mix(in srgb,var(--c) 25%,transparent)}
@@ -205,6 +205,7 @@ input[type=range]{display:block;width:100%;accent-color:var(--heat);margin-top:1
 .dial:after{content:'';position:absolute;inset:-3px;background:radial-gradient(circle at 50% 10px,white 9px,transparent 10px);transform:rotate(var(--angle))}
 .dial strong{z-index:1;font-size:32px}
 .undo{position:absolute;z-index:15;bottom:calc(78px + var(--bottom));left:50%;transform:translateX(-50%);background:#201c38f5;border:1px solid #fff5;padding:12px 16px;border-radius:30px;width:max-content;max-width:94%;min-height:44px;font-size:14px}
+.app[data-page=raeume]>.undo{bottom:auto;top:calc(var(--top) + 66px);max-width:min(94%,400px)}
 dialog .undo{position:sticky;bottom:0;left:0;transform:none;width:100%}
 @media(max-height:500px){.stack .room{padding:4px 10px;gap:3px}.room h2{display:none}.room header{min-height:30px}.room header button{min-height:30px}.room .expand-room{min-height:32px}}
 `

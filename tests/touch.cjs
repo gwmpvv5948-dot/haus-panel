@@ -85,7 +85,7 @@ const assert = require('node:assert/strict')
     await p.waitForSelector('.tile.light')
     await p.waitForTimeout(380)
     for (const loc of [
-      tile('light'),
+
       tile('cover'),
       tile('fan'),
       tile('media_player'),
@@ -97,10 +97,12 @@ const assert = require('node:assert/strict')
       await swipe(loc, box.x > 170 ? -300 : 300, 0)
       await swipe(loc, 0, box.y > 400 ? -300 : 300)
     }
+    await swipe(tile('light'), 300, 10)
     await p.waitForTimeout(650)
     assert.deepEqual(await calls(), [])
     assert.equal(await p.locator('.room h2').textContent(), 'Küche')
-    await swipe(tile('light'), 0, -50, 300)
+    await swipe(tile('light'), 0, -50)
+    assert.ok((await calls())[0][2].brightness_pct > 50)
     console.log(await calls())
     assert.equal((await calls()).length, 1)
     assert.deepEqual((await calls())[0].slice(0, 2), ['light', 'turn_on'])
@@ -133,6 +135,12 @@ const assert = require('node:assert/strict')
     }
     await p.waitForTimeout(5100)
     assert.equal(await p.locator('.undo').count(), 0)
+    await swipe(tile('light'), 0, 40)
+    const dimmed = (await calls()).at(-1)
+    assert.equal(dimmed[1], 'turn_on')
+    assert.ok(dimmed[2].brightness_pct < 50)
+    await tile('light').tap()
+    assert.equal((await calls()).at(-1)[1], 'toggle')
     await p.setViewportSize({ width: 375, height: 550 })
     await p.locator('.expand-room').tap()
     await p.waitForSelector('.expand-room[aria-expanded=true]')
