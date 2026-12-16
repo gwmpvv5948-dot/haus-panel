@@ -425,7 +425,11 @@ export async function gateCommand(host, command, confirmation) {
   if (command === 'stop' && !['opening', 'closing'].includes(view.state) && !S.travel) return
   const changed = live[sensor]?.last_changed
   const relayChanged = live[g.relay]?.last_changed
-  if (confirmation || (command === 'open' && active.confirm) || (command === 'close' && g.relay)) {
+  const direct = g.relay && gateBackup(g, live) && live[gateCheck].state.split('|')[4] === 'direct'
+  if (
+    confirmation ||
+    (!direct && ((command === 'open' && active.confirm) || (command === 'close' && g.relay)))
+  ) {
     if (!confirmation) {
       host.pendingGate = {
         model: m,

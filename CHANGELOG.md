@@ -1,3 +1,7 @@
+## v0.4.3
+
+- Lokal wählbare direkte Bedienung nach vollständigem Schieben ohne Sichtbestätigungsdialog.
+
 ## v0.4.2
 
 - Automatische Umschaltung auf einen lokal zugeordneten MQTT-Torkontakt mit frischer Gegenmessung und erneuter Prüfung vor dem Impuls.

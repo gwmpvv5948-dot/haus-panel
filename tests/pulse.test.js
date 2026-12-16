@@ -394,4 +394,16 @@ test('MQTT fallback requires fresh matching live check and expires across confir
   assert.equal(calls.length, 2)
   assert.deepEqual(calls[1], ['switch', 'turn_on', { entity_id: gate.relay }])
   assert.match(garageCard(m), /Stopp gesendet/)
+
+  states[check].state = proof + '|direct'
+  states[gate.contact].state = 'off'
+  gate.confirm = true
+  gateView(m)
+  await gateCommand(host, 'open')
+  assert.equal(calls.length, 3)
+  m.S.travel = null
+  states[gate.contact].state = 'on'
+  await gateCommand(host, 'close')
+  assert.equal(calls.length, 4)
+  assert.equal(host.pendingGate, null)
 })
