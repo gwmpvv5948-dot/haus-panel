@@ -1,5 +1,7 @@
 export default `
 :host{display:block;height:100vh;height:100dvh;max-height:100%;min-height:0;overflow:clip;color-scheme:dark;--base:#0c0b19}
+:host,*{scrollbar-width:none}
+:host::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 .app{display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;height:100%;background:var(--base);color:#fff;font:16px/1.2 -apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;--bottom:max(12px,env(safe-area-inset-bottom));--top:max(17px,env(safe-area-inset-top));--ease:cubic-bezier(.3,1.5,.5,1)}
 .app,.dock,.scenes aside,dialog{overscroll-behavior:none}
@@ -40,7 +42,7 @@ background:linear-gradient(150deg,rgba(255,255,255,.20),rgba(255,255,255,.06) 50
 .glass .glass,.wide .tile,.notice:nth-of-type(n+3),.expanded main .glass,.app:has(dialog[open]) main .glass,aside .glass:nth-child(n+5){backdrop-filter:none;-webkit-backdrop-filter:none}
 .pill{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 15px;border-radius:100px;font-size:15px;flex-shrink:0}
 main{flex:1 1 0;min-height:0;display:flex;justify-content:center;gap:24px;padding:var(--top) 0 18px;overflow:clip}
-.page{min-height:0;width:min(100%,440px);padding:0 16px 14px;display:flex;flex-direction:column;gap:13px;overflow:hidden auto;overscroll-behavior:none;scrollbar-width:none;min-width:0}
+.page{min-height:0;width:min(100%,440px);padding:0 16px 14px;display:flex;flex-direction:column;gap:13px;overflow:hidden auto;overscroll-behavior:none;min-width:0}
 .page>*{flex-shrink:0}
 .page>header{padding:0 7px}
 .dock{position:relative;flex:none;align-self:center;margin-bottom:var(--bottom)}
@@ -54,7 +56,7 @@ nav .selected{background:#ffffff35;opacity:1}
 .sparkle svg{transition:transform .35s var(--ease)}
 .expanded .sparkle svg{transform:rotate(45deg)}
 .shade{position:absolute;inset:0;background:#05051355;z-index:6}
-.scenes aside{display:flex;align-items:flex-end;flex-direction:column;bottom:calc(78px + var(--bottom));max-height:70%;overflow:auto;padding-top:16px;scrollbar-width:none}
+.scenes aside{display:flex;align-items:flex-end;flex-direction:column;bottom:calc(78px + var(--bottom));max-height:70%;overflow:auto;padding-top:16px}
 .scenes .pill{animation:lift .32s var(--ease) both;padding:14px 22px;font-weight:600}
 .toast,.banner{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none}
 .toast:not(:empty),.lost .banner{display:block;background:#241f38f5;padding:11px 16px;border-radius:22px;font-size:14px;width:max-content;max-width:80%;text-align:center;pointer-events:none}
@@ -115,7 +117,7 @@ nav .selected{background:#ffffff35;opacity:1}
 .room header{padding:0 4px}
 .room header small{font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
-.room .grid{min-height:0;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;flex:1;overscroll-behavior:none;padding:2px 3px 12px}
+.room .grid{min-height:0;overflow:hidden auto;flex:1;overscroll-behavior:none;padding:2px 3px 12px}
 @container (min-width:510px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (min-width:695px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tile{height:clamp(130px,18vh,162px);flex-direction:column;position:relative;align-items:flex-start;justify-content:flex-end;isolation:isolate;overflow:hidden;border-radius:28px;gap:2px;padding:15px;touch-action:pan-y;text-shadow:0 1px 5px #0003}
@@ -165,7 +167,7 @@ footer button{padding:8px}
 .plan .lit{fill:#ffc45477;filter:drop-shadow(0 0 9px #ffb84c80)}
 .plan .danger{fill:#ed4646b0;animation:alert 1.3s infinite alternate}
 @keyframes alert{to{opacity:.54}}
-dialog.glass{overflow-y:auto;padding:20px;max-height:80%;width:min(92%,440px);background-color:#17182ec9;color:white;scrollbar-width:none}
+dialog.glass{overflow-y:auto;padding:20px;max-height:80%;width:min(92%,440px);background-color:#17182ec9;color:white}
 dialog::backdrop{background:#09091477}
 dialog h2{font-size:24px}
 .detail-body{margin-top:20px;text-align:center}
@@ -186,7 +188,7 @@ input[type=range]{display:block;width:100%;accent-color:var(--heat);margin-top:1
 @media(max-height:760px){.page{gap:9px}.orbit{padding-block:7px;row-gap:12px}.room{gap:8px}.tile{height:129px}.auto,.player,.notice{padding:10px 13px}.flow{height:310px}}
 @media(max-width:375px){.page{padding-inline:11px}.room{padding-inline:11px}.tile{padding:13px}.room header small{font-size:12px}.node small{font-size:11px}.stack{padding-inline:9px}.slide span{font-size:13px}}
 .page.stack{padding-top:0;gap:10px}
-.room-tabs,.contacts{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;overscroll-behavior:none;flex:none}
+.room-tabs,.contacts{display:flex;gap:8px;overflow-x:auto;overscroll-behavior:none;flex:none}
 .room-tabs,.room-tabs button,.contacts,.contacts button{touch-action:pan-x}
 .room-tabs button,.contacts button{flex:none;padding:0 16px;min-height:44px;border-radius:28px}
 .room-tabs [aria-pressed=true]{background:#ffffff42;box-shadow:inset 0 0 0 1px #ffffff90;font-weight:650}

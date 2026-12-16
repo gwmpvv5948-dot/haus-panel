@@ -145,6 +145,14 @@ const assert = require('node:assert/strict')
     await p.locator('.expand-room').tap()
     await p.waitForSelector('.expand-room[aria-expanded=true]')
     assert.equal(await p.locator('.room .tile:visible').count(), 6)
+    const grid = p.locator('.room .grid')
+    const scroll = await grid.evaluate((node) => {
+      node.scrollTop = node.scrollHeight
+      return [getComputedStyle(node).scrollbarWidth, node.scrollTop, node.offsetWidth - node.clientWidth]
+    })
+    assert.equal(scroll[0], 'none')
+    assert.ok(scroll[1] > 0)
+    assert.equal(scroll[2], 0)
     await p.locator('[data-action="room:other"]').tap()
     await p.waitForSelector('.room h2:text("Bad")')
     assert.deepEqual(errors, [])

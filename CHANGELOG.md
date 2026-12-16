@@ -1,3 +1,7 @@
+## v0.2.8
+
+- Scrollleisten im gesamten Haus Panel ausblenden, auch im aufgeklappten Raumraster. Die Inhalte bleiben scrollbar.
+
 ## v0.2.7
 
 - Zeitabhängige Morgen- und Nachtroutine mit manueller Bestätigung im Haus-Puls
