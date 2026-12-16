@@ -123,3 +123,8 @@ Node.js 22 mit `npm ci`, `npm test` und `npm run build` verwenden. `npm run watc
 ### Touch-Test
 
 Nach `npm run build` einmal `npm install --no-save --package-lock=false playwright-core@1.58.2` ausführen. Mit `CHROME_PATH=/pfad/zu/chrome node tests/touch.cjs` den Test gegen lokale, simulierte Geräte starten. Er verwendet keine Verbindung zum HA-Server.
+
+### Optionaler MQTT-Ersatzkontakt
+Bei einem ausgefallenen Impulstor-Kontakt kann ein lokaler HA-Sensor `sensor.haus_panel_gate_check` die Ersatzquelle zuordnen. Sein Zustand hat das Format `binary_sensor.primary|binary_sensor.mqtt|off|<Unixsekunden>`. Die lokale Konfiguration muss die Geräteidentität und MQTT-Zugehörigkeit prüfen und den Zeitstempel ausschließlich bei erfolgreicher direkter Abfrage des physischen Kontakts aktualisieren. Alle zehn Sekunden abfragen, bei Fehlern auf unavailable setzen. Der Wert on/off muss mit dem MQTT-Torkontakt übereinstimmen und die Abfrage weniger als 20 Sekunden zurückliegen. Bei Rückkehr hat der Hauptkontakt Vorrang. Ein Quellenwechsel verwirft laufende Bestätigungen.
+
+Die Zuordnung aktiviert auch den Impuls-Stopp für Antriebe mit der Folge Fahrt, Stopp, Gegenrichtung. Nur bei diesem Verhalten einrichten. Während der geschätzten Fahrt sendet Stopp einmal switch.turn_on ohne Rückfrage. Nur bei sichtbarer Bewegung verwenden. Ein bereits stehendes Tor kann anlaufen. Nach dem Impuls ist die Richtung unbestätigt. Bis zur geschlossenen Rückmeldung den lokalen Taster nutzen.

@@ -1,3 +1,8 @@
+## v0.4.2
+
+- Automatische Umschaltung auf einen lokal zugeordneten MQTT-Torkontakt mit frischer Gegenmessung und erneuter Prüfung vor dem Impuls.
+- Für den lokal zugeordneten Impulsantrieb gibt es während der geschätzten Fahrt nach Relais-Rückstellung einen einmaligen Stopp-Impuls ohne Rückfrage.
+
 ## v0.4.1
 
 - Bei fehlender Rückmeldung zeigt die Garage den letzten bekannten Zustand mit Zeitangabe. Der Schieber bleibt bis zur Live-Rückmeldung gesperrt.

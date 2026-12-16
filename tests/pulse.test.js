@@ -318,3 +318,80 @@ test('offline display uses history and a per-user cache without enabling a comma
   other.S.gateUser = 'other'
   assert.equal(gateView(other, now).info, 'Noch kein Torstatus')
 })
+
+test('MQTT fallback requires fresh matching live check and expires across confirmation', async (t) => {
+  globalThis.document = { hidden: false }
+  t.after(() => delete globalThis.document)
+  const gate = { relay: 'switch.demo', contact: 'binary_sensor.primary', confirm: false, minutes: 10 }
+  const check = 'sensor.haus_panel_gate_check',
+    backup = 'binary_sensor.mqtt',
+    now = Date.now()
+  const proof = gate.contact + '|' + backup + '|off|' + Math.floor(now / 1000)
+  const states = {
+    [gate.relay]: { state: 'off', last_changed: at(-1) },
+    [gate.contact]: { state: 'unavailable' },
+    [backup]: { state: 'off', attributes: { device_class: 'garage_door' }, last_changed: at(-2) },
+    [check]: { state: proof },
+  }
+  const m = { C: { gate }, S: { entities: states, signedIn: true, online: true } }
+  const calls = []
+  const host = {
+    m,
+    isConnected: true,
+    hass: {
+      states,
+      user: { id: 'demo' },
+      callService(...args) {
+        calls.push(args)
+      },
+    },
+    show(key) {
+      this.detail = [key]
+    },
+    close() {
+      this.detail = null
+    },
+    toast() {},
+    queue() {},
+    clearUndo() {},
+    haptic() {},
+  }
+  assert.match(garageCard(m), /MQTT/)
+  assert.equal(gateView(m, now + 21000).state, 'unavailable')
+  states[backup].state = 'on'
+  assert.equal(gateView(m).state, 'unavailable')
+  states[backup].state = 'off'
+  await gateCommand(host, 'open')
+  assert.equal(host.pendingGate.sensor, backup)
+  states[check].state = 'unavailable'
+  await confirmGate(host)
+  assert.equal(calls.length, 0)
+  states[check].state = proof
+  await gateCommand(host, 'open')
+  states[gate.contact] = { ...states[backup] }
+  assert.doesNotMatch(garageCard(m), /MQTT/)
+  await confirmGate(host)
+  assert.equal(calls.length, 0)
+  states[gate.contact].state = 'unavailable'
+  await gateCommand(host, 'open')
+  await confirmGate(host)
+  assert.deepEqual(calls, [['switch', 'turn_on', { entity_id: gate.relay }]])
+
+  await gateCommand(host, 'stop')
+  assert.equal(calls.length, 1)
+  const start = Date.now() - 2000
+  m.S.travel.start = start
+  states[gate.contact] = { state: 'on', last_changed: new Date(start + 500).toISOString() }
+  states[gate.relay] = { state: 'on', last_changed: new Date(start + 100).toISOString() }
+  await gateCommand(host, 'stop')
+  assert.equal(calls.length, 1)
+  states[gate.relay] = { state: 'off', last_changed: new Date(start + 1050).toISOString() }
+  assert.match(garageCard(m), /gateStop/)
+  assert.equal(gateView(m, start + 9000).pulseStop, false)
+  m.S.travel = { command: 'open', pulse: true, start }
+  await gateCommand(host, 'stop')
+  await gateCommand(host, 'stop')
+  assert.equal(calls.length, 2)
+  assert.deepEqual(calls[1], ['switch', 'turn_on', { entity_id: gate.relay }])
+  assert.match(garageCard(m), /Stopp gesendet/)
+})

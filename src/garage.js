@@ -32,6 +32,42 @@ const labels = {
   jammed: 'Tor klemmt',
   unavailable: 'Messung unterbrochen',
 }
+export const gateCheck = 'sensor.haus_panel_gate_check'
+export function gateBackup(g, entities) {
+  const [primary, backup] = (entities[gateCheck]?.state || '').split('|')
+  if (
+    g?.contact &&
+    primary === g.contact &&
+    backup !== primary &&
+    /^binary_sensor\.[a-z0-9_]+$/.test(backup)
+  )
+    return backup
+}
+function source(g, entities, now) {
+  if (!g.contact) return g
+  const p = entities[g.contact]
+  if (
+    !['unknown', 'unavailable'].includes(p?.state) ||
+    p.attributes?.jammed ||
+    p.attributes?.obstruction
+  )
+    return g
+  const backup = gateBackup(g, entities)
+  if (!backup) return g
+  const [, , value, seconds] = entities[gateCheck].state.split('|')
+  const age = now - Number(seconds) * 1000
+  const b = entities[backup]
+  if (
+    !(age >= 0 && age < 20000) ||
+    b?.attributes?.device_class !== 'garage_door' ||
+    !['on', 'off'].includes(value) ||
+    b.state !== value ||
+    b.attributes.restored ||
+    !(timestamp(b) <= Number(seconds) * 1000 + 999)
+  )
+    return g
+  return { ...g, contact: backup, confirm: true }
+}
 function status(g, entities) {
   const e = entities[g.cover || g.contact]
   if (e?.attributes?.jammed || e?.attributes?.obstruction || ['jammed', 'stuck'].includes(e?.state))
@@ -106,10 +142,11 @@ export function gateView(m, now = Date.now()) {
   const { C, S } = m,
     g = C.gate
   if (!g) return
-  const e = S.entities[g.cover || g.contact],
+  const active = source(g, S.entities, now)
+  const e = S.entities[active.cover || active.contact],
     relay = S.entities[g.relay],
     sun = S.entities[C.sun]
-  const raw = S.online ? status(g, S.entities) : 'unavailable'
+  const raw = S.online ? status(active, S.entities) : 'unavailable'
   const changed = timestamp(e),
     position = Number.isFinite(e?.attributes?.current_position)
       ? Math.min(100, Math.max(0, e.attributes.current_position))
@@ -148,6 +185,8 @@ export function gateView(m, now = Date.now()) {
   )
     S.travel = null
   const trip = S.travel
+  if (trip?.pulse && relay?.state === 'off' && timestamp(relay) > trip.start)
+    trip.reset ??= relay.last_changed
   let state = raw,
     progress = 0,
     timeout = false,
@@ -231,19 +270,46 @@ export function gateView(m, now = Date.now()) {
     moving: moving(state),
     position,
     minutes,
+    checkExpires:
+      active !== g ? Number(S.entities[gateCheck].state.split('|')[3]) * 1000 + 20000 : null,
     lastState: offline ? last?.state : undefined,
-    info: offline ? lastLabel(last, now, g.zone) : info,
+    info:
+      state === 'stopped' && g.relay
+        ? 'Stopp gesendet · Tor prüfen'
+        : offline
+          ? lastLabel(last, now, g.zone)
+          : active !== g
+            ? info + ' · MQTT'
+            : info,
     title: offline ? 'Garage · Letzter Stand' : title,
     progress,
     now,
     features: e?.attributes?.supported_features,
+    pulseStop: pulseStop(g, S, S.entities, raw, now),
     blocked: !!g.relay && relay?.state !== 'off',
     severity: timeout ? 'yellow' : notice || fault ? 'red' : '',
   }
 }
 
+// A relay pulse is directional only while the original trip is still in progress.
+function pulseStop(g, S, entities, raw, now) {
+  const trip = S.travel,
+    relay = entities[g.relay]
+  if (!g.relay || !trip?.pulse || S.gateBusy || raw !== 'open' || relay?.state !== 'off') return false
+  const reset = timestamp(relay),
+    elapsed = now - trip.start
+  const seconds = (g.learn && S.gateStats?.seconds) || g.seconds || 8
+  return (
+    reset > trip.start &&
+    reset <= trip.start + 3000 &&
+    reset <= now &&
+    elapsed >= 1000 &&
+    elapsed < seconds * 1000 &&
+    (!trip.reset || trip.reset === relay.last_changed)
+  )
+}
 function can(g, v, command) {
-  if (command === 'stop') return !!g.cover && !!(v.features & 8)
+  if (command === 'stop') return v.pulseStop || (!!g.cover && !!(v.features & 8))
   if (v.blocked) return false
   if (command === 'open')
     return (
@@ -298,12 +364,14 @@ export function garageCard(m, details = false, v = gateView(m)) {
     ? can(g, v, 'stop')
       ? btn('gateStop', 'Stopp', '', 'chip')
       : ''
-    : v.fault
-      ? slide(v.lastState === 'open' ? 'close' : 'open', compact, true)
-      : ['open', 'close']
-          .filter((cmd) => can(g, { ...v, blocked: false }, cmd))
-          .map((cmd) => slide(cmd, compact, v.blocked || !!S.gateBusy || (!S.demo && !S.signedIn)))
-          .join('')
+    : state === 'stopped' && g.relay
+      ? ''
+      : v.fault
+        ? slide(v.lastState === 'open' ? 'close' : 'open', compact, true)
+        : ['open', 'close']
+            .filter((cmd) => can(g, { ...v, blocked: false }, cmd))
+            .map((cmd) => slide(cmd, compact, v.blocked || !!S.gateBusy || (!S.demo && !S.signedIn)))
+            .join('')
   const fill = travel ? `<div class="gate-fill ${state}" style="width:${v.progress * 100}%"></div>` : ''
   const cls = 'glass gate ' + v.severity
   const head = (title, sub) =>
@@ -345,22 +413,34 @@ export async function gateCommand(host, command, confirmation) {
     return
   const live = S.demo ? S.entities : host.hass?.states
   if (!live || (!S.demo && !host.hass?.user?.id)) return
-  const view = { state: status(g, live), features: live[g.cover]?.attributes?.supported_features }
+  const active = source(g, live, Date.now())
+  const sensor = active.cover || active.contact
+  const view = { state: status(active, live), features: live[g.cover]?.attributes?.supported_features }
   if (g.relay && live[g.relay]?.state !== 'off') return
   if (S.travel && command !== 'stop') return
+  if (S.stopped && g.relay && view.state !== 'closed') return
   if (S.stopped && view.state === 'open') view.state = 'stopped'
+  view.pulseStop = pulseStop(g, S, live, view.state, Date.now())
   if (!can(g, view, command)) return
   if (command === 'stop' && !['opening', 'closing'].includes(view.state) && !S.travel) return
-  const changed = live[g.cover || g.contact]?.last_changed
+  const changed = live[sensor]?.last_changed
   const relayChanged = live[g.relay]?.last_changed
-  if ((command === 'open' && g.confirm) || (command === 'close' && g.relay)) {
+  if (confirmation || (command === 'open' && active.confirm) || (command === 'close' && g.relay)) {
     if (!confirmation) {
-      host.pendingGate = { model: m, command, changed, relayChanged, expires: Date.now() + 15000 }
+      host.pendingGate = {
+        model: m,
+        command,
+        sensor,
+        changed,
+        relayChanged,
+        expires: Date.now() + 15000,
+      }
       host.show('gateConfirm')
       return
     }
     if (
       confirmation.command !== command ||
+      confirmation.sensor !== sensor ||
       confirmation.changed !== changed ||
       confirmation.relayChanged !== relayChanged
     )
@@ -374,8 +454,9 @@ export async function gateCommand(host, command, confirmation) {
   S.gateBusy = token
   if (!stop) {
     S.stopped = null
-    S.travel = { command, start }
+    S.travel = { command, start, pulse: !!g.relay && !!gateBackup(g, live) }
   }
+  if (stop && g.relay) S.travel.pulse = false
   host.haptic('light')
   host.queue()
   try {
