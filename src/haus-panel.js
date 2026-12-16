@@ -519,7 +519,7 @@ export class HausPanel extends HTMLElement {
     switch (key) {
       case 'gateStop':
         return gateCommand(this, 'stop')
-      case 'gateConfirmOpen':
+      case 'gateConfirmAction':
         return confirmGate(this)
       case 'resolve':
         return resolveNotice(this, id)

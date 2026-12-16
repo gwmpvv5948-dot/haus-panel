@@ -11,7 +11,7 @@ export function details(host, key, id) {
     homeStatus: 'Home-Status',
     dial: 'Solltemperatur',
     security: 'Sicherheit',
-    gateConfirm: 'Garage öffnen?',
+    gateConfirm: host.pendingGate?.command === 'close' ? 'Garage schließen?' : 'Garage öffnen?',
     details: 'Weitere Bereiche',
     water: 'Wasser',
     circuits: 'Stromkreise',
@@ -65,14 +65,18 @@ ${Number.isFinite(a.volume_level) ? `<label>Lautstärke · ${host.m.level(id)} %
     case 'info':
       body = esc(state(id)) + ' · Demo'
       break
-    case 'gateConfirm':
-      body =
-        gateView(host.m)?.state === 'closed' && S.online
-          ? '<p>Ist der Torbereich frei und einsehbar?</p>' +
-            btn('gateConfirmOpen', 'Öffnen bestätigen', '', 'chip') +
-            btn('close', 'Abbrechen', '', 'chip')
-          : 'Torstatus geändert · Bitte erneut prüfen'
+    case 'gateConfirm': {
+      const closing = host.pendingGate?.command === 'close'
+      const valid = gateView(host.m)?.state === (closing ? 'open' : 'closed') && S.online
+      body = valid
+        ? (closing
+            ? '<p>Nur bei freier Sicht bestätigen. Der Kontakt erkennt keine Torbewegung.</p><p><b>Tor vollständig offen, still und Bereich frei?</b></p>'
+            : '<p>Ist der Torbereich frei und einsehbar?</p>') +
+          btn('gateConfirmAction', closing ? 'Ja, Garage schließen' : 'Öffnen bestätigen', '', 'chip') +
+          btn('close', 'Abbrechen', '', 'chip')
+        : 'Torstatus geändert · Bitte erneut prüfen'
       break
+    }
     case 'security':
       body =
         garageCard(host.m, true) +

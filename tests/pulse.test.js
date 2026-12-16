@@ -19,7 +19,8 @@ test('garage requires a unique mapping and closed contact', async () => {
   assert.equal(garageConfig(p), undefined)
   const entities = { [relay]: { state: 'off' }, [contact]: { state: 'on' } }
   const m = { C: { gate }, S: { entities, online: true, signedIn: true } }
-  assert.doesNotMatch(garageCard(m, true), /data-slide/)
+  assert.match(garageCard(m, true), /gate-close/)
+  assert.match(garageCard(m), /Garage schließen/)
   entities[contact].state = 'off'
   assert.match(garageCard(m, true), /gate-open/)
   entities[relay].state = 'unavailable'
@@ -177,4 +178,55 @@ test('no garage calls on tap, double tap, keyboard or 84% slide. 85% needs confi
   await gateCommand(host, 'stop')
   assert.equal(calls[1][1], 'stop_cover')
   ctrl.abort()
+})
+
+test('impulse close needs fresh visual confirmation even when opening confirmation is disabled', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  globalThis.document = { hidden: false, createElement: () => ({ remove() {}, setAttribute() {} }) }
+  t.after(() => delete globalThis.document)
+  const calls = [],
+    gate = { relay: 'switch.demo', contact: 'binary_sensor.demo', near: [], confirm: false }
+  const states = {
+    [gate.relay]: { state: 'off', last_changed: at(-1) },
+    [gate.contact]: { state: 'on', last_changed: at(-2) },
+  }
+  const m = { C: { gate }, S: { entities: states, signedIn: true, online: true } }
+  const host = {
+    m,
+    isConnected: true,
+    hass: {
+      states,
+      user: { id: 'demo' },
+      callService(...args) {
+        calls.push(args)
+      },
+    },
+    show(key) {
+      this.detail = [key]
+    },
+    queue() {},
+    close() {
+      this.detail = null
+    },
+    clearUndo() {},
+    haptic() {},
+    app: { append() {} },
+    toast() {},
+  }
+  await gateCommand(host, 'close')
+  assert.equal(host.pendingGate.command, 'close')
+  assert.equal(calls.length, 0)
+  states[gate.relay].last_changed = at(0)
+  await confirmGate(host)
+  assert.equal(calls.length, 0)
+  await gateCommand(host, 'close')
+  states[gate.contact].state = 'off'
+  await confirmGate(host)
+  assert.equal(calls.length, 0)
+  assert.match(garageCard(m), /Garage öffnen/)
+  states[gate.contact].state = 'on'
+  await gateCommand(host, 'close')
+  await confirmGate(host)
+  await confirmGate(host)
+  assert.deepEqual(calls, [['switch', 'turn_on', { entity_id: gate.relay }]])
 })

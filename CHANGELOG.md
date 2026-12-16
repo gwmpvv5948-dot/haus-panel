@@ -1,3 +1,7 @@
+## v0.3.5
+
+- Garagenkarte wechselt zwischen Öffnen und Schließen. Impulsantriebe erfordern zum Schließen eine zusätzliche Sichtbestätigung.
+
 ## v0.3.4
 
 - Dauerhafte Garagenkarte im Puls und Torstatus unter Sicherheit

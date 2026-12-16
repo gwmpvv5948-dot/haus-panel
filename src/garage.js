@@ -55,11 +55,8 @@ function status(g, entities) {
     return 'jammed'
   if (g.cover)
     return ['opening', 'closing', 'closed', 'open'].includes(e?.state) ? e.state : 'unavailable'
-  return e?.state === 'on'
-    ? 'open'
-    : e?.state !== 'off' || entities[g.relay]?.state !== 'off'
-      ? 'unavailable'
-      : 'closed'
+  if (entities[g.relay]?.state !== 'off') return 'unavailable'
+  return e?.state === 'on' ? 'open' : e?.state === 'off' ? 'closed' : 'unavailable'
 }
 const labels = {
   open: 'Offen',
@@ -143,9 +140,8 @@ function can(g, view, command) {
     return view.state === 'closed' && (!g.cover || view.features == null || !!(view.features & 1))
   return (
     command === 'close' &&
-    !!g.cover &&
     view.state === 'open' &&
-    (view.features == null || !!(view.features & 2))
+    (g.cover ? view.features == null || !!(view.features & 2) : !!g.relay)
   )
 }
 export function garageCard(m, details = false, v = gateView(m)) {
@@ -172,28 +168,39 @@ export function garageCard(m, details = false, v = gateView(m)) {
   const fill = moving
     ? `<div class="gate-fill ${Number.isFinite(position) ? '' : 'unknown'}" style="width:${Number.isFinite(position) ? Math.max(0, Math.min(100, position)) : 40}%"></div>`
     : ''
+  const heading = details
+    ? 'Garagentor · ' + labels[v.state]
+    : command === 'close'
+      ? 'Garage schließen'
+      : opening
+        ? 'Garage öffnen'
+        : v.title
   const sub = details
     ? 'Letzte Änderung · ' + age
-    : arrival
-      ? 'Tor geschlossen'
-      : v.fault
-        ? 'Antrieb und Verbindung prüfen'
-        : v.state === 'closed'
-          ? 'Tor geschlossen'
-          : moving && Number.isFinite(position)
-            ? position + ' % offen'
-            : ''
+    : command === 'close'
+      ? v.warning
+        ? v.title
+        : 'Tor offen'
+      : arrival
+        ? 'Willkommen · Tor geschlossen'
+        : v.fault
+          ? 'Antrieb und Verbindung prüfen'
+          : v.state === 'closed'
+            ? 'Tor geschlossen'
+            : moving && Number.isFinite(position)
+              ? position + ' % offen'
+              : ''
   const stop = moving && can(g, v, 'stop') ? btn('gateStop', 'Stopp', '', 'chip') : ''
-  return `<article class="glass notice gate ${v.severity}" data-key="gate-${v.state}">${fill}<b>${details ? 'Garagentor · ' + labels[v.state] : v.title}</b>${sub ? '<small>' + sub + '</small>' : ''}${slide}${stop}</article>`
+  return `<article class="glass notice gate ${v.severity}" data-key="gate-${v.state}">${fill}<b>${heading}</b>${sub ? '<small>' + sub + '</small>' : ''}${slide}${stop}</article>`
 }
 
 export function confirmGate(host) {
   const request = host.pendingGate
   host.pendingGate = null
-  if (host.detail?.[0] !== 'gateConfirm' || request?.model !== host.m || Date.now() > request.expires)
-    return
+  if (host.detail?.[0] !== 'gateConfirm' || request?.model !== host.m) return
   host.close()
-  return gateCommand(host, 'open', request)
+  if (Date.now() > request.expires) return host.toast('Bestätigung abgelaufen · Erneut schieben')
+  return gateCommand(host, request.command, request)
 }
 export async function gateCommand(host, command, confirmation) {
   const m = host.m,
@@ -209,13 +216,19 @@ export async function gateCommand(host, command, confirmation) {
   if (!can(g, view, command)) return
   if (command === 'stop' && !['opening', 'closing'].includes(view.state) && !S.gateMotion) return
   const changed = live[g.cover || g.contact]?.last_changed
-  if (command === 'open' && g.confirm) {
+  const relayChanged = live[g.relay]?.last_changed
+  if ((command === 'open' && g.confirm) || (command === 'close' && g.relay)) {
     if (!confirmation) {
-      host.pendingGate = { model: m, changed, expires: Date.now() + 15000 }
+      host.pendingGate = { model: m, command, changed, relayChanged, expires: Date.now() + 15000 }
       host.show('gateConfirm')
       return
     }
-    if (confirmation.changed !== changed) return
+    if (
+      confirmation.command !== command ||
+      confirmation.changed !== changed ||
+      confirmation.relayChanged !== relayChanged
+    )
+      return host.toast('Torstatus geändert · Erneut prüfen')
   }
   host.close()
   host.clearUndo()
@@ -223,7 +236,15 @@ export async function gateCommand(host, command, confirmation) {
   S.gateBusy = token
   host.queue()
   const stop = command === 'stop'
-  const message = stop ? 'Stopp gesendet' : command === 'open' ? 'Garage öffnet …' : 'Garage schließt …'
+  const message = stop
+    ? 'Stopp gesendet'
+    : g.relay
+      ? command === 'open'
+        ? 'Öffnungsimpuls gesendet'
+        : 'Schließimpuls gesendet'
+      : command === 'open'
+        ? 'Garage öffnet …'
+        : 'Garage schließt …'
   function clear() {
     if (S.gateBusy !== token) return
     S.gateBusy = null
