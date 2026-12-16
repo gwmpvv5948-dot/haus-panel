@@ -1,3 +1,5 @@
+import { fetchForecast } from './forecast.js'
+import { firstRoom, volumes, radio } from './household.js'
 import { loadGateHistory } from './gate-history.js'
 import { gateDirect, gateCheck, gateBackup, gateCommand, confirmGate, gateView } from './garage.js'
 import { sceneIcon } from './ui.js'
@@ -208,6 +210,7 @@ export class HausPanel extends HTMLElement {
     for (const [key, value] of Object.entries(C.palette))
       if (typeof value === 'string') this.app.style.setProperty('--' + key, value)
     this.sync(true)
+    m.S.room = firstRoom(m.roomOrder, m.S.first)
     loadGateHistory(this)
     this.routePage()
     this.refresh()
@@ -307,7 +310,7 @@ export class HausPanel extends HTMLElement {
     if (!page) page = history.state?.hausPage || C.startbildschirm
     if (!['puls', 'raeume', 'energie', 'grundriss'].includes(page)) page = 'puls'
     S.page = page
-    if (page === 'raeume') S.room = roomOrder.find((r) => r.id === id) || roomOrder[0]
+    if (page === 'raeume') S.room = roomOrder.find((r) => r.id === id) || firstRoom(roomOrder, S.first)
     this.close()
     this.queue()
   }
@@ -331,9 +334,11 @@ export class HausPanel extends HTMLElement {
       p = S.page
     const gate = gateView(this.m)
     clearTimeout(this.gateTick)
-    if (gate?.impulse?.refresh) this.gateTick = setTimeout(() => this.queue(), Math.max(1,gate.impulse.refresh-Date.now()))
+    if (gate?.impulse?.refresh)
+      this.gateTick = setTimeout(() => this.queue(), Math.max(1, gate.impulse.refresh - Date.now()))
     else if (gate?.moving && !gate.timeout) this.gateTick = setTimeout(() => this.queue(), 100)
-    else if (gate?.checkExpires) this.gateTick = setTimeout(() => this.queue(), Math.max(1,gate.checkExpires-Date.now()))
+    else if (gate?.checkExpires)
+      this.gateTick = setTimeout(() => this.queue(), Math.max(1, gate.checkExpires - Date.now()))
     if (S.gateEnd) {
       this.haptic('success')
       S.gateEnd = false
@@ -391,16 +396,18 @@ export class HausPanel extends HTMLElement {
     if (oldKey !== key) {
       main.dataset.key = key
       const target = this.$('.room') || main
+      const direction = p === 'raeume' ? this.roomDirection : 0
+      this.roomDirection = 0
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
         target.animate(
           [
             {
               opacity: 0.25,
-              transform: 'scale(.965)',
+              transform: direction ? 'translateX(' + direction * 32 + 'px) scale(.985)' : 'scale(.965)',
             },
             { opacity: 1, transform: 'none' },
           ],
-          { duration: 300, easing: 'ease-out' },
+          { duration: direction ? 185 : 300, easing: 'ease-out' },
         )
     }
     if (S.plan && p === 'grundriss')
@@ -480,6 +487,7 @@ export class HausPanel extends HTMLElement {
     this.app.classList.remove('expanded')
   }
   show(key, id) {
+    if (key === 'weather') fetchForecast(this)
     this.detail = [key, id]
     const dialog = this.$('dialog')
     render(dialog, details(this, key, id), this.localize)
@@ -487,13 +495,14 @@ export class HausPanel extends HTMLElement {
   }
   shiftRoom(delta) {
     const { roomOrder: rooms, S } = this.m
+    if (rooms.length > 1) this.roomDirection = delta
     if (rooms.length > 1)
       this.go('raeume', rooms[(rooms.indexOf(S.room) + delta + rooms.length) % rooms.length].id)
   }
   tap(id) {
     const k = this.m.kind(id)
     if (k === 'cover') return
-    if (k === 'media_player') return this.show('media', id)
+    if (k === 'media_player') return this.action('media:' + id)
     if (k === 'light' || this.m.lights.includes(id)) {
       if (!this.m.S.online || this.m.missing(id)) return this.toast('Nicht verfügbar')
       const on = this.m.state(id) === 'on',
@@ -514,6 +523,19 @@ export class HausPanel extends HTMLElement {
   changeLevel(id, before, n) {
     const { S, kind, formatLevel } = this.m
     if (!S.online) return this.toast('Keine Verbindung')
+    if (this.m.C.radioGroup?.includes(id)) {
+      const pairs = volumes(this.m, id, n)
+      if (pairs.some(([k]) => this.m.missing(k) || !Number.isFinite(this.m.attr(k).volume_level)))
+        return this.toast('Lautsprecher nicht erreichbar')
+      const previous = pairs.map(([k]) => [k, this.m.level(k)])
+      const send = (targets) =>
+        targets.forEach(([k, value]) => {
+          if (this.m.level(k) !== value) this.ops.setLevel(k, value)
+        })
+      send(pairs)
+      if (before !== n) this.offerUndo(id, before + ' % → ' + n + ' %', () => send(previous))
+      return
+    }
     const heat = kind(id) === 'climate'
     if (heat && this.heatOrigin?.id === id && performance.now() - this.heatOrigin.time < 600)
       before = this.heatOrigin.before
@@ -600,13 +622,17 @@ export class HausPanel extends HTMLElement {
       case 'energie':
         return this.go(key)
       case 'raeume':
-        return this.go(key, this.m.roomOrder[0]?.id)
+        return this.go(key, firstRoom(this.m.roomOrder, S.first)?.id)
       case 'nextRoom':
         return this.shiftRoom(1)
       case 'prevRoom':
         return this.shiftRoom(-1)
+      case 'radioStart':
+        return radio(this, true)
+      case 'radio':
+        return radio(this)
       case 'media':
-        return this.show('media', id)
+        return this.show('media', C.radioGroup?.includes(id) ? C.radioGroup[0] : id)
       case 'nextTrack':
       case 'prevTrack':
         return this.ops.act(id, key === 'nextTrack' ? 'media_next_track' : 'media_previous_track')

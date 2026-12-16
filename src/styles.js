@@ -294,4 +294,38 @@ dialog .undo{position:sticky;bottom:0;left:0;transform:none;width:100%}
 @media (max-width:375px) and (pointer:coarse),(max-width:375px) and (hover:none){
   .page:not(.stack){padding-right:23px}
 }
+
+.tile.cover>svg{color:#fff;background:#11254285;padding:4px;width:34px;height:34px;top:10px;left:11px;border-radius:10px}
+.tile.glass.cover:not(.offline){background:linear-gradient(145deg,#418baf91,#19356077)}
+.room header{gap:0;justify-content:flex-start;flex:none}
+.room header>div{flex:1;min-width:0}
+.room header h2{font-size:clamp(20px,7cqw,30px)}
+.room header button{width:44px;flex:none}
+.room header [data-action=plan]{margin-left:auto;background:#ffffff16;border-radius:50%}
+.page.plan{gap:6px;overflow:clip;display:flex}
+.plan .floor{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px}
+.plan .floor svg{height:0;flex:1 1 0;min-height:0;max-height:none;width:100%}
+.plan h1{font-size:clamp(21px,4vh,32px)}
+.mini .row{gap:16px}
+.mini .station{min-height:44px;background:#ffffff1a;border-radius:22px;padding:0 16px}
+.mini .chip:active,.mini .play:active{transform:scale(.91)}
+.track .album{display:grid;place-items:center;flex:none}
+.track span:last-child{flex:1}
+dialog.glass:has(.forecast){max-height:92dvh}
+@media(max-height:740px){
+dialog.glass:has(.forecast){padding:14px}
+dialog.glass .forecast{margin-top:8px}
+dialog.glass .forecast>div{padding-block:3px}
+}
+.mini .chip{display:grid;place-items:center;width:50px;height:50px;padding:0;border-radius:50%;margin:0}
+.mini .play{width:60px;height:60px}
+.mini label{width:100%;font-size:14px}
+.forecast{margin-top:16px;font-variant-numeric:tabular-nums}
+.forecast h3{margin:0 0 8px}
+.forecast>div{display:grid;grid-template-columns: minmax(100px,1.3fr) 36px minmax(30px,1fr) 38px;align-items:center;gap:5px;border-top:1px solid #fff2;padding:6px 0;font-size:15px}
+.forecast small{font-size:12px}
+.forecast b,.forecast span+span{text-align:right;font-size:15px}
+.forecast span+span{color:#b4dcff}
+.forecast i{height:6px;border-radius:9px;position:relative;background:#fff2;overflow:hidden}
+.forecast em{position:absolute;height:100%;min-width:2px;border-radius:inherit;background:linear-gradient(90deg,#78cdff,#ffe391)}
 `

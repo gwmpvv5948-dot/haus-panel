@@ -1,12 +1,30 @@
 import { icon, btn } from '../ui.js'
-export function roomView({ C, S, roomOrder, kind, devices, level, attr, num, state, missing, fmt, formatLevel, esc, name }) {
+export function roomView({
+  C,
+  S,
+  roomOrder,
+  kind,
+  devices,
+  level,
+  attr,
+  num,
+  state,
+  missing,
+  fmt,
+  formatLevel,
+  esc,
+  name,
+}) {
   function tile(id) {
     const k = kind(id),
       a = attr(id),
       off = missing(id),
       n = level(id)
     if (k === 'climate' && !off) {
-      const actual = a.current_temperature ?? num(C.rooms.find((r) => r.climate === id)?.temp)
+      const actual =
+        C.roomTemperatureOverrides?.includes(S.room?.id) && Number.isFinite(num(S.room?.temp))
+          ? num(S.room.temp)
+          : (a.current_temperature ?? num(S.room?.temp))
       return `<div class="glass tile climate" data-key="${id}" aria-label="${name(id)}">
  <small>Ist ${fmt(actual, 1, '°C')}</small>
  ${btn('dial:' + id, 'Soll <b>' + fmt(n, 1, '°C') + '</b>', name(id) + ' · Soll ' + fmt(n, 1, '°C'))}
@@ -32,19 +50,25 @@ export function roomView({ C, S, roomOrder, kind, devices, level, attr, num, sta
         : C.colors[id] || C.palette.gold
       : C.palette.music
     const label = name(id)
-    const text = off ? 'Offline' : slider && (on || music || blind) ? formatLevel(id, n) : on ? 'An' : 'Aus'
+    const text = off
+      ? 'Offline'
+      : slider && (on || music || blind)
+        ? formatLevel(id, n)
+        : on
+          ? 'An'
+          : 'Aus'
     const role = slider
       ? `role="slider" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="${text}" aria-orientation="vertical"`
       : `aria-pressed="${on}"`
     let graphic = icon(music ? 'music' : 'power')
     if (lamp) graphic = '<i class="dot"></i>'
     if (slider) graphic = '<i class="liquid"></i>' + graphic
-    if (blind) graphic = '<i class="slats"></i>'
+    if (blind) graphic = '<i class="slats"></i>' + icon('blinds', 28)
     const extra =
       !off && (lamp || fan)
         ? btn((lamp ? 'color:' : 'fanSheet:') + id, '•••', label + ' Details', 'tile-more')
         : ''
-    return `<div class="cell" data-key="${id}"><button data-id="${id}" class="glass tile ${k} ${off ? 'offline' : on ? 'tint active' : ''}" style="--c:${color};--level:${n / 100}" aria-label="${label}" ${off ? 'disabled' : role}>${off ? '' : graphic}<strong>${text}</strong><span>${label}</span></button>${extra}</div>`
+    return `<div class="cell" data-key="${id}"><button data-id="${id}" class="glass tile ${k} ${off ? 'offline' : on ? 'tint active' : ''}" style="--c:${color};--level:${n / 100}" aria-label="${label}" ${off ? 'disabled' : role}>${off && !blind ? '' : graphic}<strong>${text}</strong><span>${label}</span></button>${extra}</div>`
   }
   function rooms() {
     const r = S.room
@@ -53,7 +77,7 @@ export function roomView({ C, S, roomOrder, kind, devices, level, attr, num, sta
       open = r.contacts.filter((id) => state(id) === 'on')
     return `<section class="page stack">
  <article class="glass room" data-key="${r.id}">
- <header>${roomOrder.length>1?btn('prevRoom','‹','Vorheriger Raum'):''}<div><h2>${esc(r.name)}</h2><small>${fmt(num(r.temp), 1, '°C')} · ${fmt(num(r.humidity), 0, '%')} Feuchte · CO₂ ${!Number.isFinite(air) ? '–' : air < 1000 ? 'gut' : 'hoch'}</small></div>${roomOrder.length>1?btn('nextRoom','›','Nächster Raum'):''}${btn('plan', icon('plan', 20), 'Grundriss')}</header>
+ <header>${roomOrder.length > 1 ? btn('prevRoom', '‹', 'Vorheriger Raum') : ''}<div><h2>${esc(r.name)}</h2><small>${fmt(num(r.temp), 1, '°C')} · ${fmt(num(r.humidity), 0, '%')} Feuchte · CO₂ ${!Number.isFinite(air) ? '–' : air < 1000 ? 'gut' : 'hoch'}</small></div>${roomOrder.length > 1 ? btn('nextRoom', '›', 'Nächster Raum') : ''}${btn('plan', icon('plan', 20), 'Grundriss')}</header>
  <div class="grid">${devices(r).map(tile).join('') || '<small>Keine Geräte</small>'}</div>
  ${btn('expandRoom', '', '', 'expand-room')}
  ${open.length ? '<div class="contacts">' + open.map((id) => btn('info:' + id, name(id) + ' offen', '', 'contact')).join('') + '</div>' : ''}

@@ -125,6 +125,7 @@ export function model(C) {
       C.gate?.cover,
       C.gate?.contact,
       C.gate?.relay,
+      ...(C.radioGroup || []),
       C.routine?.radio,
       C.routine?.lowButton,
       C.routine?.voltage,

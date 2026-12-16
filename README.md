@@ -131,3 +131,10 @@ Die Zuordnung aktiviert auch den Impuls-Stopp für Antriebe mit der Folge Fahrt,
 
 Bei ausdrücklich gewünschter Direktbedienung das Feld `|direct` an den Prüfwert anhängen. Dann löst vollständiges Schieben den Impuls ohne Rückfrage aus. Der Endkontakt kann weder Stillstand noch einen freien Fahrweg bestätigen.
 Ab v0.4.5 aktiviert der lokale Konfigurationssensor `sensor.haus_panel_gate_direct` mit der Entitäts-ID des Hauptkontakts als Wert den sensorunabhängigen Impulsmodus. Der Torkontakt dient nur der Anzeige. Schieben über mindestens die halbe Gesamtbreite sendet einen Impuls. Stopp erscheint für acht Sekunden und sendet bei Betätigung denselben Impuls. Ein stehendes Tor kann dadurch anlaufen. Nach Stopp erscheint sofort wieder der Schieber. Der Shelly muss auf Aus stehen und zwischen Impulsen liegt mindestens eine Sekunde.
+
+### Lokales Profil
+Das Panel liest optional `/config/www/haus-panel-profile.json`. Dateien unter `/local/` sind ohne HA-Anmeldung abrufbar. Nur unvertrauliche Einstellungen verwenden. Keine Zugangsdaten, Koordinaten oder Benutzernamen eintragen.
+
+`temperatures` ordnet Bereichs-IDs Temperatursensoren zu. `speakers` enthält die zwei Media-Player in der Reihenfolge Gruppenleitung und zweiter Player. `areas` bildet die beiden Entitäten auf Bereichs-IDs ab. Bei konfiguriertem HAUS-OPS-Radioschalter kann `favorite` eine lokale Sonos-Favoriten-ID für den direkten Gruppenstart mit 8 % angeben. Die Gruppenlautstärke verschiebt beide Pegel um denselben Betrag. Die Raumansicht startet bei Übereinstimmung des Vornamens mit dem Raumnamen im persönlichen Raum, ansonsten im Wohnzimmer.
+
+Das Wetterblatt fragt tägliche HA-Vorhersagen ab. Nur bei `extendForecast: true` und fehlenden Tagen sendet es den auf zwei Nachkommastellen gerundeten HA-Standort an [Open-Meteo](https://open-meteo.com/) und ergänzt die Lücken.

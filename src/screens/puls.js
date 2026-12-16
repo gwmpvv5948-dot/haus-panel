@@ -120,6 +120,12 @@ export function pulseView(m) {
   ${slider ? `<div class="slide" role="slider" aria-label="${slider === 'leave' ? 'Haus sichern' : 'Tür verriegeln'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" data-slide="${slider}" aria-disabled="${!!S.draft[slider] || !!S.securing}"><span>Zum ${slider === 'leave' ? 'Sichern' : 'Verriegeln'} schieben ›</span><i>${icon('lock')}</i></div>` : ''}</article>`
   }
   function player() {
+    if (C.radioGroup) {
+      const id = C.radioGroup[0],
+        playing = state(id) === 'playing',
+        a = attr(id)
+      return `<div class="glass row player"><button class="row track" data-action="media:${id}"><span class="album">${icon('music')}</span><span><b>${esc((playing && a.media_title) || 'Radioeins')}</b><small>Küche + Esszimmer</small></span></button>${btn('radio', icon(playing ? 'pause' : 'play'), playing ? 'Pause' : 'Radioeins starten', 'play')}</div>`
+    }
     for (const r of C.rooms) {
       const id = r.extras.find(
         (k) => kind(k) === 'media_player' && ['playing', 'paused'].includes(state(k)),

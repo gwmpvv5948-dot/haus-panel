@@ -5,6 +5,7 @@ import { routineConfig } from './routines.js'
 import { applyProfile } from './profile.js'
 import { pilot, sources } from './power.js'
 import { readOps, alarmConfig, airBindings } from './alarms.js'
+import { household, configureHousehold } from './household.js'
 import base from './config.js'
 
 export function energyConfig(prefs = {}) {
@@ -48,14 +49,27 @@ export function energyConfig(prefs = {}) {
 }
 export async function discover(hass, options) {
   const ws = (type) => hass.callWS({ type })
-  const [areas, devices, registry, prefs, ops] = await Promise.all([
+  const [areas, devices, registry, prefs, ops, local] = await Promise.all([
     ws('config/area_registry/list'),
     ws('config/device_registry/list'),
     ws('config/entity_registry/list'),
     ws('energy/get_prefs').catch(() => ({})),
     readOps(hass),
+    household(),
   ])
-  return configure(hass, options, areas, devices, registry, prefs, ops, await pilot(hass, registry))
+  const config = configure(
+    hass,
+    options,
+    areas,
+    devices,
+    registry,
+    prefs,
+    ops,
+    await pilot(hass, registry),
+  )
+  config.radioShortcut = ops?.profile?.music?.radio
+  configureHousehold(config, local)
+  return config
 }
 export function configure(hass, o, areas, devices, registry, prefs, ops, status) {
   const states = hass.states

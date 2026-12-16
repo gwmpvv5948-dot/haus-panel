@@ -1,3 +1,4 @@
+import { forecastView } from './forecast.js'
 import { extraNotices, waterReading } from './attention.js'
 import { garageCard, gateView } from './garage.js'
 import { modes } from './home-status.js'
@@ -7,7 +8,7 @@ export function details(host, key, id) {
   const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
   const titles = {
     attentionDetails: 'Braucht dich',
-    media: name(id),
+    media: C.radioGroup?.includes(id) ? 'Küche + Esszimmer' : name(id),
     homeStatus: 'Home-Status',
     dial: 'Solltemperatur',
     security: 'Sicherheit',
@@ -45,10 +46,12 @@ export function details(host, key, id) {
     case 'media': {
       const a = attr(id),
         playing = state(id) === 'playing',
+        group = C.radioGroup?.includes(id),
         flags = a.supported_features
       body = `<section class="mini">${icon('music', 40)}<b>${esc(a.media_title || a.source || 'Musik')}</b><small>${esc(a.media_artist || a.media_album_name || (playing ? 'Wiedergabe' : 'Pausiert'))}</small>
-<div class="row">${flags & 16 ? btn('prevTrack:' + id, '⏮', 'Vorheriger Titel', 'chip') : ''}${btn('toggle:' + id, icon(playing ? 'pause' : 'play'), playing ? 'Pause' : 'Abspielen', 'play')}${flags & 32 ? btn('nextTrack:' + id, '⏭', 'Nächster Titel', 'chip') : ''}</div>
-${Number.isFinite(a.volume_level) ? `<label>Lautstärke · ${host.m.level(id)} %<input type="range" min="0" max="100" data-volume="${id}" value="${host.m.level(id)}"></label>` : ''}</section>`
+${group && playing ? btn('radioStart', icon('music', 16) + ' Radioeins', 'Radioeins in Küche und Esszimmer starten', 'station') : ''}
+<div class="row">${flags & 16 ? btn('prevTrack:' + id, icon('trackBack', 24), 'Vorheriger Titel', 'chip') : ''}${btn(group ? 'radio' : 'toggle:' + id, icon(playing ? 'pause' : 'play'), playing ? 'Pause' : 'Abspielen', 'play')}${flags & 32 ? btn('nextTrack:' + id, icon('trackNext', 24), 'Nächster Titel', 'chip') : ''}</div>
+${Number.isFinite(a.volume_level) ? `<label>${group ? 'Küche + Esszimmer · ' : ''}Lautstärke · ${host.m.level(id)} %<input type="range" min="0" max="100" data-volume="${id}" value="${host.m.level(id)}"></label>` : ''}</section>`
       break
     }
     case 'homeStatus':
@@ -138,7 +141,8 @@ ${Number.isFinite(a.volume_level) ? `<label>Lautstärke · ${host.m.level(id)} %
         ' · ' +
         fmt(attr(C.weather).temperature, 1, '°C') +
         ' · ' +
-        fmt(attr(C.weather).humidity, 0, '%')
+        fmt(attr(C.weather).humidity, 0, '%') +
+        forecastView(host.m)
       break
     case 'circuits':
       body = C.circuits

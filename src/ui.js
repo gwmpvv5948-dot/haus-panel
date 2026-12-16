@@ -11,6 +11,9 @@ const paths = {
   cloud: 'M6 18a4 4 0 0 1-1-8 7 7 0 0 1 14 0 4 4 0 0 1-1 8z',
   spark: 'M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9zM19 2v6m-3-3h6m-2 11v5m-2.5-2.5h5',
   moon: 'M19 16A10 10 0 0 1 8 3a9.5 9.5 0 1 0 11 13z',
+  blinds: 'M3 3h18v3H3zM4 10h13M4 14h13M4 18h13M20 6v11m0 0a1.5 1.5 0 1 0 .01 0',
+  trackBack: 'M5 5v14M19 5v14L8 12z',
+  trackNext: 'M19 5v14M5 5v14l11-7z',
   plan: 'M3 3h18v18H3zM12 3v10H3m9-4h9m-6 4v8',
   tune: 'M3 7h6m4 0h8M3 17h10m4 0h4M9 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0m4 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   play: 'M7 4v16l13-8z',
@@ -23,7 +26,7 @@ const paths = {
   close: 'M6 6l12 12M6 18 18 6',
 }
 export const icon = (key, size = 22) =>
-  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${['moon', 'pause', 'play', 'cloud'].includes(key) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
+  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${['moon', 'pause', 'play', 'trackNext', 'trackBack', 'cloud'].includes(key) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
 export const btn = (action, text, label = '', cls = '') =>
   `<button class="${cls}" data-action="${action}" ${label ? 'aria-label="' + label + '"' : ''}>${text}</button>`
 

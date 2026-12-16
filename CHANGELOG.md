@@ -1,3 +1,9 @@
+## v0.5.0
+
+- Persönliche Raumwahl, seitliche Kartenanimation, Jalousiesymbole und fester Grundriss-Button mit kompakter Etagenansicht.
+- Radio im Puls mit gemeinsamem Lautstärkeregler und größeren Tasten für den Titelwechsel.
+- Wetterblatt mit bis zu zehn Tagen, optionaler Open-Meteo-Ergänzung und lokalen Temperaturzuordnungen.
+
 ## v0.4.6
 
 - Rechte Scrollbalken im HA-Dokument und in den mobilen Panelansichten ausblenden. Inhalte bleiben scrollbar.
