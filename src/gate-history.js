@@ -80,6 +80,22 @@ export function normalizeHistory(rows, g) {
   }
   return result
 }
+// Only for movement histories. Keep gaps in the raw data for live status and safety checks.
+export function contactChanges(rows) {
+  let last, gap = false
+  return rows.filter((row) => {
+    const state = row.s ?? row.state
+    if (!state || state === 'unknown' || state === 'unavailable') {
+      gap = true
+      return false
+    }
+    // When history starts during an outage, the first reading is just a baseline.
+    const changed = state !== last && !(gap && last === undefined)
+    last = state
+    gap = false
+    return changed
+  })
+}
 export function mqttGate(g, entities) {
   const config = entities?.['sensor.haus_panel_gate_direct']
   if (!g?.contact || config?.state !== g.contact || config.attributes?.restored) return

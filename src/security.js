@@ -1,5 +1,5 @@
 import { gateView, gateCommand, can, slide } from './garage.js'
-import { localTime, normalizeHistory } from './gate-history.js'
+import { localTime, normalizeHistory, contactChanges } from './gate-history.js'
 import { icon, btn } from './ui.js'
 
 const paths = {
@@ -199,7 +199,7 @@ function eventRows(m, items, data, start) {
   const events = []
   for (const x of items) {
     const raw = normalizeHistory(data?.[x.id] || [], {})
-    for (const e of raw) {
+    for (const e of contactChanges(raw)) {
       const lock = ['motor', 'bolt'].includes(x.kind)
       if (e.time < start || !['open', 'closed', 'on', 'off', 'locked', 'unlocked'].includes(e.state))
         continue

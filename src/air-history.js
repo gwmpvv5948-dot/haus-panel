@@ -1,3 +1,4 @@
+import { contactChanges } from './gate-history.js'
 import { keys, quality } from './air.js'
 import { aggregate } from './room-climate.js'
 const hour = 3600000,
@@ -165,7 +166,7 @@ export async function loadAir(host) {
       }
       for (const r of [...air.rooms, { id: 'all', contacts: [C.vent?.timer] }]) {
         events[r.id] = (r.id === 'all' ? r.contacts : contacts(r)).filter(Boolean).flatMap((id) =>
-          (rows[id] || []).flatMap((x, i, a) => {
+          (r.id === 'all' ? rows[id] || [] : contactChanges(rows[id] || [])).flatMap((x, i, a) => {
             const active = (row) => ['on', 'active'].includes(row?.s ?? row?.state)
             const t = (x.lu ?? x.lc) * 1000
             return i && active(x) && !active(a[i - 1]) && t >= start

@@ -164,3 +164,20 @@ test('selecting an older marker keeps the two newest events below the timeline',
   assert.match(list, /Neuestes.*Vorletztes/)
   assert.doesNotMatch(list, /Alt/)
 })
+
+test('garage, door and window recoveries only count changes from a known position', async () => {
+  const h = fixture()
+  const { C, S } = h.m
+  const ids = [C.gate.contact, C.door, C.windows[0]]
+  const now = Math.floor(Date.now() / 1000)
+  const rows = ['unknown', 'off', 'unknown', 'unavailable', 'off', 'on', 'unknown', 'on', 'unavailable', 'off']
+    .map((s, i) => ({ s, lc: now - 10 + i }))
+  h.hass.callWS = () => Object.fromEntries(ids.map((id) => [id, rows]))
+  await securityHistory(h)
+  for (const id of ids) {
+    const events = S.scEvents.filter((e) => e.key.endsWith('-' + id))
+    assert.deepEqual(events.map((e) => e.time), [(now - 5) * 1000, (now - 1) * 1000])
+    assert.match(events[0].label, / auf$/)
+    assert.match(events[1].label, / zu$/)
+  }
+})

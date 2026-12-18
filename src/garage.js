@@ -1,4 +1,4 @@
-import { mqttGate, localTime, habitAt, timeline, clockLabel, dismissHabit } from './gate-history.js'
+import { contactChanges, mqttGate, localTime, habitAt, timeline, clockLabel, dismissHabit } from './gate-history.js'
 import { icon, btn } from './ui.js'
 
 export function garageConfig(p, options = {}, states = {}) {
@@ -556,7 +556,7 @@ export function garageCard(m, details = false, v = gateView(m)) {
   if (!details)
     return `<article class="${cls} notice gate-alert" data-key="gate-alert">${fill}${head(v.title, v.warning ? v.reason : v.info)}${controls}</article>`
   const today = localTime(v.now, g.zone).day
-  const rows = (S.gateEvents || [])
+  const rows = contactChanges(S.gateEvents || [])
     .filter((x) => localTime(x.time, g.zone).day === today && Object.hasOwn(labels, x.state))
     .reverse()
   const age = !Number.isFinite(n)
