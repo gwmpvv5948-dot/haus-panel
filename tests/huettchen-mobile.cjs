@@ -1,0 +1,89 @@
+// Local WebKit integration test. Serve the built bundle in an isolated simulated HA page.
+const { webkit } = require('playwright-core')
+const assert = require('node:assert/strict')
+;(async () => {
+  const b = await webkit.launch({ headless: true })
+  try {
+    const p = await b.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    p.setDefaultTimeout(4000)
+    const errors = []
+    p.on('pageerror', (err) => {
+      errors.push(err)
+      console.error(err)
+    })
+    await p.route('**/*', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><haus-panel></haus-panel></body>',
+      }),
+    )
+    await p.goto('http://localhost/haus')
+    await p.addScriptTag({
+      path: 'custom_components/haus_panel/frontend/haus-panel.js',
+      type: 'module',
+    })
+    await p.evaluate(() => customElements.whenDefined('haus-panel'))
+    const init = () =>
+      p.evaluate(() => {
+        const h = document.querySelector('haus-panel')
+        h.panel = { config: { demo: true, url_path: 'haus' } }
+        h.narrow = true
+        h.route = { path: '/puls' }
+        h.hass = {
+          language: 'de',
+          states: {},
+          user: { name: 'Alex' },
+          config: { time_zone: 'Europe/Berlin' },
+        }
+      })
+    await init()
+    await p.waitForTimeout(800)
+    const hut = p.locator('haus-huettchen')
+    assert.equal(await hut.getAttribute('mood'), 'hinweis')
+    await p.evaluate(() => {
+      const h = document.querySelector('haus-panel'),
+        m = h.m
+      window.vibes = []
+      Object.defineProperty(navigator, 'vibrate', { value: (v) => window.vibes.push(v) })
+      m.hut.sensors = ['binary_sensor.water']
+      m.S.entities['binary_sensor.water'] = {
+        state: 'on',
+        attributes: { friendly_name: 'Wasser Keller' },
+      }
+      h.queue()
+    })
+    await p.locator('haus-huettchen[mood=alarm]').waitFor()
+    await p.evaluate(() => document.querySelector('haus-panel').queue())
+    await p.waitForTimeout(700)
+    assert.deepEqual(await p.evaluate(() => window.vibes), [60])
+    assert.equal(await hut.locator('[role=img]').count(), 1)
+    assert.equal(await hut.locator('[role=img]').getAttribute('aria-label'), 'Alarm: Wasser Keller')
+    await p.locator('[data-action=hut]').tap()
+    assert.deepEqual(await p.evaluate(() => document.querySelector('haus-panel').detail), [
+      'info',
+      'binary_sensor.water',
+    ])
+    await p.evaluate(() => document.querySelector('haus-panel').close())
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await p.waitForTimeout(200)
+    assert.equal(
+      await hut.evaluate(
+        (el) => el.shadowRoot.querySelector('[role=img]').getAnimations({ subtree: true }).length,
+      ),
+      0,
+    )
+    await p.evaluate(() => document.querySelector('haus-panel').show('details'))
+    await p.locator('[data-action=hutOptions]').tap()
+    await p.locator('[name=enabled]').tap()
+    await p.locator('[data-action=hutSave]').tap()
+    await hut.waitFor({ state: 'detached' })
+    assert.equal(errors.length, 0)
+    console.log('Mobile Hüttchen OK')
+  } finally {
+    await b.close()
+  }
+})()

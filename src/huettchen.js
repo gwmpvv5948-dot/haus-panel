@@ -1,0 +1,249 @@
+const hazards = {
+  smoke: 'Rauch',
+  gas: 'Gas',
+  moisture: 'Wasser',
+  carbon_monoxide: 'Kohlenmonoxid',
+  safety: 'Sicherheit',
+}
+const storageKey = 'haus:huettchen'
+const extras = {
+  pfeifen: 'Pfeifen',
+  rauchringe: 'Rauchringe',
+  kraftsport: 'Kraftsport',
+  tanzen: 'Tanzen',
+  zeigen: 'Auf das ! zeigen',
+  lupe: 'Lupe',
+  sirene: 'Sirene',
+  verstecken: 'Verstecken',
+  saegen: 'Starkes Schnarchen',
+  traeumen: 'Träumen',
+  wegnicken: 'Wegnicken',
+  sabbern: 'Sabbern',
+}
+const defaults = {
+  random: true,
+  frequency: 'normal',
+  disabled: [],
+  players: null,
+  enabled: true,
+  motion: 'full',
+  start: '22:30',
+  end: '06:00',
+  mode: '',
+  classes: Object.keys(hazards),
+}
+
+export function initHut(m, states, options) {
+  let saved
+  try {
+    saved = JSON.parse(localStorage.getItem(storageKey))
+  } catch {}
+  const prefs = (m.hut = { ...defaults, ...saved, ...options })
+  if (!Array.isArray(prefs.classes)) prefs.classes = defaults.classes
+  if (!['full', 'blink', 'off'].includes(prefs.motion)) prefs.motion = defaults.motion
+  for (const key of ['start', 'end'])
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(prefs[key])) prefs[key] = defaults[key]
+  if (typeof prefs.mode !== 'string') prefs.mode = ''
+  prefs.sensors = Object.keys(states).filter(
+    (id) =>
+      id.startsWith('alarm_control_panel.') ||
+      (id.startsWith('binary_sensor.') &&
+        prefs.classes.includes(states[id].attributes?.device_class)),
+  )
+  prefs.available = Object.keys(states).filter((id) => id.startsWith('media_player.'))
+  if (!Array.isArray(prefs.disabled)) prefs.disabled = []
+  if (!Array.isArray(prefs.players)) prefs.players = null
+  for (const id of [...prefs.sensors, ...prefs.available, prefs.mode].filter(Boolean))
+    m.monitored.add(id)
+}
+
+export function hutState(m, count, now = new Date()) {
+  const { sensors, mode, start, end } = m.hut
+  const alarm = sensors.find(
+    (id) => m.state(id) === (id.startsWith('alarm_control_panel.') ? 'triggered' : 'on'),
+  )
+  if (alarm) {
+    const name =
+      m.attr(alarm).friendly_name || m.C.names?.[alarm] || alarm.split('.')[1].replaceAll('_', ' ')
+    return { mood: 'alarm', text: 'Alarm · ' + name, alarm }
+  }
+  if (count) return { mood: 'hinweis', text: count + ' Hinweis' + (count === 1 ? '' : 'e') }
+  const time =
+    String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
+  const night =
+    start < end ? time >= start && time < end : start !== end && (time >= start || time < end)
+  // HA scenes expose their last activation, not an on/off state.
+  const cutoff = new Date(now)
+  const [hours, minutes] = end.split(':').map(Number)
+  cutoff.setHours(hours, minutes, 0, 0)
+  if (now < cutoff) cutoff.setDate(cutoff.getDate() - 1)
+  const active =
+    mode &&
+    (mode.startsWith('scene.') ? Date.parse(m.state(mode)) > cutoff : m.state(mode) === 'on')
+  return night || active
+    ? { mood: 'nacht', text: 'Gute Nacht' }
+    : { mood: 'fein', text: 'Alles fein' }
+}
+
+export function hutTrigger(m, mood, now) {
+  const p = m.hut
+  const time = now.getHours() * 60 + now.getMinutes()
+  const [h, min] = p.start.split(':').map(Number)
+  const elapsed = (time - h * 60 - min + 1440) % 1440
+  const scheduled =
+    p.start !== p.end &&
+    elapsed < (Number(p.end.slice(0, 2)) * 60 + Number(p.end.slice(3)) - h * 60 - min + 1440) % 1440
+  const active =
+    p.mode &&
+    (p.mode.startsWith('scene.') ? Date.parse(m.state(p.mode)) > 0 : m.state(p.mode) === 'on')
+  if (active && p.mode.startsWith('scene.')) m.hutSince = Date.parse(m.state(p.mode))
+  else if (active && !m.hutActive)
+    m.hutSince = Date.parse(m.S.entities[p.mode]?.last_changed) || +now
+  m.hutActive = active
+  if (mood === 'nacht' && (scheduled ? elapsed < 5 : active && now - m.hutSince < 300000))
+    return 'wegnicken'
+  if (
+    mood === 'alarm' &&
+    p.sensors.some((id) => id.startsWith('alarm_control_panel.') && m.state(id) === 'triggered')
+  )
+    return 'sirene'
+  if (mood === 'fein' && (p.players ?? p.available).some((id) => m.state(id) === 'playing'))
+    return 'tanzen'
+  return ''
+}
+
+export function hutCore(m, count, fallback, now = new Date()) {
+  if (!m.hut?.enabled || (!m.S.online && !Object.keys(m.S.entities).length)) return fallback
+  const { mood, text, alarm } = hutState(m, count, now)
+  const trigger = hutTrigger(m, mood, now)
+  const prefs = m.hut
+  const label = m.esc(text.replace('Alarm · ', 'Alarm: '))
+  return `<div class="glass core hut" data-mood="${mood}" aria-live="polite">
+    <button data-action="hut" data-source="${alarm || ''}" aria-label="${label}">
+    <haus-huettchen mood="${mood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
+    <strong>${alarm ? 'Alarm ·<small>' + m.esc(text.slice(8)) + '</small>' : text}</strong></button></div>`
+}
+
+export const hutStyle = `
+.orbit .hut{border:2px solid #fff3;container-type:inline-size}
+.orbit .hut:before{animation:none;opacity:.3}
+.hut[data-mood=hinweis]{border-color:#f0b450;--c:#f0b45088}
+.hut[data-mood=alarm]{border-color:#f0645a;background:radial-gradient(#ff716333,#90292e88);--c:#f0645a}
+.hut[data-mood=nacht]{border-color:#8c96f0;background:radial-gradient(#344481aa,#111735cc);--c:#8c96f088}
+.hut>button{position:absolute;inset:0;border-radius:50%;display:flex;flex-direction:column;gap:0}
+.hut haus-huettchen{display:block;width:62%;aspect-ratio:1;margin-top:-6%}
+.hut strong{font-size:min(19px,11.7cqw);font-weight:700;line-height:1.08;max-width:83%;margin-top:-3%}
+.hut[data-mood=alarm] strong{width:78%;margin-top:-6%;font-size:min(17px,10cqw)}
+.hut strong small{display:block;margin:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(14px,8cqw);letter-spacing:0}
+.hut-options label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.hut-options input,.hut-options select{color:white;color-scheme:dark;max-width:60%;padding:7px;border-radius:10px;border:1px solid #fff4;background:#201e35}
+.hut-options input[type=checkbox]{width:21px;height:21px}
+.hut-options summary{padding:12px 0;cursor:pointer}
+.hut-options h3{margin:18px 0 6px}
+.hut-options .ar-menu{justify-content:center;margin-top:14px}
+`
+
+export function hutOptions(host) {
+  const p = host.m.hut,
+    esc = host.m.esc
+  const modes = Object.entries(host.hass.states).filter(([id]) =>
+    /^(input_boolean|scene)\./.test(id),
+  )
+  const options = (values, current) =>
+    values
+      .map(
+        ([k, v]) =>
+          `<option value="${esc(k)}" ${k === current ? 'selected' : ''}>${esc(v)}</option>`,
+      )
+      .join('')
+  const check = (key, title, on) =>
+    `<label>${title}<input type="checkbox" name="${key}" ${on ? 'checked' : ''}></label>`
+  return `<div class="ar"><header><h2 id="heading">Hüttchen</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header>
+  <div class="ar-body hut-options"><small>Auf diesem Gerät</small>
+  ${check('enabled', 'Figur anzeigen', p.enabled)}
+  <label>Animation<select name="motion">${options(
+    [
+      ['full', 'Voll'],
+      ['blink', 'Nur Blinzeln'],
+      ['off', 'Aus'],
+    ],
+    p.motion,
+  )}</select></label>
+  ${check('random', 'Zufalls-Szenen', p.random)}
+  <label>Häufigkeit<select name="frequency">${options(
+    [
+      ['rare', 'Selten'],
+      ['normal', 'Normal'],
+      ['often', 'Oft'],
+    ],
+    p.frequency,
+  )}</select></label>
+  <details><summary>Szenen auswählen</summary>${Object.entries(extras)
+    .map(([k, v]) => check(k, v, !p.disabled.includes(k)))
+    .join('')}</details>
+  <details><summary>Media Player für Tanzen</summary>${p.available.map((id, i) => check('player' + i, esc(host.m.attr(id)?.friendly_name || id), !p.players || p.players.includes(id))).join('') || 'Keine Media Player gefunden'}</details>
+  <h3>Nachtruhe</h3>
+  <label>Von<input type="time" name="start" value="${p.start}"></label>
+  <label>Bis<input type="time" name="end" value="${p.end}"></label>
+  <label>Nachtmodus<select name="mode">${options([['', 'Nur Uhrzeit'], ...modes.map(([id, e]) => [id, e.attributes.friendly_name || id])], p.mode)}</select></label>
+  <small>Gleiche Zeiten deaktivieren den Zeitplan. Eine Szene gilt bis zur nächsten Endzeit.</small>
+  <h3>Alarm anzeigen bei</h3><small>Die Alarmanlage zählt immer. Diese Auswahl betrifft nur die Figur.</small>
+  ${Object.entries(hazards)
+    .map(([k, v]) => check(k, v, p.classes.includes(k)))
+    .join('')}
+  <button class="ar-menu" data-action="hutSave">Speichern</button></div></div>`
+}
+
+export function saveHut(host) {
+  const field = (key) => host.$('.hut-options [name="' + key + '"]')
+  const opts = {
+    random: field('random').checked,
+    frequency: field('frequency').value,
+    disabled: Object.keys(extras).filter((k) => !field(k).checked),
+    players: host.m.hut.available.every((_, i) => field('player' + i).checked)
+      ? null
+      : host.m.hut.available.filter((_, i) => field('player' + i).checked),
+    enabled: field('enabled').checked,
+    motion: field('motion').value,
+    start: field('start').value,
+    end: field('end').value,
+    mode: field('mode').value,
+    classes: Object.keys(hazards).filter((k) => field(k).checked),
+  }
+  if (!opts.start || !opts.end) return host.toast('Bitte beide Uhrzeiten angeben')
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(opts))
+  } catch {
+    host.toast('Nur für diese Sitzung gespeichert')
+  }
+  initHut(host.m, host.hass.states, opts)
+  host.close()
+  host.sync(true)
+}
+
+export function tapHut(host) {
+  const core = host.$('.hut')
+  if (!core) return
+  const button = core.querySelector('button')
+  core.querySelector('haus-huettchen').jump()
+  if (button.dataset.source) return host.action('info:' + button.dataset.source)
+  if (core.dataset.mood === 'hinweis') {
+    const first = host.$('.attention-list h3 + *')
+    const action = first?.dataset.hutAction || first?.querySelector('[data-action]')?.dataset.action
+    if (action === 'welcome') return host.action('info:' + host.m.C.hall)
+    if (action && /^(security|luft|ventSheet|room|info|water|car|fc|detail|heat)(:|$)/.test(action))
+      return host.action(action)
+    if (first) {
+      first.tabIndex = -1
+      first.focus({ preventScroll: true })
+      first.scrollIntoView({ block: 'center' })
+      return
+    }
+  }
+  const show = () => {
+    if (core.isConnected && !host.detail && core.dataset.mood === initial) host.show('details')
+  }
+  const initial = core.dataset.mood
+  if (core.querySelector('haus-huettchen').full) setTimeout(show, 240)
+  else show()
+}

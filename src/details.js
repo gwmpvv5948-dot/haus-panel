@@ -1,3 +1,4 @@
+import { hutOptions } from './huettchen.js'
 import { carView } from './fleet-view.js'
 import { lightView } from './light-sheet.js'
 import { mediaView } from './media-view.js'
@@ -17,6 +18,7 @@ export function details(host, key, id) {
   return '<div class="sheet-grip" aria-hidden="true"></div>' + detailContent(host,key,id)
 }
 function detailContent(host, key, id) {
+  if (key === 'hutOptions') return hutOptions(host)
   if (key === 'auto') return carView(host.m)
   if (key === 'details') return areasView(host)
   if(key==='security') return securityView(host)

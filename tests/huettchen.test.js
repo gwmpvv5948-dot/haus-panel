@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { initHut, hutState, hutCore } from '../src/huettchen.js'
+const water = 'binary_sensor.water',
+  panel = 'alarm_control_panel.home'
+function fixture(options) {
+  const entities = {
+    [water]: {
+      state: 'off',
+      attributes: { device_class: 'moisture', friendly_name: 'Wasser Keller' },
+    },
+    [panel]: { state: 'disarmed', attributes: { friendly_name: 'Haus' } },
+  }
+  const m = {
+    monitored: new Set(),
+    C: {},
+    S: { entities, online: true },
+    state: (id) => entities[id]?.state,
+    attr: (id) => entities[id]?.attributes,
+    esc: String,
+  }
+  initHut(m, entities, options)
+  return m
+}
+const at = (h, min = 0) => new Date(2026, 11, 18, h, min)
+test('Hüttchen: alarm outranks notices and night, with accessible sensor name', () => {
+  const m = fixture()
+  assert.equal(hutState(m, 0, at(22, 29)).mood, 'fein')
+  for (const time of [at(22, 30), at(23, 15), at(5, 59)])
+    assert.equal(hutState(m, 0, time).mood, 'nacht')
+  assert.equal(hutState(m, 0, at(6)).mood, 'fein')
+  assert.equal(hutState(m, 1, at(23)).text, '1 Hinweis')
+  assert.equal(hutState(m, 2, at(23)).text, '2 Hinweise')
+  m.S.entities[water].state = 'on'
+  assert.equal(hutState(m, 2, at(23)).alarm, water)
+  assert.match(hutCore(m, 2, ''), /Alarm: Wasser Keller/)
+  m.S.entities[panel].state = 'triggered'
+  m.S.entities[water].state = 'off'
+  assert.equal(hutState(m, 2, at(23)).alarm, panel)
+})
+test('Hüttchen: class opt-out, scene expiry, boolean, legacy display', () => {
+  const m = fixture({ classes: [], mode: 'scene.nacht', enabled: false })
+  m.S.entities[water].state = 'on'
+  m.S.entities['scene.nacht'] = { state: at(2).toISOString() }
+  assert.equal(hutState(m, 0, at(6)).mood, 'fein')
+  m.S.entities['scene.nacht'].state = at(10).toISOString()
+  assert.equal(hutState(m, 0, at(12)).mood, 'nacht')
+  m.hut.mode = 'input_boolean.night'
+  m.S.entities[m.hut.mode] = { state: 'on' }
+  assert.equal(hutState(m, 0, at(12)).mood, 'nacht')
+  assert.equal(hutCore(m, 2, 'legacy'), 'legacy')
+})
+
+test('Hüttchen: selected players, alarm panel and first five night minutes', () => {
+  const m = fixture()
+  const speaker = 'media_player.kueche'
+  m.S.entities[speaker] = { state: 'playing' }
+  initHut(m, m.S.entities)
+  const scene = (time = at(12)) => hutCore(m, 0, '', time).match(/scene="([^"]*)"/)[1]
+  assert.ok(m.monitored.has(speaker))
+  assert.equal(scene(), 'tanzen')
+  m.hut.players = []
+  assert.equal(scene(), '')
+  m.hut.players = [speaker]
+  m.S.entities[speaker].state = 'paused'
+  assert.equal(scene(), '')
+  assert.equal(scene(at(22, 30)), 'wegnicken')
+  assert.equal(scene(at(22, 34)), 'wegnicken')
+  assert.equal(scene(at(22, 35)), '')
+  m.S.entities[water].state = 'on'
+  assert.equal(scene(), '')
+  m.S.entities[panel].state = 'triggered'
+  assert.equal(scene(), 'sirene')
+})

@@ -1,0 +1,162 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hüttchen · Alle Animationen</title><style>
+*{box-sizing:border-box}body{margin:0;color:#faf8ff;background:radial-gradient(ellipse at 38% 25%,#382238,transparent 47%),radial-gradient(ellipse at 85% 72%,#142d37,transparent 50%),#110f1c;font:15px system-ui;min-height:100vh}
+main{max-width:1220px;margin:auto;padding:28px 4vw}header,section{display:flex;align-items:center;gap:14px}header{justify-content:space-between;margin-bottom:15px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em}p,small{color:#c1bacc}p{margin-top:5px;font-size:14px}
+section{border-top:1px solid #ffffff19;padding:19px 0}h2{font-size:19px;min-width:16%}h2:before{content:'';display:inline-block;width:10px;height:10px;background:var(--tone);border-radius:50%;margin-right:9px}
+article{width:16%;text-align:center;display:grid;justify-items:center;gap:3px}span{width:85%;max-width:144px;aspect-ratio:1;border:1.6px solid var(--tone);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 32%,#ffffff19,transparent),color-mix(in srgb,var(--tone) 6%,transparent);margin-bottom:5px}
+haus-huettchen{width:80%}b{font-size:14px}small{font-size:12px}
+button{color:white;background:#ffffff0d;font:inherit;border:1px solid #ffffff38;border-radius:30px;padding:10px 18px;cursor:pointer}button:hover{background:#ffffff20}
+@media(max-width:850px){section{flex-wrap:wrap;justify-content:center}h2{width:100%}article{width:29%}}
+@media(max-width:530px){section{justify-content:flex-start}article{width:47%}main{padding:18px 4vw}button{padding:8px 12px;font-size:13px}}
+</style><main><header><div><h1>Hüttchen · Animationen</h1><p>16 Szenen in der Puls-Kugel</p></div><button>Alle pausieren</button></header>
+<section style="--tone:#65dfbf"><h2>Alles fein</h2><article><span><haus-huettchen preview mood="fein" scene="" label="Hüpfen"></haus-huettchen></span><b>Hüpfen</b><small>Standard</small></article><article><span><haus-huettchen preview mood="fein" scene="pfeifen" label="Pfeifen"></haus-huettchen></span><b>Pfeifen</b><small>Leerlauf</small></article><article><span><haus-huettchen preview mood="fein" scene="rauchringe" label="Rauchringe"></haus-huettchen></span><b>Rauchringe</b><small>Leerlauf</small></article><article><span><haus-huettchen preview mood="fein" scene="kraftsport" label="Kraftsport"></haus-huettchen></span><b>Kraftsport</b><small>3–4 Wiederholungen</small></article><article><span><haus-huettchen preview mood="fein" scene="tanzen" label="Tanzen"></haus-huettchen></span><b>Tanzen</b><small>Musik läuft</small></article></section><section style="--tone:#ffbd52"><h2>Hinweis</h2><article><span><haus-huettchen preview mood="hinweis" scene="" label="Umschauen"></haus-huettchen></span><b>Umschauen</b><small>Standard</small></article><article><span><haus-huettchen preview mood="hinweis" scene="zeigen" label="Aufs „!“ zeigen"></haus-huettchen></span><b>Aufs „!“ zeigen</b><small>Alle 30 Sekunden</small></article><article><span><haus-huettchen preview mood="hinweis" scene="lupe" label="Lupe"></haus-huettchen></span><b>Lupe</b><small>Beim Öffnen</small></article></section><section style="--tone:#ff7066"><h2>Alarm</h2><article><span><haus-huettchen preview mood="alarm" scene="" label="Ängstlich umschauen"></haus-huettchen></span><b>Ängstlich umschauen</b><small>Standard</small></article><article><span><haus-huettchen preview mood="alarm" scene="sirene" label="Sirene"></haus-huettchen></span><b>Sirene</b><small>Alarmanlage ausgelöst</small></article><article><span><haus-huettchen preview mood="alarm" scene="verstecken" label="Verstecken"></haus-huettchen></span><b>Verstecken</b><small>Nach einer Minute</small></article></section><section style="--tone:#979fff"><h2>Nachtruhe</h2><article><span><haus-huettchen preview mood="nacht" scene="" label="Schnarchen"></haus-huettchen></span><b>Schnarchen</b><small>Standard</small></article><article><span><haus-huettchen preview mood="nacht" scene="saegen" label="Starkes Schnarchen"></haus-huettchen></span><b>Starkes Schnarchen</b><small>Alle paar Minuten</small></article><article><span><haus-huettchen preview mood="nacht" scene="traeumen" label="Träumen"></haus-huettchen></span><b>Träumen</b><small>Alle paar Minuten</small></article><article><span><haus-huettchen preview mood="nacht" scene="wegnicken" label="Wegnicken"></haus-huettchen></span><b>Wegnicken</b><small>Bei Nachtbeginn</small></article><article><span><haus-huettchen preview mood="nacht" scene="sabbern" label="Sabbern"></haus-huettchen></span><b>Sabbern</b><small>Ab 2 Uhr</small></article></section>
+</main><script>(()=>{function y(e){let i=document.createElement("div");i.className="stage "+e.getAttribute("class"),i.setAttribute("role","img");let t=new Map;for(let o of e.getAnimations({subtree:!0})){let f=o.effect.target,s=f.getBBox(),n=s.x+s.width/2,a=s.y+s.height/2,h=g=>f.classList.contains(g);(h("body")||h("outer"))&&(n=60,a=113),h("curl")&&(n=h("left")?26:94,a=80),h("band")&&(n=96,a=63),h("bubble")&&(n=s.x,a=s.y+s.height),(h("drool")||h("lids"))&&(a=s.y);let m=document.createElement("div");m.className="layer "+f.getAttribute("class"),m.style.transformOrigin=(n+10)/1.4+"% "+(a+10)/1.4+"%",m.style.animationDelay=getComputedStyle(f).animationDelay,o.animationName==="think"&&!f.previousElementSibling&&(m.dataset.first="true"),t.set(f,m)}function l(o,f,s){let n;for(let a of o.children){let h=t.get(a);if(h)f.append(h),n=null,a.localName==="g"?l(a,h,[...s,a]):h.append(c(s,a));else if(a.querySelector("[data-moving]"))n=null,l(a,f,[...s,a]);else{n||(n=c(s),f.append(n));let m=n;for(let g of s)m=m.firstElementChild;m.append(a.cloneNode(!0))}}}function c(o,f){let s=e.cloneNode(!1);s.removeAttribute("class"),s.removeAttribute("role"),s.setAttribute("aria-hidden","true");let n=s;for(let a of o)n=n.appendChild(a.cloneNode(!1));return f&&n.append(f.cloneNode(!0)),s}for(let o of t.keys())o.dataset.moving="";return l(e,i,[]),e.replaceWith(i),i}var p={fein:"huepfen",hinweis:"umschauen",alarm:"angst",nacht:"schnarchen"},b={fein:["pfeifen","rauchringe","kraftsport","tanzen"],hinweis:["zeigen","lupe"],alarm:["sirene","verstecken"],nacht:["saegen","traeumen","wegnicken","sabbern"]},r=(e,i=3.3,t="#24203A")=>`<path d="${e}" stroke="${t}" stroke-width="${i}" fill="none"/>`,u=e=>[47,73].map(e).join(""),d='<path class="drop" d="M90 64Q84 74 90 74Q96 74 90 64" fill="#8FD3FF"/>';function M(){let e=[-1,1].map(t=>`<g>
+    <rect x="${t===1?10:-15}" y="-8" width="5" height="16" rx="2" fill="#34384F" stroke="#191C32" stroke-width="1.2"/>
+    <rect x="${t===1?5:-11.5}" y="-11" width="6.5" height="22" rx="2.4" fill="#444C68" stroke="#191C32" stroke-width="1.4"/>
+    ${r(`M${7*t} -7v10M${13*t} -5v5`,1.5,"#929BB6")}
+    <path d="M${6*t} 6h${4*t}v2H${6*t}z" fill="#252A42"/>
+  </g>`).join(""),i=t=>`<g class="curl ${t?"right":"left"}">
+      ${r(t?"M94 80Q103 84 106 100":"M26 80Q17 84 14 100",8,"#2F9E86")}
+      <g class="biceps">
+        <path d="${t?"M94 82C97 70 110 75 108 89Q106 94 101 93Q99 86 94 82":"M26 82C23 70 10 75 12 89Q14 94 19 93Q21 86 26 82"}" fill="#43B99C"/>
+        ${r(t?"M105 83q-1-5-5-5":"M15 83q1-5 5-5",1.9,"#85F0CA")}
+      </g>
+      <g transform="translate(${t?106:14} 100) rotate(${t?-25:25})">
+        <rect x="-16" y="-2.5" width="32" height="5" rx="1.5" fill="#ABB4C8"/>
+        <circle r="5.2" fill="#42B798" stroke="#207962" stroke-width="1.2"/>
+        ${e}
+      </g>
+  </g>`;return`<g class="arms">${i(!1)}${i(!0)}</g>`}function $(e,i,t,l){let c={sirene:3.8,wegnicken:5.2}[e]??(t?4.8:i?6.1:5.4),o=`<g class="eyes">${u(a=>`<circle cx="${a}" cy="74" r="11" fill="white"/>`)}
+ <g class="pupils">${u(a=>`<circle cx="${a}" cy="74" r="${c}"/><circle cx="${a+c*.4}" cy="${74-c*.4}" r="${c*.34}" fill="white"/>`)}</g></g>`,f="",s="",n="";return e==="pfeifen"?(s=r("M39 60q8-6 16 0M65 60q8-6 16 0",2.5),n=r("M62 83C55 80 54 88 61 86",1.9)+'<g class="lips">'+r("M60 92C56 92 55 88 51 89C46 90 47 103 52 103C55 103 57 100 60 100",2.1)+'<ellipse cx="52.5" cy="96" rx="2.1" ry="4.3"/></g>'):e==="kraftsport"?(o=r("M40 68l13 6-13 6M80 68l-13 6 13 6",3.6),n='<rect x="49" y="88" width="22" height="10" rx="4" fill="white" stroke="#24203A" stroke-width="2.6"/>'+r("M50 93h20M56 89v8M64 89v8",1.5)):l?(e==="wegnicken"?f=u(a=>`<circle cx="${a}" cy="74" r="12" fill="#3D8874"/>`):o=r("M39 74Q47 81 55 74M65 74Q73 81 81 74"),n=e==="traeumen"?r("M50 90q10 8 20 0"):e==="sabbern"?'<path d="M49 89q10 7 19 2q-6 13-19-2"/>':'<ellipse cx="60" cy="91" rx="3" ry="2.4" opacity=".7"/>',e==="saegen"&&(n='<ellipse cx="60" cy="91" rx="10" ry="10.5" fill="#191830"/><path d="M53 98q7-8 14 0q-7 6-14 0" fill="#CC718B"/>')):i?(e!=="huepfen"&&(o=r("M39 76q8-11 16 0M65 76q8-11 16 0")),n=e==="rauchringe"?r("M50 90q10 8 20 0"):'<path d="M47 89Q60 109 73 89Z"/><ellipse cx="60" cy="96" rx="5" ry="2.6" fill="#FF7A8A"/>'):t||e==="sirene"?(s=r(e==="lupe"||e==="zeigen"?"M38 60Q47 58 55 60M64 57Q72 51 82 56":"M38 58q9-6 18 0M64 58q9-6 18 0"),n=e==="lupe"?r("M54 92h12"):e==="sirene"?'<ellipse cx="60" cy="93" rx="6" ry="7"/><ellipse cx="60" cy="97" rx="4" ry="2.5" fill="#FF7A8A"/>':'<ellipse cx="62.75" cy="91" rx="3.6" ry="4.4"/>'):(s=r("M37 60L55 53M83 60L65 53"),n=r("M48 94Q52 87 56 92Q60 87 64 92Q68 87 72 94")),`${i&&e!=="kraftsport"?'<g fill="#FF8FA8" opacity=".8"><circle cx="34" cy="88" r="5"/><circle cx="86" cy="88" r="5"/></g>':""}
+ ${o}<g class="lids">${f}</g><g class="brows">${s}</g><g class="mouth">${n}</g>`}function A(e){switch(e){case"pfeifen":case"tanzen":return(e==="tanzen"?[[10,31],[108,39],[9,68],[112,71]]:[[37,97],[37,97],[37,97]]).map(([i,t],l)=>`<text class="note" x="${i}" y="${t}" fill="#FFE08A" font-size="15" style="animation-delay:${l*(e==="tanzen"?.25:.8)}s">${l%2?"\u266B":"\u266A"}</text>`).join("");case"lupe":return'<g class="glass">'+r("M69 84l12 12",6,"#B27A4A")+'<circle cx="60" cy="75" r="13" fill="#ffffff38" stroke="#E8E2D0" stroke-width="3"/></g>';case"angst":return d+'<g transform="translate(-60 0)">'+d+"</g>";case"kraftsport":return d;case"verstecken":return d+'<g class="rays">'+r("M15 52l-7-6M13 62H4M105 52l7-6M107 62h9",2.6,"#FFB0A8")+"</g>";case"saegen":return`<g class="rumble" fill="none" stroke="#B7C7FF" stroke-width="3">
+        <path d="M17 77q-8 8 0 16M103 77q8 8 0 16"/>
+        <path d="M10 71q-14 14 0 28M110 71q14 14 0 28" opacity=".65"/></g>
+        <g fill="none" stroke="#D7DDFF" stroke-width="3">
+        ${[0,1,2].map(i=>`<path class="snoreZ" style="animation-delay:${i*.48}s" d="M23 39h10L23 50h10"/>`).join("")}</g>`;case"schnarchen":return'<circle class="bubble" cx="70" cy="90" r="7" fill="#BFE6FF" stroke="white" stroke-width=".8"/><g fill="none" stroke="#C3CBFF" stroke-width="2"><path class="zzz" d="M88 33h5l-5 6h5"/><path class="zzz" d="M96 25h4l-4 4h4"/></g>';case"sabbern":return'<path class="drool" d="M66 93q-4 6 0 6t0-6" fill="#CFEFFF"/>';case"traeumen":return`<g fill="#E6E9FF"><circle class="thought" cx="85" cy="50" r="2.5"/><circle class="thought" cx="91" cy="40" r="3.5"/>
+ <g class="thought"><rect x="81" y="18" width="39" height="16" rx="8"/><circle cx="95" cy="20" r="8"/><circle cx="106" cy="20" r="7"/>
+ <g class="sheep">${r("M97 29v4M104 29v4",1.4)}<ellipse cx="100" cy="27" rx="7" ry="5" fill="white" stroke="#99A2D8"/><circle cx="107" cy="24" r="3" fill="#474F77"/></g></g></g>`;default:return""}}function x(e,i){let t=e==="nacht",l=e==="hinweis",c=t?"#1D6253":"#2F9E86",o=i==="sirene"?`<path fill="#8C3A30" d="M51 18h18v4H51z"/><g class="lamp"><path fill="#E4473A" d="M54 18v-6a6 6 0 0 1 12 0v6z"/>${r("M58 10l-1 3",2,"white")}</g><g class="beams">${r("M44 9h8M68 9h8M52-5l4 7M68-5l-4 7M52 23l4-7M68 23l-4-7",2,"#FF705F")}</g>`:i==="kraftsport"?'<path fill="#FF5C6C" d="M24 60H96V67H24z"/><path class="band" fill="#E8455A" d="M96 63l12-5-3 6-9 1 10 5-6 1-4-6z"/>':"";return`<svg class="${e} ${i}" viewBox="-10 -10 140 140" role="img" fill="#24203A" stroke-linecap="round" stroke-linejoin="round">
+ <defs><linearGradient id="body-${e}" x2="0" y2="1"><stop stop-color="${t?"#3F8D78":"#66E4C2"}"/><stop offset=".72" stop-color="${t?"#3A8370":"#5ED3B4"}"/><stop offset="1" stop-color="${t?"#2D6657":"#49A58C"}"/></linearGradient></defs>
+ <g class="outer"><g class="body">
+ ${i==="rauchringe"?'<circle class="ring" cx="82" cy="21" r="5" stroke="white" stroke-width="2.2" fill="none"/>'.repeat(3):i==="huepfen"?'<circle class="puff" cx="82" cy="20" r="4.5" fill="white"/>'.repeat(2):""}
+ <rect x="76" y="24" width="12" height="24" rx="3" fill="${c}"/>
+ <g fill="${t?"#234F43":"#387F6C"}"><ellipse cx="45" cy="108" rx="9" ry="5"/><ellipse cx="75" cy="108" rx="9" ry="5"/></g>
+ <path d="M24 58H96V98Q96 106 88 106H32Q24 106 24 98Z" fill="url(#body-${e})"/>
+ <g class="roof"><path d="M14 60L60 22L106 60" fill="${c}" stroke="${c}" stroke-width="13"/>
+ <path d="M26 54L60 27" stroke="white" opacity=".3" stroke-width="3"/>${o}</g>
+ ${$(i,e==="fein",l,t)}${i==="kraftsport"?M():""}
+ <g class="front">${A(i)}</g></g></g>
+ <g class="front">${l?'<g class="badge"><circle cx="104" cy="22" r="11" fill="#F5B544"/><path d="M104 16v6" stroke="white" stroke-width="3.5"/><circle cx="104" cy="28" r="2" fill="white"/></g>':""}
+ ${t?'<path transform="translate(17 -12)" d="M98 14a9 9 0 1 0 8 12A9 9 0 0 1 98 14" fill="#FFE08A"/>':""}</g></svg>`}var k=`
+:host{display:block;position:relative;aspect-ratio:1;pointer-events:none}
+:host([freeze]) *{animation-play-state:paused!important}
+.stage,.layer{position:absolute;inset:0}
+.stage svg *{animation:none!important}
+svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg *{transform-box:fill-box;transform-origin:center}
+.outer,.body{transform-origin:center bottom}
+.huepfen .body{animation:hop 2.2s ease-in-out infinite}
+.huepfen .eyes,:host([motion=blink]) .eyes{animation:blink 4.4s infinite}
+.puff,.zzz{animation:rise 3s ease-out infinite}
+.puff+.puff,.zzz+.zzz{animation-delay:-1.5s}
+@keyframes blink{90%,96%{transform:none}93%{transform:scaleY(.08)}}
+@keyframes hop{20%{transform:scale(1.04,.95)}45%{transform:translateY(-6px) scale(.98,1.03)}70%{transform:none}}
+@keyframes rise{0%,100%{opacity:0}18%{opacity:.8}100%{transform:translateY(-16px)}}
+
+.pfeifen .lips{animation:whistle .8s ease-in-out infinite}
+@keyframes whistle{0%,100%{transform:translateX(2px) scale(.9,.86)}32%,45%{transform:translateX(-3.5px) scale(1.12,1.02)}}
+.pfeifen .body{animation:sway 1.6s infinite}
+.pfeifen .pupils{animation:roll 3.2s infinite}
+.note{animation:music 2.4s infinite both}
+@keyframes sway{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+@keyframes roll{0%,100%{transform:translateX(-1.6px)}50%{transform:translateX(0px)}}
+@keyframes music{0%,100%{opacity:0}20%,55%{opacity:1}30%{transform:translate(-19px,-9px) rotate(-5deg)}100%{transform:translate(-32px,-35px) rotate(-15deg)}}
+.rauchringe .body{animation:puff 3.2s infinite}
+.ring{animation:ring 3.2s ease-out infinite both}
+.ring+.ring{animation-delay:1.067s}
+.ring+.ring+.ring{animation-delay:2.133s}
+@keyframes ring{0%{opacity:0;transform:scale(.4)}12%{opacity:1}100%{opacity:0;transform:translateY(-28px) scale(1.9)}}
+@keyframes puff{4%,37%,70%{transform:scale(1.04,.96)}12%,33%,45%,66%,78%{transform:none}}
+.curl{transform-box:view-box;animation:curl 1.4s infinite;transform-origin:26px 80px;--turn:105deg}
+.right{transform-origin:94px 80px;--turn:-105deg;animation-delay:-.7s}
+.band{transform-origin:left 38%;animation:wave 1.4s infinite}
+.biceps{animation:flexArm 1.4s infinite}
+.right .biceps{animation-delay:-.7s}
+@keyframes flexArm{0%,95%,100%{transform:scale(.62)}40%,55%{transform:scale(1.13)}}
+.kraftsport .body{animation:lift 1.4s infinite}
+@keyframes lift{20%,70%{transform:scale(1.03,.96)}50%{transform:none}}
+@keyframes curl{40%,55%{transform:rotate(var(--turn))}95%{transform:none}}
+@keyframes wave{50%{transform:rotate(14deg)}}
+.tanzen .body{animation:dance 1s infinite}
+.tanzen .note{animation-name:beat;animation-duration:1s}
+@keyframes dance{0%,100%{transform:rotate(-5deg)}25%,75%{transform:translateY(-7px)}50%{transform:rotate(5deg)}}
+@keyframes beat{0%,100%{opacity:0}50%{opacity:1;transform:translateY(-9px) rotate(15deg)}}
+
+.umschauen .body{animation:look 4s infinite}
+.umschauen .pupils{animation:scan 4s infinite;--dx:4px}
+@keyframes scan{12%,37%{transform:translateX(calc(-1 * var(--dx)))}57%,82%{transform:translateX(var(--dx))}}
+@keyframes look{12%,37%{transform:rotate(-4deg)}57%,82%{transform:rotate(4deg)}}
+.zeigen .body{animation:point 3.6s infinite}
+.zeigen .pupils{transform:translate(4px,-4px)}
+.zeigen .badge{animation:pop 3.6s infinite}
+@keyframes point{20%,41%,63%,80%{transform:rotate(7deg)}30%,52%{transform:translateY(-6px) rotate(7deg)}}
+@keyframes pop{30%,52%{transform:scale(1.3)}41%,65%{transform:none}}
+.lupe .glass,.lupe .pupils{animation:inspect 3s infinite;--dx:26px}
+.lupe .pupils{--dx:3.5px}
+@keyframes inspect{25%{transform:translateX(calc(-1 * var(--dx)))}75%{transform:translateX(var(--dx))}}
+
+.angst .body{transform:scale(.94)}
+.angst .outer{animation:shake .28s linear infinite}
+.angst .pupils{animation:dart 1.6s steps(1) infinite}
+.drop{animation:fall 1.4s infinite}
+.drop+g .drop{animation-delay:-.7s}
+@keyframes shake{25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
+@keyframes dart{0%{transform:translateX(-3px)}26%{transform:translateX(3px)}53%{transform:translateY(-2px)}77%{transform:translateY(2px)}}
+@keyframes fall{0%,100%{opacity:0}20%{opacity:1}100%{transform:translateY(12px)}}
+.sirene .body{animation:alert .5s infinite}
+.lamp{animation:flash .5s infinite}
+.beams{animation:spin 1.2s linear infinite}
+@keyframes alert{50%{transform:translateY(-3px)}}
+@keyframes flash{50%{opacity:.25}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.verstecken .body{animation:hide 2.4s infinite}
+.verstecken .pupils{animation:scan 2.4s infinite;--dx:3px}
+.rays{animation:flash .6s infinite}
+@keyframes hide{0%,55%,100%{transform:scale(1.08,.84)}70%,77%{transform:none}}
+
+.saegen .body{animation:snore 4s infinite}
+.saegen .mouth{animation:yawn 4s infinite}
+.saegen .roof{animation:rattle 4s infinite}
+.rumble{animation:rumble 4s infinite}
+.snoreZ{animation:snoreZ 4s linear infinite both}
+@keyframes snore{0%,100%{transform:none}38%{transform:scale(.94,1.12) rotate(-3deg)}46%{transform:scale(.93,1.14) rotate(-3deg)}57%{transform:scale(1.13,.82) rotate(2deg)}72%{transform:scale(1.08,.88)}85%{transform:scale(.99,1.02)}}
+@keyframes yawn{0%,100%{transform:scale(.42,.28)}36%,47%{transform:scale(1.12,1.08)}56%{transform:scale(.78,.65)}63%{transform:scale(1,.83)}74%,88%{transform:scale(.38,.25)}}
+@keyframes rattle{44%,73%{transform:none}51%,61%{transform:translateY(-5px) rotate(4deg)}56%,66%{transform:translateY(-1px) rotate(-4deg)}}
+@keyframes rumble{0%,45%,76%,100%{opacity:0;transform:scale(.8)}52%,64%{opacity:1;transform:scale(1.03)}58%{opacity:.55;transform:scale(.94)}}
+@keyframes snoreZ{0%,32%{opacity:0;transform:scale(.45)}43%{opacity:1}63%{opacity:.95}76%,100%{opacity:0;transform:translate(-19px,-50px) rotate(-14deg) scale(1.38)}}
+.schnarchen .body{animation:breathe 3s infinite}
+.bubble{transform-origin:left bottom;animation:bubble 3s infinite}
+@keyframes breathe{50%{transform:scale(1.02,.97)}}
+@keyframes bubble{0%{transform:scale(.2)}58%{transform:scale(1)}60%{opacity:1;transform:scale(1.3)}62%,100%{opacity:0}}
+.thought{animation:think 4s infinite both}
+.thought+.thought{animation-delay:.35s}
+.thought+.thought+.thought{animation-delay:.7s}
+.sheep{animation:alert 1.3s infinite}
+@keyframes think{0%,82%,100%{opacity:0;transform:scale(.6)}15%,68%{opacity:1;transform:none}}
+.wegnicken .body{animation:nod 3.2s infinite}
+.wegnicken .pupils{transform:translateY(3px)}
+.wegnicken .lids{transform-origin:center top;animation:close 3.2s infinite}
+@keyframes nod{65%{transform:translateY(2px) rotate(8deg)}76%{transform:translateY(-1px) rotate(-2deg)}}
+@keyframes close{0%,100%{transform:scaleY(.55)}65%{transform:none}76%{transform:scaleY(.25)}}
+.drool{transform-origin:center top;animation:drool 3.6s infinite}
+@keyframes drool{0%{transform:scale(.3)}70%{transform:none;opacity:1}94%,100%{transform:translateY(9px);opacity:0}}
+
+:host([motion=blink]) svg *:not(.eyes),:host([motion=off]) svg *{animation:none}
+:host([motion=blink]) .puff+.puff,:host([motion=off]) .puff+.puff{opacity:0}
+@media(prefers-reduced-motion:reduce){svg *{animation:none!important}.puff+.puff{opacity:0}}
+`.replace(/^@keyframes .*?$|--dx:[\d.]+px/gm,e=>e.replace(/(-?[\d.]+)px/g,(i,t)=>Number(t)/1.4+"%"));var F={huepfen:"hop",pfeifen:"roll",rauchringe:"puff",kraftsport:"lift",tanzen:"dance",umschauen:"look",zeigen:"point",lupe:"inspect",angst:"dart",sirene:"alert",verstecken:"hide",schnarchen:"breathe",saegen:"snore",traeumen:"think",wegnicken:"nod",sabbern:"drool"},v=new WeakSet;function z(e,i,t=Math.random()){return(2e4+t*2e4)*(e==="nacht"?6:1)*({rare:2,often:.5}[i]??1)}function w(){customElements.get("haus-huettchen")||customElements.define("haus-huettchen",class extends HTMLElement{static observedAttributes=["mood","scene","label","motion","idle","disabled-scenes","freeze"];constructor(){super(),this.attachShadow({mode:"open"}).innerHTML="<style>"+k+"</style>",this.media=matchMedia("(prefers-reduced-motion: reduce)"),this.visibility=()=>this.pause(),this.update=()=>this.render(),this.interact=()=>{this.lastInput=this.time(),this.resetIdle(),this.remaining=0},this.shadowRoot.addEventListener("animationiteration",e=>{!this.svg.contains(e.target)||e.animationName!==F[this.current]||this.paused||this.current==="lupe"&&!e.target.classList.contains("glass")||this.current==="traeumen"&&!e.target.dataset.first||this.advance()})}connectedCallback(){let e=this.getRootNode();this.opening=!v.has(e)&&!this.hasAttribute("preview"),v.add(e),this.visible=!1,this.pausedAt=performance.now(),this.offset=0,this.observer=new IntersectionObserver(([t])=>{this.visible=t.isIntersecting,this.visible&&this.full&&this.svg?.localName==="svg"&&this.show(this.current),this.pause()}),this.observer.observe(this),this.events=new AbortController;let i=this.events.signal;document.addEventListener("visibilitychange",this.visibility,{signal:i}),this.media.addEventListener("change",this.update,{signal:i});for(let t of["pointerdown","keydown","wheel"])document.addEventListener(t,this.interact,{signal:i,capture:!0,passive:!0});this.mood=null,this.render()}disconnectedCallback(){this.events?.abort(),this.observer?.disconnect(),this.bounce?.cancel()}attributeChangedCallback(e){if(e==="freeze")return this.pause();this.isConnected&&this.events&&!this.events.signal.aborted&&this.render()}get full(){return!["off","blink"].includes(this.getAttribute("motion"))&&!this.media.matches}get paused(){return this.pausedAt!=null}time(){return(this.pausedAt??performance.now())-this.offset}pause(){let e=document.hidden||!this.visible||this.hasAttribute("freeze");e&&!this.paused&&(this.pausedAt=performance.now()),!e&&this.paused&&(this.offset+=performance.now()-this.pausedAt,this.pausedAt=null);for(let i of[...this.shadowRoot.children].slice(1))for(let t of i.getAnimations({subtree:!0}))e?t.pause():t.playState==="paused"&&!this.hasAttribute("freeze")&&t.play();this.bounce&&(e?this.bounce.pause():this.bounce.playState==="paused"&&this.bounce.play())}jump(){!this.full||!this.visible||document.hidden||(this.bounce?.cancel(),this.bounce=this.animate([{transform:"none"},{transform:"translateY(-16px) scale(1.06)",offset:.42},{transform:"none"}],{duration:600,easing:"cubic-bezier(.3,1.6,.5,1)"}))}allowed(e){return!this.disabled.includes(e)}resetIdle(){this.idleAt=this.time()+z(this.mood,this.getAttribute("idle"))}get trigger(){let e=this.getAttribute("scene");return b[this.mood].includes(e)&&this.allowed(e)?e:null}render(){let e=this.getAttribute("mood");if(!Object.hasOwn(p,e))return;this.disabled=(this.getAttribute("disabled-scenes")||"").split(" ");let i=this.mood!==e;if(i&&(this.mood&&e==="alarm"&&!document.hidden&&navigator.vibrate?.(60),this.mood=e,this.lastInput=this.time(),this.reminder=this.time()+3e4,this.resetIdle()),this.svg&&this.svg.setAttribute("aria-label",this.getAttribute("label")||e),i||this.animated!==this.full||!this.svg){this.animated=this.full;let t=this.opening&&e==="hinweis"&&this.allowed("lupe");this.opening=!1;let l=this.full?this.trigger||(t?"lupe":p[e]):p[e];if(this.remaining=l==="lupe"&&!this.trigger?2:0,this.svg&&this.full&&!this.paused&&i){this.remaining=0;return}this.show(l)}}advance(){if(this.hasAttribute("preview"))return;let e=this.time(),i=p[this.mood],t=this.trigger;if(this.mood==="alarm"&&e-this.lastInput>=6e4&&this.allowed("verstecken")&&(t="verstecken"),t)this.remaining=0,this.resetIdle();else{if(this.remaining>0&&this.allowed(this.current)&&--this.remaining>0)return;if(this.current!==i)this.resetIdle(),t=i;else if(this.mood==="hinweis"&&e>=this.reminder&&this.allowed("zeigen"))this.reminder+=3e4,t="zeigen";else if(e>=this.idleAt&&this.getAttribute("idle")!=="off"){let c=(this.mood==="fein"?["pfeifen","rauchringe","kraftsport"]:this.mood==="nacht"?["traeumen","saegen",...new Date().getHours()>=2?["sabbern"]:[]]:[]).filter(o=>this.allowed(o)&&o!==this.last);t=c[Math.floor(Math.random()*c.length)],t&&(this.last=t,this.remaining=(t==="kraftsport"?3:2)+Math.floor(Math.random()*2)),this.resetIdle()}}t&&t!==this.current&&this.show(t)}show(e){let i=this.svg;this.current=e;let t=document.createElement("template");if(t.innerHTML=x(this.mood,e),this.svg=t.content.firstElementChild,this.shadowRoot.append(this.svg),this.full&&this.svg.getAnimations({subtree:!0}).length&&(this.svg=y(this.svg)),this.svg.setAttribute("aria-label",this.getAttribute("label")||this.mood),i)if(i.setAttribute("aria-hidden","true"),this.full&&!this.paused){this.svg.animate([{opacity:0},{opacity:1}],200);let l=i.animate([{opacity:1},{opacity:0}],200);l.onfinish=()=>i.remove()}else i.remove();this.pause()}})}w();})();
+
+const btn=document.querySelector('button')
+let stopped=false
+btn.onclick=()=>{stopped=!stopped;document.querySelectorAll('haus-huettchen').forEach(el=>el.toggleAttribute('freeze',stopped));btn.textContent=stopped?'Alle abspielen':'Alle pausieren'}
+</script></html>

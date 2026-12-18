@@ -1,3 +1,5 @@
+import { registerHut } from './hut-figure.js'
+import { hutStyle, initHut, tapHut, saveHut } from './huettchen.js'
 import { splash, auroraStyle, startSplash } from './aurora.js'
 import fleetStyle from './fleet-style.js'
 import {carLids,carSoc,demoFleet} from './fleet.js'
@@ -49,10 +51,12 @@ import { details } from './details.js'
 import { render } from './render.js'
 import { english } from './english.js'
 
+registerHut()
+
 export class HausPanel extends HTMLElement {
   constructor() {
     super()
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}</style><div class="app boot">
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}${hutStyle}</style><div class="app boot">
       <div class="sky"><i></i><i></i><i></i></div>${splash}
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
@@ -242,6 +246,7 @@ export class HausPanel extends HTMLElement {
     const m = (this.m = model(config))
     if (o.demo) { demo(m); demoFleet(m) }
     else this.unsub = observe(this.hass, () => this.init())
+    initHut(m, o.demo ? m.S.entities : this.hass.states)
     this.ops = actions(m, this)
     m.alarms = this.alarms = alarmMonitor(m, this)
     Object.assign(this, pulseView(m), roomView(m), energyView(m))
@@ -698,6 +703,8 @@ export class HausPanel extends HTMLElement {
     if (value.startsWith('mp:')) return mediaAction(this, ...value.split(':').slice(1))
     const [key, id] = value.split(':')
     switch (key) {
+      case 'hut': return tapHut(this)
+      case 'hutSave': return saveHut(this)
       case 'waterDay':
         S.waterDay = +id
         return this.queue()
