@@ -24,6 +24,18 @@ export const auroraStyle = `
 @keyframes auroraMove{to{transform:var(--move)}}
 @keyframes auroraBeat{50%{transform:scale(.94)}}
 @keyframes auroraLine{from{transform:translateX(-40px)}to{transform:translateX(120px)}}
+.app:is([data-page=puls],[data-page=raeume],[data-page=energie]):not(.boot) .splash{opacity:.82;transition:opacity .55s}
+.app:is([data-page=puls],[data-page=raeume],[data-page=energie]):not(.boot) .splash i{animation:auroraMove calc(var(--time) * 1.65) ease-in-out infinite alternate}
+.app:is([data-page=puls],[data-page=raeume],[data-page=energie]) .sky i{animation-play-state:paused}
+${['raeume', 'energie'].map(page => {
+  const [first, second, third] = config.palette[page]
+  const layer = '.app[data-page=' + page + ']:not(.boot) .splash i'
+  return `
+${layer}:first-child{--color:${first}bf}
+${layer}:nth-child(2){--color:${second}bf}
+${layer}:nth-child(3){--color:${third}b3}
+${layer}:nth-child(4){--color:${first}80}`
+}).join('')}
 .boot .splash{opacity:1;transition:none}
 .boot.quiet:not(.failed) .splash{opacity:.35}
 .boot.quiet:not(.failed) .splash i{animation:none;will-change:auto}
@@ -31,7 +43,7 @@ export const auroraStyle = `
 .splash.daylight i:nth-child(2){--color:var(--two)}
 .splash.daylight i:nth-child(3){--color:var(--three)}
 .splash.daylight i:nth-child(4){--color:var(--four)}
-.boot .splash i{animation:auroraMove calc(var(--time) * var(--speed,1)) ease-in-out infinite alternate;will-change:transform}
+.boot .splash i{animation:auroraMove calc(var(--time) * var(--speed,.5)) ease-in-out infinite alternate;will-change:transform}
 .boot.failed{--speed:2}
 .boot.lite .splash i:nth-child(n+3){animation:none;will-change:auto}
 .welcome{z-index:15;opacity:0;visibility:hidden;transform:scale(.92);transition:opacity .28s,transform .28s,visibility 0s .28s;text-align:center;padding:clamp(12px,calc(48dvh - 48px),max(12px,100dvh - 280px)) 12px 0;text-shadow:0 2px 12px #0006}

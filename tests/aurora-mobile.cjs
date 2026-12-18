@@ -28,15 +28,32 @@ const assert = require('node:assert/strict')
       h.hass={language:'de',states:{},user:{name:'Alex'},config:{time_zone:'Europe/Berlin'}}
     })
     await p.waitForTimeout(900)
+    const durations = () => p.locator('.splash i').evaluateAll(nodes =>
+      nodes.map(el => parseFloat(getComputedStyle(el).animationDuration)))
+    assert.deepEqual(await durations(), [3.5, 4, 3, 4.5])
     assert.deepEqual(await p.locator('.splash i').evaluateAll(nodes =>
       nodes.map(el => getComputedStyle(el).getPropertyValue('--color').trim().slice(0,7))),
       ['#FF8A4C', '#7A5CFF', '#2EC4B6', '#FF8A4C'])
     await init()
     await p.waitForTimeout(800)
     assert.equal(await p.locator('.boot').count(),0)
-    assert.equal(await p.locator('.splash').evaluate(el => getComputedStyle(el).opacity), '0')
-    assert.ok(await p.locator('[data-page=puls] .sky').isVisible())
-    assert.equal(await p.locator('.splash').evaluate(x=>x.getAnimations({subtree:true}).length),0)
+    const palettes = {
+      puls: ['#FF8A4C', '#7A5CFF', '#2EC4B6', '#FF8A4C'],
+      raeume: ['#FFB347', '#E0607E', '#6A5CFF', '#FFB347'],
+      energie: ['#FFC94D', '#2E8BFF', '#2EC4B6', '#FFC94D'],
+    }
+    for (const page of ['puls', 'raeume', 'energie', 'puls']) {
+      await p.evaluate(page => document.querySelector('haus-panel').go(page), page)
+      await p.waitForTimeout(750)
+      assert.deepEqual(await durations(), [11.55, 13.2, 9.9, 14.85])
+      assert.deepEqual(await p.locator('.splash i').evaluateAll(nodes =>
+        nodes.map(el => getComputedStyle(el).getPropertyValue('--color').trim().slice(0,7))), palettes[page])
+      assert.equal(await p.locator('.app').getAttribute('data-page'), page)
+      assert.equal(await p.locator('.splash').evaluate(el => getComputedStyle(el).opacity), '0.82')
+      assert.equal(await p.locator('.splash').evaluate(x=>x.getAnimations({subtree:true}).length), 4)
+      assert.equal(await p.locator('.sky i').first().evaluate(el => getComputedStyle(el).animationPlayState),
+        'paused')
+    }
     await p.evaluate(()=>document.querySelector('haus-panel').replaceWith(document.createElement('haus-panel')))
     await init()
     await p.waitForTimeout(180)
