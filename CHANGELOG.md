@@ -1,3 +1,7 @@
+## v0.7.2
+
+- Frunk und Kofferraum zeigen bei schlafendem oder nicht erreichbarem Fahrzeug den zuletzt bestätigten Zustand. Offline-Daten erzeugen keine neuen Klappenwarnungen.
+
 ## v0.7.0
 
 - Hauslüftung aus HAUS-OPS mit Timer-Ring, vier Leistungsstufen, Luftwerten und CO₂-Empfehlungen im Puls.

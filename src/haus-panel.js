@@ -1,6 +1,6 @@
 import { splash, auroraStyle, startSplash } from './aurora.js'
 import fleetStyle from './fleet-style.js'
-import {carSoc,demoFleet} from './fleet.js'
+import {carLids,carSoc,demoFleet} from './fleet.js'
 import {bindCar,carAction} from './fleet-actions.js'
 import areasStyle from './areas-style.js'
 import securityStyle from './security-style.js'
@@ -328,7 +328,10 @@ export class HausPanel extends HTMLElement {
       }
       this.presence()
     }
-    for(const car of this.m.C.fleet || [])carSoc(this.m,car)
+    for (const car of this.m.C.fleet || []) {
+      carSoc(this.m, car)
+      carLids(this.m, car)
+    }
     syncMedia(this)
     syncAC(this)
     syncVent(this)

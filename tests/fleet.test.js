@@ -134,3 +134,64 @@ test('Only a deliberate hold can wake the car, sleeping commands are discarded',
   assert.equal(h.calls.length, 0)
   assert.match(h.toasts[0], /aufwecken/)
 })
+
+function lidNotices(m) {
+  const rows = []
+  carNotices(m, (_, __, message) => rows.push(message))
+  return rows.join(' ')
+}
+
+test('Offline covers cannot create new warnings, including on cold start', () => {
+  for (const state of ['off', 'asleep', 'offline', 'unknown', 'unavailable', 'sleeping']) {
+    const { m } = fixture()
+    const { ids } = m.C.fleet[0]
+    const rows = m.S.entities
+    rows[ids.online].state = state
+    rows[ids.frunk].state = rows[ids.trunk].state = 'open'
+    assert.doesNotMatch(lidNotices(m), /Frunk|Kofferraum/)
+    assert.match(carView(m), /Frunk –/)
+  }
+})
+
+test('Confirmed states survive sleep and stale readings on wake, independently per lid', () => {
+  const { m } = fixture()
+  const { raw } = readCar(m)
+  raw('trunk').state = 'open'
+  assert.match(lidNotices(m), /Kofferraum offen/)
+  raw('online').state = 'off'
+  raw('frunk').state = 'open'
+  raw('trunk').state = 'closed'
+  assert.match(carView(m), /Frunk zuletzt zu/)
+  assert.match(lidNotices(m), /Kofferraum zuletzt offen/)
+  assert.doesNotMatch(lidNotices(m), /Frunk/)
+  assert.doesNotMatch(carView(m), /data-gesture="trunk"/)
+  raw('online').state = 'on'
+  raw('online').last_changed = new Date().toISOString()
+  assert.match(lidNotices(m), /Kofferraum zuletzt offen/)
+  raw('trunk').last_updated = raw('online').last_changed
+  assert.doesNotMatch(lidNotices(m), /Kofferraum|Frunk/)
+  raw('frunk').last_updated = raw('online').last_changed
+  assert.match(lidNotices(m), /Frunk offen/)
+})
+
+test('Restored and disconnected states do not overwrite stored readings across page loads', t => {
+  const values = new Map()
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+  } })
+  t.after(() => old ? Object.defineProperty(globalThis, 'localStorage', old) : delete globalThis.localStorage)
+  const { m } = fixture()
+  m.S.demo = false
+  m.S.gateUser = 'one'
+  const { raw } = readCar(m)
+  raw('trunk').state = 'open'
+  raw('trunk').attributes.restored = true
+  delete m.S.lidHistory
+  assert.match(carView(m), /Kofferraum zuletzt zu/)
+  m.S.online = false
+  delete raw('trunk').attributes.restored
+  assert.doesNotMatch(lidNotices(m), /Kofferraum/)
+  m.S.gateUser = 'two'
+  assert.match(carView(m), /Kofferraum –/)
+})

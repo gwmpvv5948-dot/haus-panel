@@ -193,6 +193,43 @@ export const fmt = (n, d = 0) =>
     ? (+n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })
     : '–'
 export const clock = (t) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+// Only telemetry from the current awake session can replace a confirmed lid state.
+// Cached values are display-only and must never authorize a vehicle command.
+export function carLids(m, car) {
+  const { S } = m
+  const online = S.entities[car.ids.online]
+  const awake = S.online && ['on', 'online'].includes(online?.state) && !online.attributes?.restored
+  const since = Date.parse(online?.last_changed)
+  const cache = (S.lidHistory ??= new Map())
+  const lids = {}
+  for (const k of ['frunk', 'trunk']) {
+    const id = car.ids[k]
+    if (!id) continue
+    const row = S.entities[id]
+    const key = JSON.stringify(['haus-panel.lid', S.gateUser, car.id, id])
+    const persist = S.gateUser && !S.demo
+    const valid = value => ['open', 'closed'].includes(value)
+    if (!cache.has(key)) {
+      let saved
+      if (persist) {
+        try { saved = localStorage.getItem(key) } catch {}
+      }
+      cache.set(key, valid(saved) ? saved : undefined)
+    }
+    const updated = Date.parse(row?.last_reported || row?.last_updated || row?.last_changed)
+    const live = !!(awake && !row?.attributes?.restored && valid(row?.state) &&
+      (!Number.isFinite(since) || updated >= since))
+    if (live && cache.get(key) !== row.state) {
+      cache.set(key, row.state)
+      if (persist) {
+        try { localStorage.setItem(key, row.state) } catch {}
+      }
+    }
+    lids[k] = { live, value: cache.get(key) }
+  }
+  return lids
+}
+
 export function readCar(m, c = m.C.fleet[m.S.carIndex || 0]) {
   const { ids, opts } = c,
     raw = (k) => m.S.entities[ids[k]] || {},
@@ -236,6 +273,7 @@ export function readCar(m, c = m.C.fleet[m.S.carIndex || 0]) {
   const windows = opened('windows') || wheels.some((_, i) => opened('win' + i))
   return {
     c,
+    lids: carLids(m, c),
     ids,
     raw,
     attr,
@@ -273,8 +311,10 @@ export function carNotices(m, add) {
       alerts.push('Akku niedrig · Kabel fehlt')
     if (v.bad.some(Boolean)) alerts.push('Reifendruck prüfen')
     if (v.windows) alerts.push('Fenster offen')
-    if (v.opened('frunk')) alerts.push('Frunk offen')
-    if (v.opened('trunk')) alerts.push('Kofferraum offen')
+    for (const [k, label] of [['frunk', 'Frunk'], ['trunk', 'Kofferraum']]) {
+      const lid = v.lids[k]
+      if (lid?.value === 'open') alerts.push(label + (lid.live ? ' offen' : ' zuletzt offen'))
+    }
     if (alerts.length) add(m.esc(c.name), 'car:' + i, alerts.join(' · '), '', 'yellow')
   })
 }

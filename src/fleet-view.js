@@ -118,7 +118,14 @@ function vehicle(v, esc) {
   const locked = state('doors') === 'locked'
   const sw = attr('software'),
     update = state('software') === 'on'
-  const holds = ['frunk', 'trunk'].filter((k) => state(k) === 'closed')
+  const lidStatus = (k, label) => {
+    const lid = v.lids[k]
+    if (!lid) return ''
+    const open = lid.value === 'open'
+    const text = lid.value ? (lid.live ? '' : 'zuletzt ') + (open ? 'offen' : 'zu') : '–'
+    return '<span class="' + (open ? 'fwarn' : '') + '">' + label + ' ' + text + '</span>'
+  }
+  const holds = ['frunk', 'trunk'].filter((k) => v.lids[k]?.live && state(k) === 'closed')
   return `${body}<div class="fplan">
  <div class="flabel">${status(
    'doors',
@@ -126,7 +133,7 @@ function vehicle(v, esc) {
    wheels.some((_, i) => opened('door' + i)),
    wheels.some((_, i) => has('door' + i)),
  )}${status('windows', 'Fenster', v.windows, has('windows') || wheels.some((_, i) => has('win' + i)))}</div>
- <div class="flabel right">${status('frunk', 'Frunk')}${status('trunk', 'Kofferraum')}</div>
+ <div class="flabel right">${lidStatus('frunk', 'Frunk')}${lidStatus('trunk', 'Kofferraum')}</div>
  ${wheels.map((k, i) => (has(k) ? `<div class="ftire ${i % 2 ? 'right' : ''} ${bad[i] ? 'fwarn' : ''}" style="top:${i < 2 ? 48 : 92}px"><b>${fmt(tires[i], 1)}</b> bar${small('Reifen ' + ['VL', 'VR', 'HL', 'HR'][i])}</div>` : '')).join('')}
  <div class="flabel bottom">${status('port', 'Ladeklappe')}</div></div>
  ${warning ? '<b class="fwarn">Reifendruck prüfen</b>' : ''}
