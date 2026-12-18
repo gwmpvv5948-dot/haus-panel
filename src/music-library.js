@@ -206,7 +206,7 @@ export function libraryView(m) {
   const v = m.S.library,
     esc = m.esc
   const tabs = {
-    ...(m.C.likedPlaylist ? { liked: '❤️ Lieblingssongs' } : {}),
+    ...(m.C.likedPlaylist ? { liked: 'Lieblingssongs' } : {}),
     ...categories,
     queue: 'Warteschlange',
   }
@@ -231,7 +231,12 @@ export function libraryView(m) {
       '<div class="ml-bar"><div class="ml-tabs">' +
       Object.entries(tabs)
         .map(([k, label]) =>
-          btn('ml:category:' + k, label, '', !v.query && v.category === k ? 'current' : ''),
+          btn(
+            'ml:category:' + k,
+            k === 'liked' ? icon('heart', 20) : label,
+            k === 'liked' ? label : '',
+            !v.query && v.category === k ? 'current' : '',
+          ),
         )
         .join('') +
       '</div>' +

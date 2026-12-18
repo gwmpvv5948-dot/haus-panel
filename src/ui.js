@@ -35,13 +35,14 @@ const paths = {
   pause: 'M7 5h2v14H7zM15 5h2v14h-2z',
   alert: 'M12 8v5m0 3v.2M12 2a10 10 0 1 0 .01 0',
   power: 'M12 2v10M6 6a9 9 0 1 0 12 0',
+  heart: 'M12 21 3.8 13A5.7 5.7 0 0 1 12 5.1 5.7 5.7 0 0 1 20.2 13Z',
   music: 'M9 18V6l11-3v13M9 18a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3',
   next: 'm9 6 6 6-6 6',
   prev: 'm15 6-6 6 6 6',
   close: 'M6 6l12 12M6 18 18 6',
 }
 export const icon = (key, size = 22) =>
-  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${['moon', 'pause', 'play', 'trackNext', 'trackBack', 'cloud'].includes(key) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
+  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${['heart', 'moon', 'pause', 'play', 'trackNext', 'trackBack', 'cloud'].includes(key) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
 export const btn = (action, text, label = '', cls = '') =>
   `<button class="${cls}" data-action="${action}" ${label ? 'aria-label="' + label + '"' : ''}>${text}</button>`
 

@@ -7,7 +7,9 @@ export default `
 .ml-find input{flex:1;min-width:0;background:none;border:none;color:white;font-size:16px}
 .ml-find input::placeholder{color:#fffb}
 .ml-find button,.ml-row button{min-height:44px}
-.ml-tabs{overflow-x:auto;touch-action:pan-x}
+.ml-tabs{overflow-x:auto;overscroll-behavior-x:contain}
+.ml-tabs,.ml-tabs button{touch-action:pan-x pinch-zoom}
+.ml-tabs [data-action="ml:category:liked"]{width:44px;padding:0}
 .ml-tabs button{flex:none;padding:0 13px;font-size:14px}
 .ml-tabs .current{background:white;color:#21182c}
 .ml-list{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:14px}

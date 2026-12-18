@@ -85,7 +85,7 @@ test('liked songs opens the configured playlist directly before Playlists', asyn
   await libraryAction(host, 'open')
   assert.equal(calls[0].media_content_id, host.m.C.likedPlaylist)
   assert.equal(calls[0].entity_id, entity)
-  assert.match(libraryView(host.m), /❤️ Lieblingssongs.*Playlists.*Lied/)
+  assert.match(libraryView(host.m), /aria-label="Lieblingssongs"><svg .*fill="currentColor".*Playlists.*Lied/)
   await libraryAction(host, 'category', 'playlist')
   assert.equal(calls.at(-1).service_data.media_type, 'playlist')
 })

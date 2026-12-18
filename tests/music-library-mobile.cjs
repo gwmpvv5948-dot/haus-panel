@@ -79,7 +79,13 @@ const assert = require('node:assert/strict')
     await tap('media:media_player.sonos_kueche')
     await tap('ml:open')
     await p.locator('.ml-list:not(.ml-grid) .ml-row').first().waitFor()
-    assert.equal(await p.locator('.ml-tabs button').first().textContent(), '❤️ Lieblingssongs')
+    const liked = p.getByRole('button', { name: 'Lieblingssongs', exact: true })
+    assert.equal(await liked.textContent(), '')
+    assert.equal(await liked.locator('svg').getAttribute('fill'), 'currentColor')
+    assert.ok(await p.locator('.ml-tabs').evaluate((bar) =>
+      bar.scrollWidth > bar.clientWidth &&
+      [...bar.children].every((button) => getComputedStyle(button).touchAction.includes('pan-x')),
+    ))
     assert.equal(
       await p.locator('.ml-tabs .current').getAttribute('data-action'),
       'ml:category:liked',
