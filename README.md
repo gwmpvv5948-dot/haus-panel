@@ -24,6 +24,8 @@ Ein eigenes Panel für Home Assistant ab **2025.1**. Haus-Puls zeigt offene Hinw
 
 Bei Standardpfad `/haus` einmalig in Safari auf dem HA-Server `/haus_panel_files/home.html` aufrufen. Über **Teilen → Zu Home-Bildschirm hinzufügen** die Option **Als Web-App öffnen** aktivieren. Dann **Hüttchen** vom Home-Bildschirm starten und bei Bedarf erneut anmelden. Die Startseite enthält keine Zugangsdaten. Die App benötigt eine Verbindung zum HA-Server. Bei einem lokalen Server ist sie nur im Heimnetz oder über einen eingerichteten Fernzugang erreichbar.
 
+Das App-Symbol zeigt das farbige Hüttchen. Falls ein vorhandenes iPhone-Symbol noch das alte Bild zeigt, füge die Startseite erneut zum Home-Bildschirm hinzu. In der HA-Seitenleiste übernimmt das einfarbige Symbol `huettchen:haus` die Farbe des aktiven Designs. Ein individuell gewähltes Symbol bleibt erhalten.
+
 ## Bedienung
 
 In der Companion-App oder im Browser über die Seitenleiste **Hüttchen** öffnen. Für ein Wanddisplay den gewählten Pfad (standardmäßig `/haus`) im Kiosk-Modus aufrufen. Ab 900 px verfügbarer Panelbreite erscheinen Puls und Räume nebeneinander. Der Leistungsmodus verzichtet auf Hintergrundunschärfe im Glas.

@@ -2,7 +2,7 @@
 DOMAIN = "haus_panel"
 DEFAULTS = {
     "title": "Hüttchen",
-    "icon": "mdi:home-heart",
+    "icon": "huettchen:haus",
     "url_path": "haus",
     "require_admin": False,
 }

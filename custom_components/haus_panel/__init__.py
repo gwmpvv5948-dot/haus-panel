@@ -18,20 +18,26 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Rename only legacy defaults, keeping custom sidebar and entry names."""
+    """Upgrade the original sidebar defaults without replacing custom names or icons."""
     if entry.version != 1:
         return False
+    if entry.minor_version >= 3:
+        return True
+    data, options = dict(entry.data), dict(entry.options)
+    title = entry.title
     if entry.minor_version < 2:
         legacy = {"Haus", "Haus Panel"}
-        title = DEFAULTS["title"]
-        data, options = dict(entry.data), dict(entry.options)
+        if title in legacy:
+            title = DEFAULTS["title"]
         for values in (data, options):
             if values.get("title") in legacy:
-                values["title"] = title
-        hass.config_entries.async_update_entry(
-            entry, data=data, options=options, minor_version=2,
-            title=title if entry.title in legacy else entry.title,
-        )
+                values["title"] = DEFAULTS["title"]
+    for values in (data, options):
+        if values.get("icon") == "mdi:home-heart":
+            values["icon"] = DEFAULTS["icon"]
+    hass.config_entries.async_update_entry(
+        entry, data=data, options=options, minor_version=3, title=title,
+    )
     return True
 
 
@@ -42,6 +48,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await hass.http.async_register_static_paths([
             StaticPathConfig("/haus_panel_files", str(Path(__file__).parent / "frontend"), False)
         ])
+        # Register the icon even when a different dashboard opens first.
+        frontend.add_extra_js_url(hass, "/haus_panel_files/huettchen-icon.js?v=1")
         data["registered"] = True
 
     version = (await async_get_integration(hass, DOMAIN)).version

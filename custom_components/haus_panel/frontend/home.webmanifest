@@ -8,5 +8,16 @@
   "display": "standalone",
   "background_color": "#100e20",
   "theme_color": "#100e20",
-  "icons": [{"src": "home.png", "sizes": "256x256", "type": "image/png"}]
+  "icons": [
+    {
+      "src": "home-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "home-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }
