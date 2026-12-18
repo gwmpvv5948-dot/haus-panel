@@ -50,10 +50,14 @@ const assert = require('node:assert/strict')
         el.advance()
         if (el.current !== want) throw Error(el.current + ' != ' + want)
       }
+      let clock = el.time()
+      el.time = () => clock
       set({ window: true, base: 'fenster' })
       el.setAttribute('mood', 'hinweis')
       step('fenster')
-      el.reminder = el.time() - 1
+      clock += 29999
+      step('fenster')
+      clock++
       step('klopfen')
       step('fenster')
       set({ window: true, base: 'fenster', overdue: true })
@@ -62,6 +66,14 @@ const assert = require('node:assert/strict')
       step('fenster')
       set({})
       step('umschauen')
+      for (let i = 0; i < 2; i++) {
+        clock += 7999
+        step('umschauen')
+        clock++
+        step('zeigen')
+        step('umschauen')
+      }
+      delete el.time
       el.setAttribute('mood', 'alarm')
       el.setAttribute('scene', 'sirene')
       el.lastInput -= 61000

@@ -36,6 +36,8 @@ const cycle = {
   sabbern: 'drool',
 }
 const sessions = new WeakSet()
+const pointInterval = 8000
+
 export function idleDelay(mood, frequency, random = Math.random()) {
   return (
     (20000 + random * 20000) *
@@ -106,6 +108,7 @@ export function registerHut() {
         this.render()
       }
       disconnectedCallback() {
+        clearTimeout(this.pointTimer)
         this.events?.abort()
         this.observer?.disconnect()
         this.bounce?.cancel()
@@ -130,6 +133,7 @@ export function registerHut() {
           this.offset += performance.now() - this.pausedAt
           this.pausedAt = null
         }
+        this.schedulePoint()
         for (const svg of [...this.shadowRoot.children].slice(1))
           for (const a of svg.getAnimations({ subtree: true }))
             if (paused) a.pause()
@@ -151,6 +155,19 @@ export function registerHut() {
       }
       allowed(s) {
         return !this.disabled.includes(s)
+      }
+      schedulePoint() {
+        clearTimeout(this.pointTimer)
+        // The 3.6 s pointing scene and 4 s look cycle do not align with the reminder.
+        if (
+          this.paused || !this.full || this.mood !== 'hinweis' || this.context.window ||
+          this.current !== 'umschauen' || this.trigger || !this.allowed('zeigen') ||
+          this.hasAttribute('preview')
+        ) return
+        this.pointTimer = setTimeout(() => {
+          if (this.time() < this.reminder) this.schedulePoint()
+          else this.advance()
+        }, Math.ceil(this.reminder - this.time()))
       }
       resetIdle() {
         this.idleAt = this.time() + idleDelay(this.mood, this.getAttribute('idle'))
@@ -180,7 +197,7 @@ export function registerHut() {
         if (changed || this.context.clear !== previous.clear) this.resetStar()
         if (changed || previous.window !== this.context.window) {
           this.knocked = false
-          this.reminder = this.time() + 30000
+          this.reminder = this.time() + (this.context.window ? 30000 : pointInterval)
           if (!this.event) this.remaining = 0
         }
         if (!this.context.overdue) this.knocked = false
@@ -194,9 +211,9 @@ export function registerHut() {
           if (this.mood && mood === 'alarm' && !document.hidden) navigator.vibrate?.(60)
           this.mood = mood
           this.lastInput = this.time()
-          this.reminder = this.time() + 30000
           this.resetIdle()
         }
+        this.schedulePoint()
         if (this.svg) this.svg.setAttribute('aria-label', this.getAttribute('label') || mood)
         if (changed || this.animated !== this.full || !this.svg || !this.full) {
           this.animated = this.full
@@ -260,7 +277,7 @@ export function registerHut() {
           this.resetIdle()
           next = base
         } else if (this.mood === 'hinweis' && now >= this.reminder && this.allowed('zeigen')) {
-          this.reminder = now + 30000
+          this.reminder = now + pointInterval
           next = 'zeigen'
         } else if (this.getAttribute('idle') !== 'off') {
           if (this.mood === 'nacht' && c.clear && now >= this.starAt && this.allowed('stern')) {
