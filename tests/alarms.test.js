@@ -147,7 +147,18 @@ test('critical indoor warning follows HAUS-OPS reference room threshold', () => 
   m.S.entities['sensor.test'] = { state: '1500' }
   assert.equal(monitor.list().length, 0)
   m.S.entities['sensor.test'].state = '1501'
-  assert.equal(monitor.list()[0].id, 'air')
+  const minute = 60000
+  assert.deepEqual(monitor.list(0), [])
+  assert.deepEqual(monitor.list(29 * minute), [])
+  m.S.entities['sensor.test'].state = '1500'
+  assert.deepEqual(monitor.list(30 * minute), [])
+  m.S.entities['sensor.test'].state = '1600'
+  assert.deepEqual(monitor.list(31 * minute), [])
+  m.S.entities['sensor.test'].state = '1700'
+  assert.deepEqual(monitor.list(61 * minute - 1), [])
+  assert.equal(monitor.list(61 * minute)[0].id, 'air')
+  m.S.entities['sensor.test'].state = '1499'
+  assert.deepEqual(monitor.list(61 * minute + 1), [])
 })
 
 test('yellow acknowledgement follows HA across clients, mute stays local, next episode is fresh', async () => {
@@ -191,7 +202,8 @@ test('central air alert replaces the local warning and uses the HA acknowledgeme
   m.S.entities[id].state = 'idle'
   assert.equal(monitor.list().length, 0)
   m.S.entities[id].state = 'unavailable'
-  assert.equal(monitor.list()[0].id, 'air')
+  assert.deepEqual(monitor.list(0), [])
+  assert.equal(monitor.list(1800000)[0].id, 'air')
 })
 
 test('HAUS-OPS red drives the hut siren until cleared, independently of acknowledgement', () => {

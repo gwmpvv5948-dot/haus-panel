@@ -4,6 +4,8 @@ Beim Halten von „Quittieren“ ruft das Panel für eine HA-Warnung `alert.turn
 
 ## Kritische Innenluft
 
+Der gemeinsame Binärsensor löst erst nach 30 Minuten durchgehend kritischer Innenluft aus. Sobald kein Messwert mehr über seiner Schwelle liegt, endet die Warnung sofort und die nächste Überschreitung startet eine neue Frist. Die Wiederholung des Alerts ist davon unabhängig. Ohne zentrale Entität misst Hüttchen die Frist lokal ab der ersten beobachteten Überschreitung.
+
 Die gemeinsame Entität ist `alert.haus_ops_luftqualitaet_gelb`. Die Konfiguration in Home Assistant ist für beide Oberflächen maßgeblich.
 
 1. Die aufgelösten Sensorgruppen aus `airBindings` als lokale JSON-Liste mit je `sensors` (priorisierte Entitäts-IDs) und `limit` (fünfter Grenzwert) an `node tools/air-alert.mjs` übergeben. Die Ausgabe ist ein HA-Paket. Bei geänderten Schwellen oder Sensoren auch das Paket aktualisieren.

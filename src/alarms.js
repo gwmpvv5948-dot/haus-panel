@@ -54,7 +54,9 @@ export function alarmConfig(states, options, ops = {}) {
   }
 }
 
-// The indoor HAUS-OPS warning is calculated by the frontend, not an alert.* entity.
+const airDelay = 30 * 60 * 1000
+
+// Local fallback for installations without the shared HAUS-OPS air alert.
 // Index > 200 corresponds to the fifth breakpoint of the six configured limits.
 export function airBindings(config, states, areas, deviceArea, registry) {
   if (!config?.thresholds) return []
@@ -119,6 +121,7 @@ export function alarmMonitor(m, host) {
   const { C, S, esc } = m
   const cfg = C.ops
   const memory = new Map()
+  let airDue = null
   let sequence = 0,
     previous = '',
     nextReminder = 0,
@@ -203,7 +206,10 @@ export function alarmMonitor(m, host) {
         source = { id, room: binding.room }
       }
     }
-    if (source && !['on', 'off', 'idle'].includes(live[centralAir]?.state)) {
+    // The shared sensor already applies delay_on. Only time the local fallback.
+    if (!source || ['on', 'off', 'idle'].includes(live[centralAir]?.state)) airDue = null
+    else airDue ??= now + airDelay
+    if (airDue !== null && now >= airDue) {
       const v = live[source.id]
       add(
         'air',
@@ -298,6 +304,7 @@ export function alarmMonitor(m, host) {
     }
     previous = key
     const deadlines = rows.filter((r) => r.muted).map((r) => r.record.until)
+    if (airDue !== null && airDue > now) deadlines.push(airDue)
     if (key && S.online) deadlines.push(nextReminder)
     if (deadlines.length)
       timeout = setTimeout(() => host.queue(), Math.max(1, Math.min(...deadlines) - now))

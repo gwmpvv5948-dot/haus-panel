@@ -12,6 +12,7 @@ console.log(`template:
   - binary_sensor:
       - name: Haus OPS Luftqualitaet kritisch
         unique_id: haus_ops_luftqualitaet_kritisch
+        delay_on: "00:30:00"
         state: >-
           {% set result = namespace(critical=false, valid=false) %}
           {% for ids, limit in [${entries.join(', ')}] %}
