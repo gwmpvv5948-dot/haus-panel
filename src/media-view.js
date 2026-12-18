@@ -1,3 +1,4 @@
+import { libraryView } from './music-library.js'
 import { btn, icon } from './ui.js'
 import {
   trackKey,
@@ -186,14 +187,14 @@ export function mediaView(host, id) {
   const status = playing ? 'Spielt' : m.state(id) === 'paused' ? 'Pausiert' : 'Bereit'
   const source = a.source || (/^spotify/i.test(a.media_content_id) ? 'Spotify' : sonos ? 'Sonos' : '')
   const header =
-    tab === 'mix'
+    tab === 'library' ? 'Meine Musik' : tab === 'mix'
       ? 'Lautsprecher'
       : tab === 'queue'
         ? 'Warteschlange'
         : tab === 'sleep'
           ? 'Schlaf-Timer'
           : name
-  const sub = offline
+  const sub = tab === 'library' ? name : offline
     ? 'Nicht erreichbar'
     : tab
       ? esc(station) + ' · ' + status
@@ -260,6 +261,7 @@ export function mediaView(host, id) {
   let body = ''
   if (offline)
     body = `<p class="mp-error">Lautsprecher nicht erreichbar${since}</p><div style="filter:grayscale(1)">${art}<b>${old}</b></div>`
+  else if (tab === 'library') body = libraryView(m)
   else if (tab === 'mix') body = mixer(m, id, x)
   else if (tab === 'queue')
     body = queue
@@ -313,5 +315,7 @@ export function mediaView(host, id) {
     const next = queue[current < 0 ? 1 : current + 1]
     body += `<div class="mp-foot">${next ? btn('mp:queue', 'Als Nächstes: ' + esc(queueTrack(next).title)) : queue.length ? btn('mp:queue', 'Warteschlange') : ''}${btn('mp:mix', icon('speaker', 16) + (ids.length > 1 ? name.replaceAll(' + ', ' · ') + ' ›' : '+ Räume'))}${timer && (!next || remaining) ? btn('mp:sleep', icon('moon', 15) + (remaining ? 'Aus in ' + remaining + ' min' : 'Timer')) : ''}</div>`
   }
+  if (!tab && !offline && C.players?.[id]?.music)
+    body = btn('ml:open', icon('music', 18) + ' Meine Musik · Suche  ›', 'Meine Musik öffnen', 'ml-open') + body
   return `<section class="mp ${kind} ${tab || ''} ${x.sampled ? 'sampled' : ''} ${art ? '' : 'text-only'}" style="${style}"><header>${tab ? btn('mp:back', '‹', 'Zurück', 'glass') : ''}<div><h2 id="heading">${header}</h2><small>${sub}</small></div>${btn('close', icon('close'), 'Schließen', 'glass')}</header><div class="mp-body" data-key="${tab || kind}">${body}</div><div class="mp-alert" role="status"></div></section>`
 }

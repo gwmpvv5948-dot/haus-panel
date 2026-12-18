@@ -172,6 +172,7 @@ async function refreshFavorites(host, id) {
 }
 export function openPlayer(host, id) {
   const { S, C } = host.m
+  S.library = null
   S.mpTab = ''
   S.mpFavOpen = false
   S.mpTone = null
@@ -226,7 +227,7 @@ export function openPlayer(host, id) {
 }
 export function setVolumes(host, rows, value) {
   const m = host.m
-  for (const [id, v] of shift(rows, value, limit(m))) {
+  for (const [id, v] of shift(rows, value, (id) => limit(m, id))) {
     send(
       host,
       id,
@@ -406,7 +407,7 @@ export function bindPlayer(host, signal) {
   let start, drag
   on('pointerdown', (e) => {
     const target = e.target.closest('.mp-mini,.mp')
-    if (!target || e.target.closest('input,.mp-fav,.mp-faders')) return
+    if (!target || e.target.closest('input,.mp-fav,.mp-faders,.ml')) return
     start = { target, x: e.clientX, y: e.clientY }
   })
   on('pointerup', (e) => {
@@ -463,7 +464,7 @@ export function bindPlayer(host, signal) {
           { media_position: v, media_position_updated_at: new Date().toISOString() },
         )
     } else {
-      const value = average(shift(drag.rows, v, limit(m)))
+      const value = average(shift(drag.rows, v, (id) => limit(m, id)))
       input.parentNode.style.setProperty('--v', value + '%')
       input.previousElementSibling.textContent =
         value + (input.parentNode.matches('.vertical') ? '' : ' %')

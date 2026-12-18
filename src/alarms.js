@@ -179,6 +179,9 @@ export function alarmMonitor(m, host) {
         true,
       )
     }
+    // A configured Home Assistant alert owns the air episode on all clients.
+    // Avoid also generating a second, locally acknowledged warning for it.
+    const centralAir = cfg.yellow.find(id => id === 'alert.haus_ops_luftqualitaet_gelb')
     for (const id of cfg.yellow) {
       const v = live[id]
       if (!['on', 'off'].includes(v?.state)) continue
@@ -195,7 +198,7 @@ export function alarmMonitor(m, host) {
         source = { id, room: binding.room }
       }
     }
-    if (source) {
+    if (source && !['on', 'off', 'idle'].includes(live[centralAir]?.state)) {
       const v = live[source.id]
       add(
         'air',
@@ -227,7 +230,9 @@ export function alarmMonitor(m, host) {
       : pending
         ? lang('Warte auf Bestätigung', 'Awaiting confirmation')
         : acknowledged
-          ? lang('Quittiert', 'Acknowledged')
+          ? severity === 'yellow' && !local
+            ? lang('Überall quittiert', 'Acknowledged everywhere')
+            : lang('Quittiert', 'Acknowledged')
           : muted
             ? lang('Stumm', 'Muted') + ' · ' + row.minutes + ' min'
             : lang('Neu', 'New')
@@ -239,7 +244,7 @@ export function alarmMonitor(m, host) {
         : `<div class="ops-actions">
       ${ackAllowed ? `<button data-ack="${record.token}" aria-label="${en ? 'Hold to acknowledge' : 'Zum Quittieren halten'} · 1,2 s" ${S.online ? '' : 'disabled'}>${lang('Quittieren', 'Acknowledge')} · ${en ? '1.2' : '1,2'} s</button>` : ''}
       <button data-action="mute:${record.token}">${muted ? lang('Ton an', 'Unmute') : lang('Stumm 30 min', 'Mute 30 min')}</button></div>`
-    return `<article class="glass ops ${severity} ${row.fresh ? 'new' : ''}" data-key="ops-${record.token}">
+    return `<article class="glass ops ${severity} ${row.fresh ? 'new' : ''}" data-key="ops-${record.token}" data-hut-action="${row.id === 'air' ? 'luft' : 'info:' + esc(row.id)}">
       <div class="ops-label">${icon('alert', 17)} HAUS-OPS · ${severity === 'red' ? lang('Rot', 'Red') : severity === 'yellow' ? lang('Gelb', 'Yellow') : 'Status'}<span>${status}</span></div>
       ${row.id === 'air' || /luftqualität|luft verbraucht|schlechte luft|co₂|co2/i.test(title) ? '<button data-action="luft"><b>' + esc(title) + ' ›</b></button>' : '<b>' + esc(title) + '</b>'}${causes.length ? '<small>' + causes.map(esc).join('<br>') + '</small>' : ''}${buttons}
       ${local && !disabled ? '<small>' + lang('Quittierung nur in diesem Panel', 'Acknowledgement on this panel only') + '</small>' : ''}

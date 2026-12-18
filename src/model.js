@@ -141,6 +141,7 @@ export function model(C) {
       C.gate?.contact,
       C.gate?.relay,
       ...Object.keys(C.players || {}),
+      ...Object.values(C.players || {}).map(p => p.music?.entity),
       ...Object.values(C.players || {}).flatMap(p => Object.values(p.settings)),
       ...(C.radioGroup || []),
       C.routine?.radio,

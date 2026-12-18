@@ -1,3 +1,4 @@
+import { linkMusic } from './music-library.js'
 import {fleet} from './fleet.js'
 import { setupLights } from './light-sheet.js'
 import { players } from './media.js'
@@ -83,7 +84,10 @@ export async function discover(hass, options) {
   config.radioShortcut = ops?.profile?.music?.radio
   configureHousehold(config, local)
   setupLights(config, registry, devices, areas, floors || [], hass.states)
+  config.likedPlaylist = local?.likedPlaylist
+  config.volumeLimits = local?.volumeLimits
   config.players = players(config.rooms, registry, hass.states, options.sonos, local?.onlineSpeakers)
+  linkMusic(config.players, registry, devices, local?.musicPlayers)
   configureAir(config, ops?.air, local, registry, hass.states)
   configureVent(config, local, hass.states)
   findAC(config, hass.states, registry, devices, local, memory)
@@ -94,6 +98,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
   const devicesById = new Map(devices.map((x) => [x.id, x]))
   const ids = registry.filter(
     (x) =>
+      x.platform !== 'music_assistant' &&
       !x.hidden_by &&
       !x.disabled_by &&
       !devicesById.get(x.device_id)?.disabled_by &&

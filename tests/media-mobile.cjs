@@ -47,7 +47,12 @@ const assert = require('node:assert/strict')
       await p.screenshot({ path: 'Vorschau/' + name + '.png' })
     }
     await tap('media:media_player.sonos_kueche')
+    const volumeStyle = () => p.locator('.mp-vol').first().evaluate(el => [
+      getComputedStyle(el).backgroundColor, getComputedStyle(el, '::before').backgroundImage,
+      getComputedStyle(el, '::before').boxShadow,
+    ])
     await view('Radio')
+    const radioSlider = await volumeStyle()
     assert.equal(await p.locator('.mp-body > .mp-art').count(), 0)
     await tap('mp:favorites')
     await p.locator('.mp-fav').waitFor()
@@ -94,6 +99,7 @@ const assert = require('node:assert/strict')
     const sheet = p.locator('.mp.sampled')
     const color = () => sheet.evaluate((el) => el.style.getPropertyValue('--a'))
     const before = await color()
+    assert.deepEqual(await volumeStyle(), radioSlider)
     await p.evaluate(() => {
       const host = document.querySelector('haus-panel')
       const a = host.m.attr('media_player.sonos_wohnzimmer')
@@ -107,6 +113,7 @@ const assert = require('node:assert/strict')
     })
     await p.waitForTimeout(1000)
     assert.notEqual(await color(), before)
+    assert.deepEqual(await volumeStyle(), radioSlider)
     assert.equal(await color(), 'rgb(18,204,119)')
     await p.evaluate(() => {
       const host = document.querySelector('haus-panel')

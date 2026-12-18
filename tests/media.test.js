@@ -208,3 +208,12 @@ test('optional Sonos appears in the mixer while online even without a room tile'
     assert.equal(html.includes('mp:join:' + living), !m.missing(living))
   }
 })
+
+test('individual volume limits apply to single speakers and mixed groups', () => {
+  const { m } = fixture()
+  const living = 'media_player.wohnzimmer', dining = 'media_player.esszimmer'
+  m.C.volumeLimits = { [living]: 100 }
+  const cap = id => limit(m, id)
+  assert.deepEqual(shift([[living, 10]], 100, cap), [[living, 100]])
+  assert.deepEqual(shift([[living, 20], [dining, 20]], 90, cap), [[living, 90], [dining, 60]])
+})

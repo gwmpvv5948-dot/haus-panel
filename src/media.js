@@ -1,6 +1,6 @@
 export const clamp = (v, max = 100) => Math.min(max, Math.max(0, v))
-export const limit = (m) => {
-  const n = m.C.media_options?.max_volume
+export const limit = (m, id) => {
+  const n = m.C.volumeLimits?.[id] ?? m.C.media_options?.max_volume
   return Number.isFinite(n) ? clamp(Math.round(n)) : 60
 }
 export const steps = (m) => {
@@ -102,7 +102,7 @@ export const levels = (m, ids) =>
     .map((k) => [k, Math.round(m.attr(k).volume_level * 100)])
 export const average = (rows) => Math.floor(rows.reduce((n, [, v]) => n + v, 0) / rows.length) || 0
 export const shift = (rows, value, max) =>
-  rows.map(([k, v]) => [k, clamp(v + value - average(rows), max)])
+  rows.map(([k, v]) => [k, clamp(v + value - average(rows), typeof max === 'function' ? max(k) : max)])
 export function trackKey(a) {
   return JSON.stringify([
     a.entity_picture,

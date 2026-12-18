@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aurora · Vorschau</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:white;background:#0c0b19;font:16px/1.2 system-ui;--base:#0c0b19}
+
+.splash,.welcome{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.splash{z-index:-1;background:var(--base);opacity:0;transition:opacity .4s}
+.splash i{position:absolute;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--color),transparent 68%)}
+.splash i:first-child{--color:#FF8A4Cbf;width:108vmin;left:-30%;top:14%;--move:translate(41vw,14vh) scale(1.2);--time:7s}
+.splash i:nth-child(2){--color:#7A5CFFbf;width:118vmin;left:30%;top:31%;--move:translate(-44vw,-9vh) scale(.85);--time:8s}
+.splash i:nth-child(3){--color:#2EC4B6b3;width:113vmin;left:-15%;top:50%;--move:translate(38vw,-19vh) scale(1.15);--time:6s}
+.splash i:nth-child(4){--color:#FF8A4C80;width:92vmin;left:36%;top:7%;--move:translate(-31vw,24vh) scale(.9);--time:9s}
+@keyframes auroraMove{to{transform:var(--move)}}
+@keyframes auroraBeat{50%{transform:scale(.94)}}
+@keyframes auroraLine{from{transform:translateX(-40px)}to{transform:translateX(120px)}}
+.boot .splash{opacity:1;transition:none}
+.boot.quiet:not(.failed) .splash{opacity:.35}
+.boot.quiet:not(.failed) .splash i{animation:none;will-change:auto}
+.splash.daylight i:first-child{--color:var(--one)}
+.splash.daylight i:nth-child(2){--color:var(--two)}
+.splash.daylight i:nth-child(3){--color:var(--three)}
+.splash.daylight i:nth-child(4){--color:var(--four)}
+.boot .splash i{animation:auroraMove calc(var(--time) * var(--speed,.5)) ease-in-out infinite alternate;will-change:transform}
+.boot.failed{--speed:2}
+.boot.lite .splash i:nth-child(n+3){animation:none;will-change:auto}
+.welcome{z-index:15;opacity:0;visibility:hidden;transform:scale(.92);transition:opacity .28s,transform .28s,visibility 0s .28s;text-align:center;padding:clamp(12px,calc(48dvh - 48px),max(12px,100dvh - 280px)) 12px 0;text-shadow:0 2px 12px #0006}
+.boot.present .welcome{visibility:visible;opacity:1;transform:none;transition:opacity .16s}
+.house-mark{display:grid;place-items:center;margin:auto;width:96px;height:96px;border-radius:30px;background:linear-gradient(160deg,#ffffff47,#ffffff14);box-shadow:inset 0 0 0 1px #ffffff59,0 20px 50px #0005}
+.present .house-mark{animation:auroraBeat 2.4s ease-in-out infinite;will-change:transform}
+.loading-line{width:120px;height:4px;margin:32px auto 64px;border-radius:4px;overflow:hidden;background:#ffffff2e}
+.present .loading-line:before{content:'';display:block;width:40px;height:4px;border-radius:4px;background:white;animation:auroraLine 1.2s linear infinite;will-change:transform}
+.welcome b,.welcome small{display:block;font-size:22px;font-weight:600}
+.welcome small{font-size:15px;font-weight:500;color:#ffffffad;margin-top:6px}
+.welcome button:not([hidden]){pointer-events:auto;background:#ffffff26;border:1px solid #fff5;border-radius:24px;padding:12px 20px;margin-top:16px}
+.welcome button[hidden],.failed .loading-line,.boot .banner,.boot .sky{display:none}
+.failed .house-mark{margin-bottom:20px}
+.boot main,.boot .dock{visibility:hidden}
+@media(max-height:550px){.loading-line{margin:18px auto 24px}.welcome{padding-top:max(8px,calc(50dvh - 124px));overflow:auto;pointer-events:auto}.welcome:not(.boot *){pointer-events:none}}
+@media(prefers-reduced-motion:reduce){
+.app .splash,.app .welcome{transition:opacity .2s,visibility 0s .2s!important;transform:none}
+.app.boot .welcome{transition:opacity .2s!important}
+.app .splash i,.app .house-mark,.app .loading-line:before{will-change:auto}
+.app:not(.failed) .loading-line{background:none;height:auto;margin:22px auto}
+.app:not(.failed) .loading-line:before{content:'lädt …';display:block;background:none;width:auto;height:auto}
+}
+
+nav{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));width:100%;display:flex;justify-content:center;gap:10px}
+button{color:white;background:#15152699;border:1px solid #fff4;border-radius:32px;padding:12px 20px;font:inherit;cursor:pointer}
+.paused *,.paused *:before{animation-play-state:paused!important}
+</style>
+<body class="app boot present">
+<div class="splash" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="welcome">
+  <div class="house-mark" aria-hidden="true"><svg width="86" height="86" viewBox="0 0 180 180" fill="none" stroke="white" stroke-width="9.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M39 89V75L90 32L141 75V89M39 120V139H141V120M26 105H72M108 105H154"/>
+    <path stroke-width="6.4" stroke-linejoin="miter" d="M90 123L70 104C56 88 77 69 90 86C103 69 124 88 110 104Z"/>
+  </svg></div>
+  <div class="loading-line" aria-hidden="true"></div>
+  <div role="status" aria-live="polite"><b>Haus</b><small>verbinde …</small></div>
+  <button hidden>Erneut versuchen</button>
+</div>
+<nav><button id="pause">Pause</button><button onclick="location.reload()">Neu starten</button></nav>
+<script>
+const hour=new Date().getHours()
+document.querySelector('.welcome b').textContent=hour<11?'Guten Morgen':hour<18?'Guten Tag':hour<23?'Guten Abend':'Gute Nacht'
+document.querySelector('.welcome small').textContent='Aurora · Vorschau'
+document.querySelector('#pause').onclick=function(){
+  this.textContent=document.body.classList.toggle('paused')?'Weiter':'Pause'
+}
+</script></body></html>

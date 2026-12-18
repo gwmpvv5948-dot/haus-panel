@@ -1,0 +1,23 @@
+--- a/custom_components/haus_ops/frontend/haus-ops.js
++++ b/custom_components/haus_ops/frontend/haus-ops.js
+@@ -300,6 +300,10 @@
+   yellowWarnings() {
+     this.yellowMuted ??= new Map();
+-    const warnings = (this.config?.yellow_alerts ?? []).flatMap(id => {
++    const centralAir = 'alert.haus_ops_luftqualitaet_gelb';
++    const shared = ['on','off','idle'].includes(this.state(centralAir)?.state);
++    const ids = new Set(this.config?.yellow_alerts ?? []);
++    if (shared) ids.add(centralAir);
++    const warnings = [...ids].flatMap(id => {
+       const state = this.state(id);
+       if (!['on','off'].includes(state?.state)) {
+         this.yellowMuted.delete(id);
+@@ -315,7 +319,7 @@
+       const name = [...missingDetails,title].join(' · ');
+       return [{id,name,since:state.last_changed,status}];
+     });
+-    const name = this.airQuality.criticalWarning();
++    const name = shared ? null : this.airQuality.criticalWarning();
+     if (!name) {
+       this.airQualityWarning = undefined;
+       this.yellowMuted.delete(airQualityWarningId);

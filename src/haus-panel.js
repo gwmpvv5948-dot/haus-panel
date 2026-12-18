@@ -1,5 +1,6 @@
 import { registerHut } from './hut-figure.js'
 import { hutStyle, initHut, tapHut, saveHut } from './huettchen.js'
+import { libraryAction } from './music-library.js'
 import { splash, auroraStyle, startSplash } from './aurora.js'
 import fleetStyle from './fleet-style.js'
 import {carLids,carSoc,demoFleet} from './fleet.js'
@@ -114,6 +115,11 @@ export class HausPanel extends HTMLElement {
     this.abort = new AbortController()
     const { signal } = this.abort
     this.shadowRoot.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.target.matches('.ml-input') && !event.isComposing) {
+        event.preventDefault()
+        event.target.blur()
+        this.action('ml:search')
+      }
       if (event.key === 'Tab') this.app.classList.add('keyboard-nav')
     }, { capture: true, signal })
     this.shadowRoot.addEventListener('pointerdown', () => this.app.classList.remove('keyboard-nav'),
@@ -521,6 +527,11 @@ export class HausPanel extends HTMLElement {
       render(dialog, details(this, ...this.detail), this.localize)
       for (const el of dialog.querySelectorAll('[data-lsrange]')) el.value = el.defaultValue
       for (const el of dialog.querySelectorAll('[data-mp]')) if (!this.mpDrag) el.value = el.defaultValue
+      if (S.mpTab === 'library' && S.library?.restoreScroll) {
+        const list = dialog.querySelector('.ml-list')
+        if (list) list.scrollTop = S.library.scroll
+        S.library.restoreScroll = false
+      }
       const slider = dialog.querySelector('[data-volume]')
       if (slider && !this.volumeDrag) slider.value = slider.defaultValue
       const log = dialog.querySelector('.gate-log')
@@ -700,6 +711,7 @@ export class HausPanel extends HTMLElement {
     }
     if(value.startsWith('sc:'))return securityAction(this,...value.split(':').slice(1))
     if (value.startsWith('ls:')) return lightAction(this, ...value.split(':').slice(1))
+    if (value.startsWith('ml:')) return libraryAction(this, ...value.split(':').slice(1))
     if (value.startsWith('mp:')) return mediaAction(this, ...value.split(':').slice(1))
     const [key, id] = value.split(':')
     switch (key) {

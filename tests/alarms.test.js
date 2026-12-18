@@ -148,3 +148,47 @@ test('critical indoor warning follows HAUS-OPS reference room threshold', () => 
   m.S.entities['sensor.test'].state = '1501'
   assert.equal(monitor.list()[0].id, 'air')
 })
+
+test('yellow acknowledgement follows HA across clients, mute stays local, next episode is fresh', async () => {
+  const a = fixture(), b = fixture()
+  for (const client of [a, b]) client.send(level, 'normal')
+  const token = a.monitor.list()[0].record.token
+  a.monitor.command(token, false)
+  assert.equal(b.monitor.list()[0].fresh, true)
+  a.monitor.command(token, true)
+  await Promise.resolve()
+  assert.deepEqual(a.calls, [['alert', 'turn_off', { entity_id: alert }]])
+  assert.equal(b.monitor.list()[0].acknowledged, false)
+  for (const client of [a, b]) {
+    client.send(alert, 'off')
+    assert.equal(client.monitor.list()[0].acknowledged, true)
+    assert.equal(client.monitor.list()[0].fresh, false)
+    client.send(alert, 'idle')
+    assert.equal(client.monitor.list().length, 0)
+    client.send(alert, 'on')
+    assert.equal(client.monitor.list()[0].fresh, true)
+  }
+  assert.deepEqual(b.calls, [])
+})
+
+test('central air alert replaces the local warning and uses the HA acknowledgement', () => {
+  const id = 'alert.haus_ops_luftqualitaet_gelb'
+  const ops = { yellow: [id], air: [{ sensors: ['sensor.air'], limit: 1500, max: 2500 }] }
+  const m = model({ ...C, ops })
+  m.S.online = true
+  m.S.entities['sensor.air'] = { state: '2000' }
+  m.S.entities[id] = { state: 'on', attributes: { friendly_name: 'Kritische Luftqualität' } }
+  const calls = []
+  const monitor = alarmMonitor(m, { ops: { act: (...args) => calls.push(args) } })
+  const rows = monitor.list()
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].local, false)
+  monitor.command(rows[0].record.token, true)
+  assert.deepEqual(calls, [[id, 'turn_off', {}, 'off']])
+  m.S.entities[id].state = 'off'
+  assert.match(monitor.card(monitor.list()[0]), /Überall quittiert/)
+  m.S.entities[id].state = 'idle'
+  assert.equal(monitor.list().length, 0)
+  m.S.entities[id].state = 'unavailable'
+  assert.equal(monitor.list()[0].id, 'air')
+})
