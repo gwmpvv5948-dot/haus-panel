@@ -1,3 +1,4 @@
+import { bindPress, pressStyle } from './hut-press.js'
 import { randomScene } from './hut-context.js'
 import { composite } from './hut-layers.js'
 import { figure, standard, scenes } from './hut-scenes.js'
@@ -59,10 +60,11 @@ export function registerHut() {
         'idle',
         'disabled-scenes',
         'freeze',
+        'squish',
       ]
       constructor() {
         super()
-        this.attachShadow({ mode: 'open' }).innerHTML = '<style>' + style + '</style>'
+        this.attachShadow({ mode: 'open' }).innerHTML = '<style>' + style + pressStyle + '</style>'
         this.queue = []
         this.media = matchMedia('(prefers-reduced-motion: reduce)')
         this.visibility = () => this.pause()
@@ -99,6 +101,7 @@ export function registerHut() {
         this.observer.observe(this)
         this.events = new AbortController()
         const signal = this.events.signal
+        this.resetPress = bindPress(this, signal)
         document.addEventListener('visibilitychange', this.visibility, { signal })
         this.media.addEventListener('change', this.update, { signal })
         if (!this.hasAttribute('preview'))
@@ -138,6 +141,7 @@ export function registerHut() {
           for (const a of svg.getAnimations({ subtree: true }))
             if (paused) a.pause()
             else if (a.playState === 'paused' && !this.hasAttribute('freeze')) a.play()
+        if (paused) this.resetPress?.()
         if (this.bounce)
           paused ? this.bounce.pause() : this.bounce.playState === 'paused' && this.bounce.play()
       }
@@ -160,7 +164,7 @@ export function registerHut() {
         clearTimeout(this.pointTimer)
         // The 3.6 s pointing scene and 4 s look cycle do not align with the reminder.
         if (
-          this.paused || !this.full || this.mood !== 'hinweis' || this.context.window ||
+          this.pressing || this.paused || !this.full || this.mood !== 'hinweis' || this.context.window ||
           this.current !== 'umschauen' || this.trigger || !this.allowed('zeigen') ||
           this.hasAttribute('preview')
         ) return
@@ -194,6 +198,7 @@ export function registerHut() {
         const previous = this.context || {}
         this.context = JSON.parse(this.getAttribute('context') || '{}')
         const changed = this.mood !== mood
+        if (changed || this.animated !== this.full) this.resetPress?.()
         if (changed || this.context.clear !== previous.clear) this.resetStar()
         if (changed || previous.window !== this.context.window) {
           this.knocked = false
@@ -215,7 +220,7 @@ export function registerHut() {
         }
         this.schedulePoint()
         if (this.svg) this.svg.setAttribute('aria-label', this.getAttribute('label') || mood)
-        if (changed || this.animated !== this.full || !this.svg || !this.full) {
+        if (changed || this.animated !== this.full || !this.svg || (!this.full && !this.pressing)) {
           this.animated = this.full
           const inspect =
             this.opening && !this.context.window && mood === 'hinweis' && this.allowed('lupe')
@@ -237,7 +242,7 @@ export function registerHut() {
         }
       }
       advance() {
-        if (this.hasAttribute('preview')) return
+        if (this.pressing || this.hasAttribute('preview')) return
         const now = this.time(),
           base = this.base,
           c = this.context
@@ -329,7 +334,7 @@ export function registerHut() {
         template.innerHTML = figure(this.event ? 'fein' : this.mood, scene, this.drawnRain)
         this.svg = template.content.firstElementChild
         this.shadowRoot.append(this.svg)
-        if (this.full && this.svg.getAnimations({ subtree: true }).length)
+        if (this.full ? this.svg.getAnimations({ subtree: true }).length : this.hasAttribute('squish'))
           this.svg = composite(this.svg)
         this.svg.setAttribute('aria-label', this.getAttribute('label') || this.mood)
         if (old) {

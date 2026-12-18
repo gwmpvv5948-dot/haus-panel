@@ -1,0 +1,134 @@
+import { icon } from './ui.js'
+
+const norm = (value) =>
+  String(value || '')
+    .trim()
+    .toLowerCase()
+const key = (a) => a.media_album_name || a.media_title
+
+async function resolveAlbum(hass, target, a) {
+  const request = async (service, service_data) =>
+    (
+      await hass.callWS({
+        type: 'call_service',
+        domain: 'music_assistant',
+        service,
+        service_data,
+        return_response: true,
+      })
+    ).response
+  const result = await request('get_queue', { entity_id: target.entity }).catch(() => null)
+  const queue = result?.[target.entity] || result
+  const current = queue?.current_item?.media_item
+  if (
+    queue?.active &&
+    current?.album?.uri &&
+    norm(current.name) === norm(a.media_title) &&
+    (!a.media_album_name || norm(current.album.name) === norm(a.media_album_name))
+  )
+    return current.album
+  if (!a.media_album_name || !a.media_artist) return
+  const { albums } = await request('search', {
+    config_entry_id: target.entry,
+    name: a.media_album_name,
+    media_type: ['album'],
+    limit: 20,
+  })
+  const matches = albums.filter(
+    (album) =>
+      norm(album.name) === norm(a.media_album_name) &&
+      album.artists?.some((artist) => norm(artist.name) === norm(a.media_artist)),
+  )
+  return matches.find((album) => album.uri.startsWith('library://')) || matches[0]
+}
+
+export async function albumAction(host, action, index) {
+  const { m, detail, hass } = host,
+    { S } = m,
+    id = detail?.[1]
+  const target = m.C.players?.[id]?.music
+  if (detail?.[0] !== 'media' || !target || S.mpTab || !S.online || m.missing(id)) return
+  const a = m.attr(id)
+  if (action === 'open') {
+    const view = (S.albumFlip = { id, key: key(a), open: true, loading: true, tracks: [] })
+    host.queue()
+    try {
+      const album = await resolveAlbum(hass, target, a)
+      if (!album?.uri) {
+        view.error = 'Kein eindeutiges Album gefunden.'
+        return
+      }
+      if (S.albumFlip !== view || !view.open) return
+      view.album = album
+      const result = await hass.callWS({
+        type: 'media_player/browse_media',
+        entity_id: target.entity,
+        media_content_type: 'music',
+        media_content_id: album.uri,
+      })
+      view.tracks = result.children.filter((t) => t.can_play !== false && t.media_content_id)
+      if (!view.tracks.length) view.error = 'Keine Titel verfügbar.'
+    } catch {
+      view.error = 'Album konnte nicht geladen werden.'
+    } finally {
+      view.loading = false
+      if (S.albumFlip === view) host.queue()
+    }
+    return
+  }
+  const view = S.albumFlip
+  if (!view?.open || view.id !== id || view.key !== key(a)) return
+  if (action === 'close') {
+    view.open = false
+    host.queue()
+    return
+  }
+  const track = view.tracks[Number(index)]
+  if (action !== 'play' || !track || view.sending) return
+  view.sending = true
+  view.error = ''
+  host.queue()
+  try {
+    await hass.callService('music_assistant', 'play_media', {
+      entity_id: target.entity,
+      media_id: view.album.uri,
+      start_item: track.media_content_id,
+      enqueue: 'replace',
+      shuffle: false,
+    })
+    view.open = false
+  } catch {
+    view.error = 'Wiedergabe fehlgeschlagen.'
+  } finally {
+    view.sending = false
+    if (S.albumFlip === view) host.queue()
+  }
+}
+
+export function flipCover(m, id, art) {
+  if (!art || !m.C.players?.[id]?.music) return art
+  const { S, esc } = m,
+    a = m.attr(id),
+    v = S.albumFlip
+  const view = v?.id === id && v.key === key(a) ? v : null
+  const open = view?.open
+  const name = esc(view?.album?.name || a.media_album_name || 'Album')
+  const rows =
+    view?.tracks
+      .map((t, i) => {
+        const raw = t.title || 'Titel ' + (i + 1)
+        const prefix = a.media_artist + ' - '
+        const title = a.media_artist && raw.startsWith(prefix) ? raw.slice(prefix.length) : raw
+        const current =
+          norm(title) === norm(a.media_title) || norm(title).endsWith(' - ' + norm(a.media_title))
+        return `<button data-action="album:play:${i}" ${current ? 'aria-current="true"' : ''} ${view.sending ? 'disabled' : ''}><span>${current ? icon('music', 16) : i + 1}</span><b>${esc(title)}</b>${icon('play', 13)}</button>`
+      })
+      .join('') || ''
+  return `<div class="mp-flip ${open ? 'turned' : ''}">
+    <button class="mp-front" data-action="album:open" aria-label="Albumtitel anzeigen" ${open ? 'inert' : ''}>${art}</button>
+    <div class="mp-back" ${open ? '' : 'inert'}>
+      <button data-action="album:close" aria-label="Zurück zum Cover"><span>‹</span><b>${name}</b></button>
+      <div role="status">${view?.loading ? 'Titel werden geladen …' : view?.error || ''}</div>
+      <div class="mp-album-list" data-key="${name}">${rows}</div>
+    </div></div>`
+}

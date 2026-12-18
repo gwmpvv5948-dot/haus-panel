@@ -172,6 +172,7 @@ async function refreshFavorites(host, id) {
 }
 export function openPlayer(host, id) {
   const { S, C } = host.m
+  S.albumFlip = null
   S.library = null
   S.mpTab = ''
   S.mpFavOpen = false
@@ -407,7 +408,7 @@ export function bindPlayer(host, signal) {
   let start, drag
   on('pointerdown', (e) => {
     const target = e.target.closest('.mp-mini,.mp')
-    if (!target || e.target.closest('input,.mp-fav,.mp-faders,.ml')) return
+    if (!target || e.target.closest('input,.mp-fav,.mp-faders,.ml,.mp-back')) return
     start = { target, x: e.clientX, y: e.clientY }
   })
   on('pointerup', (e) => {

@@ -1,4 +1,23 @@
 export default `
+.mp-flip{position:relative;perspective:900px;width:100%;height:clamp(218px,calc(86dvh - 510px),240px)}
+.mp-front,.mp-back{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .46s ease-in-out,visibility 0s .23s}
+.mp-flip [inert]{visibility:hidden}
+.mp-front{transform:rotateY(0);width:100%;height:100%}
+.mp .mp-front .mp-art{height:100%;width:auto;max-width:100%;box-shadow:0 12px 26px #0004}
+.mp-back{transform:rotateY(180deg);background:linear-gradient(145deg,#ffffff1a,#ffffff06),#131324cc;border:1px solid #fff4;border-radius:24px;padding:4px 14px 10px;display:flex;flex-direction:column;overflow:hidden}
+.turned .mp-front{transform:rotateY(-180deg)}
+.turned .mp-back{transform:rotateY(0)}
+.mp-back button{width:100%;min-height:44px;text-align:left;gap:10px}
+.mp-back button span{width:22px;display:grid;place-items:center;opacity:.8}
+.mp-back button b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-back>button{font-size:17px}
+.mp-back>button span{font-size:27px}
+.mp-back [role=status]{font-size:14px}
+.mp-album-list{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.mp-album-list button{border-top:1px solid #fff2;font-size:14px}
+.mp-album-list button b{font-weight:500;white-space:normal;overflow-wrap:anywhere}
+.mp-album-list [aria-current]{color:#87e8fa}
+
 .ml-open,.ml-find,.ml-tabs button{border-radius:24px;background:#ffffff1a;border:1px solid #fff3;min-height:42px}
 .mp.library .mp-body{overflow:hidden;min-height:0;justify-content:start}
 .mp .ml{display:flex;flex:1;flex-direction:column;min-height:0;gap:10px;text-align:left}

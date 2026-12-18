@@ -38,6 +38,10 @@ const defaults = {
   showName: true,
   coldAt: 5,
   solarAt: 10000,
+  squish: true,
+  vibration: true,
+  sound: false,
+  strength: 'normal',
   random: true,
   frequency: 'normal',
   disabled: [],
@@ -56,6 +60,7 @@ export function initHut(m, states, options) {
     saved = JSON.parse(localStorage.getItem(storageKey))
   } catch {}
   const prefs = (m.hut = { ...defaults, ...saved, ...options })
+  if (!['gentle', 'normal', 'strong'].includes(prefs.strength)) prefs.strength = 'normal'
   if (!Array.isArray(prefs.classes)) prefs.classes = defaults.classes
   if (!['full', 'blink', 'off'].includes(prefs.motion)) prefs.motion = defaults.motion
   for (const key of ['start', 'end'])
@@ -165,7 +170,7 @@ export function hutCore(m, count, fallback, now = new Date()) {
   const label = m.esc(text.replace('Alarm · ', 'Alarm: '))
   return `<div class="glass core hut" data-mood="${mood}" aria-live="polite">
     <button data-action="hut" data-source="${alarm || ''}" aria-label="${label}">
-    <haus-huettchen context="${m.esc(JSON.stringify(context))}" mood="${mood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
+    <haus-huettchen ${prefs.squish ? 'squish' : ''} ${prefs.vibration ? 'vibration' : ''} ${prefs.sound ? 'sound' : ''} strength="${prefs.strength}" context="${m.esc(JSON.stringify(context))}" mood="${mood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
     <strong>${alarm ? 'Alarm ·<small>' + m.esc(text.slice(8)) + '</small>' : text}</strong></button></div>`
 }
 
@@ -176,6 +181,7 @@ export const hutStyle = `
 .hut[data-mood=alarm]{border-color:#f0645a;background:radial-gradient(#ff716333,#90292e88);--c:#f0645a}
 .hut[data-mood=nacht]{border-color:#8c96f0;background:radial-gradient(#344481aa,#111735cc);--c:#8c96f088}
 .hut>button{position:absolute;inset:0;border-radius:50%;display:flex;flex-direction:column;gap:0}
+.hut>button:has(haus-huettchen[squish]){touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none}
 .hut haus-huettchen{display:block;width:62%;aspect-ratio:1;margin-top:-6%}
 .hut strong{font-size:min(19px,11.7cqw);font-weight:700;line-height:1.08;max-width:83%;margin-top:-3%}
 .hut[data-mood=alarm] strong{width:78%;margin-top:-6%;font-size:min(17px,10cqw)}
@@ -234,6 +240,12 @@ export function hutOptions(host) {
     ],
     p.motion,
   )}</select></label>
+  <details><summary>Hüttchen zerdrücken</summary>
+  ${check('squish', 'Hüttchen zerdrücken', p.squish)}
+  <label>Stärke<select name="strength">${options([['gentle', 'Sanft'], ['normal', 'Normal'], ['strong', 'Kräftig']], p.strength)}</select></label>
+  ${check('vibration', 'Haptik', p.vibration)}
+  ${check('sound', 'Ton (außer nachts)', p.sound)}
+  </details>
   ${check('random', 'Zufalls-Szenen', p.random)}
   <label>Häufigkeit<select name="frequency">${options(
     [
@@ -281,6 +293,10 @@ export function saveHut(host) {
     ...Object.fromEntries(
       ['outdoor', 'solar', 'rainSensor', 'machine'].map((k) => [k, field(k).value]),
     ),
+    squish: field('squish').checked,
+    vibration: field('vibration').checked,
+    sound: field('sound').checked,
+    strength: field('strength').value,
     random: field('random').checked,
     frequency: field('frequency').value,
     disabled: Object.keys(extras).filter((k) => !field(k).checked),
@@ -311,7 +327,7 @@ export function tapHut(host) {
   const core = host.$('.hut')
   if (!core) return
   const button = core.querySelector('button')
-  core.querySelector('haus-huettchen').jump()
+  if (!host.m.hut.squish) core.querySelector('haus-huettchen').jump()
   if (button.dataset.source) return host.action('info:' + button.dataset.source)
   if (core.dataset.mood === 'hinweis') {
     if (host.m.hutWindows?.length) return host.show('hutWindows')

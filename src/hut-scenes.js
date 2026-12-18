@@ -189,15 +189,18 @@ export function figure(mood, s, rain = false) {
         : ''
   return `<svg class="${mood} ${s}" viewBox="-10 -10 140 140" role="img" fill="#24203A" stroke-linecap="round" stroke-linejoin="round">
  <defs>${extra.defs || ''}<linearGradient id="body-${mood}" x2="0" y2="1"><stop stop-color="${night ? '#3F8D78' : '#66E4C2'}"/><stop offset=".72" stop-color="${night ? '#3A8370' : '#5ED3B4'}"/><stop offset="1" stop-color="${night ? '#2D6657' : '#49A58C'}"/></linearGradient></defs>
- ${extra.behind || ''}<g class="outer ${extra.outer || ''}"><g class="body">${extra.chim || ''}
+ ${extra.behind || ''}${extra.chim || ''}
  ${s === 'rauchringe' ? '<circle class="ring" cx="82" cy="21" r="5" stroke="white" stroke-width="2.2" fill="none"/>'.repeat(3) : s === 'huepfen' ? '<circle class="puff" cx="82" cy="20" r="4.5" fill="white"/>'.repeat(2) : ''}
+ <g data-plane="sq"><ellipse cx="60" cy="112" rx="40" ry="4" fill="#060510" opacity=".24"/>
+ <g class="outer ${extra.outer || ''}"><g class="body">
  <rect x="76" y="24" width="12" height="24" rx="3" fill="${roof}"/>
  <g fill="${night ? '#234F43' : '#387F6C'}"><ellipse cx="45" cy="108" rx="9" ry="5"/><ellipse cx="75" cy="108" rx="9" ry="5"/></g>
  <path d="M24 58H96V98Q96 106 88 106H32Q24 106 24 98Z" fill="url(#body-${mood})"/>
  <g class="roof"><path d="M14 60L60 22L106 60" fill="${roof}" stroke="${roof}" stroke-width="13"/>
  <path d="M26 54L60 27" stroke="white" opacity=".3" stroke-width="3"/>${hat}${extra.roof || ''}</g>
- ${face(s, mood === 'fein', warning, night)}${s === 'kraftsport' ? arms() : ''}
- <g class="front">${front(s)}${extra.face || ''}</g></g></g>
+ <g data-plane="restFace">${face(s, mood === 'fein', warning, night)}${s === 'stern' ? extra.face : ''}</g>${s === 'kraftsport' ? arms() : ''}
+ <g class="front">${s === 'lupe' ? front(s) : ''}${s === 'stern' ? '' : extra.face || ''}</g></g></g></g>
+ <g class="front">${s === 'lupe' ? '' : front(s)}</g>
  <g class="front">${extra.front || ''}${rain ? extra.rain || '' : ''}${warning ? '<g class="badge"><circle cx="104" cy="22" r="11" fill="#F5B544"/><path d="M104 16v6" stroke="white" stroke-width="3.5"/><circle cx="104" cy="28" r="2" fill="white"/></g>' : ''}
  ${night && !extra.front ? '<path transform="translate(17 -12)" d="M98 14a9 9 0 1 0 8 12A9 9 0 0 1 98 14" fill="#FFE08A"/>' : ''}</g></svg>`
 }

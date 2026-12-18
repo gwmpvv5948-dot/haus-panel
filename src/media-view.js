@@ -1,3 +1,4 @@
+import { flipCover } from './album-flip.js'
 import { libraryView } from './music-library.js'
 import { btn, icon } from './ui.js'
 import {
@@ -296,7 +297,7 @@ export function mediaView(host, id) {
     else if (music) {
       const p = position(a, playing)
       body =
-        art +
+        flipCover(m,id,art) +
         `<div class="mp-track">${playing ? '<i><em></em><em></em><em></em><em></em></i>' : ''}${scrollText('h2', title)}${scrollText('small', esc([a.media_artist, a.media_album_name].filter(Boolean).join(' · ')))}</div>` +
         (a.media_duration > 0
           ? `<div class="mp-seek"><input type="range" data-mp="seek" style="--pos:${(p / a.media_duration) * 100}%" aria-label="Position" max="${+a.media_duration}" value="${p}" ${f & 2 ? '' : 'disabled'}><small>${time(p)}</small><small>-${time(Math.floor(a.media_duration - p))}</small></div>`

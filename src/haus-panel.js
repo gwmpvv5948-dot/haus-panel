@@ -1,3 +1,4 @@
+import { albumAction } from './album-flip.js'
 import { eventScene } from './hut-context.js'
 import { registerHut } from './hut-figure.js'
 import { hutStyle, initHut, tapHut, saveHut } from './huettchen.js'
@@ -717,6 +718,7 @@ export class HausPanel extends HTMLElement {
     }
     if(value.startsWith('sc:'))return securityAction(this,...value.split(':').slice(1))
     if (value.startsWith('ls:')) return lightAction(this, ...value.split(':').slice(1))
+    if (value.startsWith('album:')) return albumAction(this, ...value.split(':').slice(1))
     if (value.startsWith('ml:')) return libraryAction(this, ...value.split(':').slice(1))
     if (value.startsWith('mp:')) return mediaAction(this, ...value.split(':').slice(1))
     const [key, id] = value.split(':')

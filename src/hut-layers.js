@@ -39,6 +39,12 @@ export function composite(svg) {
     if (a.animationName === 'think' && !node.previousElementSibling) layer.dataset.first = 'true'
     layers.set(node, layer)
   }
+  // These groups also need independently composited transforms or opacity on touch.
+  for (const node of svg.querySelectorAll('[data-plane]')) {
+    const layer = document.createElement('div')
+    layer.className = 'layer ' + node.dataset.plane
+    layers.set(node, layer)
+  }
   // Keep static siblings together in paint order. Each moving layer inherits
   // its parent's motion, including the house squash during a curl.
   function split(node, parent, ancestors) {
