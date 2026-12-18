@@ -1,3 +1,4 @@
+import { testSheet } from './hut-test.js'
 import { lifeSheet } from './hut-life.js'
 import { hutOptions } from './huettchen.js'
 import { carView } from './fleet-view.js'
@@ -20,6 +21,7 @@ export function details(host, key, id) {
 }
 function detailContent(host, key, id) {
   if (key === 'hutWindows') return `<div class="ar"><header><h2 id="heading">Offene Fenster</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header><div class="ar-body">${host.m.hutWindows.map(id=>btn('info:'+id,host.m.name(id),'','ar-menu')).join('')||'Alle Fenster geschlossen'}</div></div>`
+  if (key === 'hutTest') return testSheet(id)
   if (key === 'hutLife') return lifeSheet(host.m)
   if (key === 'hutOptions') return hutOptions(host)
   if (key === 'auto') return carView(host.m)

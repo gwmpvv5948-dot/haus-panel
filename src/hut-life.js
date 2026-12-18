@@ -54,6 +54,7 @@ export function lifeSheet(m) {
       `<label>${title}<progress max="100" value="${l[key]}"></progress><span>${l[key]} %</span></label>`).join('')}
     <button class="ar-menu" data-action="hutPet">♥ Streicheln</button>
     <small>Du kannst auf dem Puls auch waagerecht über Hüttchen streichen, wenn alles ruhig ist.</small>
+    <button class="ar-menu" data-action="trial:start">Testmodus öffnen</button>
     <button class="ar-menu" data-action="hutOptions">Hüttchen einstellen</button></div></div>`
 }
 
@@ -75,4 +76,17 @@ export const lifeStyle = `
 }
 @keyframes hutLove{from{transform:translateY(35%) scale(.6)}to{transform:translateY(-45%);opacity:.2}}
 @keyframes hutRest{50%{transform:rotate(-5deg) scale(1.02,.93)}}
+`
+
+export const trialStyle = `
+.hut-test section{display:flex;align-items:center;text-align:left;gap:14px;padding:12px 16px}
+.hut-test section haus-huettchen{margin:0;width:88px;flex:none}
+.hut-test section[data-life=kuscheln]:after{left:79px;top:8px}
+.hut-test section small{margin:0}
+.hut-test label{padding:4px 0}
+.hut-test input{width:100%;margin:0;min-width:0;height:34px;accent-color:#86e6cc}
+.trial-row{display:flex;gap:7px;margin:6px 0}
+.trial-row select,.trial-row button{color:inherit;background:#ffffff12;border:1px solid #ffffff24;border-radius:13px;font:inherit;font-size:14px;min-height:44px;padding:6px;min-width:0;flex:1 auto;color-scheme:dark}
+.trial-row select{flex:1 1 0}
+.trial-row button:last-child[data-action="detail:hutLife"]{background:#86e6cc26;color:#acffe9}
 `

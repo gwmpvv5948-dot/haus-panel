@@ -30,6 +30,12 @@ Home Assistant aktualisiert den Zustand alle fünf Minuten und bei Interaktionen
 
 Für eine spätere Sprachintegration liefert `life_context()` ausschließlich Bedürfnisse, Stimmung, Beschäftigung und Lebenstag. Die Administratoreinstellungen ergänzt erst die WebSocket-Antwort. Die Simulation selbst benötigt keine Modellantwort.
 
+### Testmodus
+
+Öffne **Weitere Bereiche → Hüttchens Alltag → Testmodus öffnen**. Die Vorschau kopiert die vier aktuellen Bedürfnisse und beginnt um 12 Uhr, bei schlafendem Hüttchen um 23 Uhr. Eine Stimmung lädt passende Beispielwerte. Die Animationsauswahl zeigt eine Szene unabhängig von der Stimmung. Änderungen an den Reglern, Streicheln oder Zeitsprünge wechseln wieder zur automatischen Animation.
+
+Mit **+1 h**, **+6 h** und **+12 h** vergehen in der Vorschau jeweils simulierte Stunden. Die Testnacht dauert von 22:30 bis 06:00 Uhr, das Raumklima ist neutral. „Zurücksetzen“ übernimmt die aktuellen Werte erneut. Beim Schließen verfallen alle Teständerungen. Die echte Simulation läuft unabhängig weiter.
+
 ## Als Web-App auf dem iPhone
 
 Bei Standardpfad `/haus` einmalig in Safari auf dem HA-Server `/haus_panel_files/home.html` aufrufen. Über **Teilen → Zu Home-Bildschirm hinzufügen** die Option **Als Web-App öffnen** aktivieren. Dann **Hüttchen** vom Home-Bildschirm starten und bei Bedarf erneut anmelden. Die Startseite enthält keine Zugangsdaten. Die App benötigt eine Verbindung zum HA-Server. Bei einem lokalen Server ist sie nur im Heimnetz oder über einen eingerichteten Fernzugang erreichbar.

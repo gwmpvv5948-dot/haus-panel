@@ -1,3 +1,7 @@
+## v0.8.1
+
+- Lokaler Testmodus für Stimmungen, Bedürfnisse, Animationen und Zeitsprünge unter „Hüttchens Alltag“.
+
 ## v0.8.0
 
 - Hüttchens Alltag zeigt die gemeinsame Stimmung, Beschäftigung und Bedürfnisse aller Geräte. Waagerechtes Streicheln im ruhigen Puls erhöht die Zuneigung.

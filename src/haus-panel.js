@@ -1,5 +1,6 @@
 import { albumAction } from './album-flip.js'
-import { syncLife, lifeStyle } from './hut-life.js'
+import { trial, updateTrial } from './hut-test.js'
+import { syncLife, lifeStyle, trialStyle } from './hut-life.js'
 import { eventScene } from './hut-context.js'
 import { registerHut } from './hut-figure.js'
 import { hutStyle, initHut, tapHut, saveHut } from './huettchen.js'
@@ -60,7 +61,7 @@ registerHut()
 export class HausPanel extends HTMLElement {
   constructor() {
     super()
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}${hutStyle}${lifeStyle}</style><div class="app boot">
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}${hutStyle}${lifeStyle}${trialStyle}</style><div class="app boot">
       <div class="sky"><i></i><i></i><i></i></div>${splash}
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
@@ -151,11 +152,13 @@ export class HausPanel extends HTMLElement {
       { signal },
     )
     this.shadowRoot.addEventListener('input', (e) => {
+      if (e.target.matches('input[data-trial]')) updateTrial(this, e.target.dataset.trial, e.target.value)
       if (e.target.matches('[data-volume]')) slideVolume(this, e.target, false)
     }, { signal })
     this.shadowRoot.addEventListener(
       'change',
       (e) => {
+        if (e.target.matches('select[data-trial]')) updateTrial(this, e.target.dataset.trial, e.target.value)
         if (e.target.matches('[data-volume]')) slideVolume(this, e.target, true)
         if (e.target.matches('[data-kelvin]')) this.color({ color_temp_kelvin: +e.target.value })
         if (e.target.matches('[data-hue]')) this.color({ hs_color: [+e.target.value, 100] })
@@ -727,6 +730,9 @@ export class HausPanel extends HTMLElement {
     if (value.startsWith('mp:')) return mediaAction(this, ...value.split(':').slice(1))
     const [key, id] = value.split(':')
     switch (key) {
+      case 'trial':
+        if (id === 'start') return this.show('hutTest', trial(this.m.life))
+        return updateTrial(this, ['pet', 'reset'].includes(id) ? id : 'skip', id)
       case 'hutPet': return syncLife(this, { pet: true })
       case 'hut': return tapHut(this)
       case 'hutSave': return saveHut(this)
