@@ -1,4 +1,4 @@
-"""Configuration and options for Haus Panel."""
+"""Configuration and options for Hüttchen."""
 import re
 
 import voluptuous as vol
@@ -49,6 +49,7 @@ class HausFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Set up the sidebar entry."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     async def async_step_user(self, user_input=None):
         if self._async_current_entries():

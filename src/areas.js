@@ -86,5 +86,5 @@ export function areasView(host) {
  <div class="ar-grid">${cards.map(card).join('')}</div>
  ${btn('hutOptions', icon('house',20) + 'Hüttchen · Puls-Figur' + next, '', 'ar-menu')}
  ${host.narrow ? btn('menu', icon('menu', 20) + 'Home Assistant-Menü' + next, '', 'ar-menu') : ''}
- <footer>Haus Panel · v${esc(pkg.version)}</footer>${demo}</div></div>`
+ <footer>Hüttchen · v${esc(pkg.version)}</footer>${demo}</div></div>`
 }

@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Haus Panel",
+        "title": "Hüttchen",
         "data": {
           "title": "Titel der Seitenleiste",
           "icon": "Symbol",
@@ -17,7 +17,7 @@
       "invalid_svg": "Lokale SVG-Datei angeben."
     },
     "abort": {
-      "single_instance_allowed": "Haus Panel ist bereits eingerichtet."
+      "single_instance_allowed": "Hüttchen ist bereits eingerichtet."
     }
   },
   "options": {
@@ -36,7 +36,7 @@
         }
       },
       "init": {
-        "title": "Haus Panel",
+        "title": "Hüttchen",
         "data": {
           "title": "Titel der Seitenleiste",
           "icon": "Symbol",

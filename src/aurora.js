@@ -9,7 +9,7 @@ export const splash = `<div class="splash" aria-hidden="true"><i></i><i></i><i><
     <path stroke-width="6.4" stroke-linejoin="miter" d="M90 123L70 104C56 88 77 69 90 86C103 69 124 88 110 104Z"/>
   </svg></div>
   <div class="loading-line" aria-hidden="true"></div>
-  <div role="status" aria-live="polite"><b>Haus</b><small>verbinde …</small></div>
+  <div role="status" aria-live="polite"><b>Hüttchen</b><small>verbinde …</small></div>
   <button hidden>Erneut versuchen</button>
 </div>`
 
@@ -128,7 +128,7 @@ export function startSplash(host) {
   app.classList.toggle('lite', navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 2)
   welcome.removeAttribute('aria-hidden')
   button.hidden = true
-  status('Haus', 'verbinde …')
+  status('Hüttchen', 'verbinde …')
   if (mode !== 'off') show = setTimeout(() => app.classList.add('present'), 300)
   timeout = setTimeout(fail, 8000)
   return {
@@ -139,7 +139,7 @@ export function startSplash(host) {
         ready = false
         timeout = setTimeout(fail, 8000)
       }
-      if (!app.classList.contains('failed')) status('Haus', 'lade Räume …')
+      if (!app.classList.contains('failed')) status('Hüttchen', 'lade Räume …')
     },
     ready(counts) {
       if (ready) return
@@ -150,7 +150,7 @@ export function startSplash(host) {
       app.classList.add('present')
 
       status(h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : h < 23 ? 'Guten Abend' : 'Gute Nacht',
-        counts ? counts.rooms + ' Räume · ' + counts.devices + ' Geräte' : 'Haus')
+        counts ? counts.rooms + ' Räume · ' + counts.devices + ' Geräte' : 'Hüttchen')
       finish = setTimeout(reveal, Math.max(0, 600 - elapsed))
     },
   }

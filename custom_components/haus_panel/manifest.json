@@ -1,6 +1,6 @@
 {
   "domain": "haus_panel",
-  "name": "Haus Panel",
+  "name": "Hüttchen",
   "after_dependencies": [
     "energy"
   ],

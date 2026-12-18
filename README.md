@@ -1,4 +1,4 @@
-# Haus Panel
+# Hüttchen
 
 Ein eigenes Panel für Home Assistant ab **2025.1**. Haus-Puls zeigt offene Hinweise, der Raum-Stapel steuert Geräte direkt auf den Kacheln und der Energiefluss zeigt Erzeugung und Verbrauch. Das Panel verwendet die Anmeldung und Rechte von Home Assistant. Es braucht keinen separaten Token und keinen YAML-Eintrag.
 
@@ -11,22 +11,22 @@ Ein eigenes Panel für Home Assistant ab **2025.1**. Haus-Puls zeigt offene Hinw
 ## Installation über HACS
 
 1. In HACS unter **⋮ → Benutzerdefinierte Repositories** die URL `https://github.com/gwmpvv5948-dot/haus-panel` mit Typ **Integration** eintragen.
-2. **Haus Panel** suchen und herunterladen.
+2. **Hüttchen** suchen und herunterladen.
 3. Home Assistant neu starten.
-4. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** nach **Haus Panel** suchen. Titel, Symbol, Pfad und Zugriff wählen.
+4. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** nach **Hüttchen** suchen. Titel, Symbol, Pfad und Zugriff wählen.
 5. Über **Konfigurieren** Bereiche, Geräte und Szenen auswählen. Zum Ausprobieren **Demo** einschalten. In der Demo bleiben alle Aktionen lokal. Außerhalb der Demo werden echte Geräte gesteuert.
 
-**Manuell** das [Release-Archiv](https://github.com/gwmpvv5948-dot/haus-panel/releases/latest/download/haus_panel.zip) direkt nach `/config/custom_components/haus_panel/` entpacken. Die Datei `manifest.json` muss unmittelbar darin liegen. Alternativ den Ordner `custom_components/haus_panel` aus dem Quellcode des Releases kopieren. Dann ab Schritt 3 fortfahren.
+**Manuell** **Hüttchen.zip** oder das baugleiche [HACS-Archiv](https://github.com/gwmpvv5948-dot/haus-panel/releases/latest/download/haus_panel.zip) direkt nach `/config/custom_components/haus_panel/` entpacken. Die Datei `manifest.json` muss unmittelbar darin liegen. Alternativ den Ordner `custom_components/haus_panel` aus dem Quellcode des Releases kopieren. Dann ab Schritt 3 fortfahren.
 
 **Updates** über HACS → Aktualisieren installieren und Home Assistant neu starten. Die Integration versieht das Frontend automatisch mit der installierten Versionsnummer.
 
 ## Als Web-App auf dem iPhone
 
-Bei Standardpfad `/haus` einmalig in Safari auf dem HA-Server `/haus_panel_files/home.html` aufrufen. Über **Teilen → Zu Home-Bildschirm hinzufügen** die Option **Als Web-App öffnen** aktivieren. Dann **Haus** vom Home-Bildschirm starten und bei Bedarf erneut anmelden. Die Startseite enthält keine Zugangsdaten. Die App benötigt eine Verbindung zum HA-Server. Bei einem lokalen Server ist sie nur im Heimnetz oder über einen eingerichteten Fernzugang erreichbar.
+Bei Standardpfad `/haus` einmalig in Safari auf dem HA-Server `/haus_panel_files/home.html` aufrufen. Über **Teilen → Zu Home-Bildschirm hinzufügen** die Option **Als Web-App öffnen** aktivieren. Dann **Hüttchen** vom Home-Bildschirm starten und bei Bedarf erneut anmelden. Die Startseite enthält keine Zugangsdaten. Die App benötigt eine Verbindung zum HA-Server. Bei einem lokalen Server ist sie nur im Heimnetz oder über einen eingerichteten Fernzugang erreichbar.
 
 ## Bedienung
 
-In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. Für ein Wanddisplay den gewählten Pfad (standardmäßig `/haus`) im Kiosk-Modus aufrufen. Ab 900 px verfügbarer Panelbreite erscheinen Puls und Räume nebeneinander. Der Leistungsmodus verzichtet auf Hintergrundunschärfe im Glas.
+In der Companion-App oder im Browser über die Seitenleiste **Hüttchen** öffnen. Für ein Wanddisplay den gewählten Pfad (standardmäßig `/haus`) im Kiosk-Modus aufrufen. Ab 900 px verfügbarer Panelbreite erscheinen Puls und Räume nebeneinander. Der Leistungsmodus verzichtet auf Hintergrundunschärfe im Glas.
 
 - **Räume** durch seitliches Wischen oder mit den Pfeilen wechseln. **+ N weitere** klappt zusätzliche Geräte auf.
 - **Geräte** kurz antippen zum Schalten. Für Helligkeit oder Rolloposition direkt auf der Kachel nach oben oder unten ziehen. Ein Tipp auf ein Rollo hat keine Wirkung. Für Lüfterstufe oder Lautstärke eine Viertelsekunde ruhig halten und nach dem Aufleuchten senkrecht ziehen. Die letzte Änderung lässt sich fünf Sekunden lang rückgängig machen. Über **•••** sind Lichtfarbe und Lüfterdetails erreichbar.
@@ -87,7 +87,7 @@ Morgens startet zusätzlich der konfigurierte HAUS-OPS-Radio-Shortcut. Nach Erfo
 
 ## Zuordnung aus HAUS-OPS und Strommanager
 
-Mit gespeicherter Lichtauswahl übernimmt Haus Panel Leuchten einschließlich Lichtschaltern, Rollos, Raumklima, Schalter und Lautsprecher aus HAUS-OPS. Die Zugangsliste bestimmt die Sicherheitsanzeige. Manuell gewählte Kontakte und Schlösser haben Vorrang. Offline-Zustände erscheinen an den Gerätekacheln, Sicherheitsausfälle zusätzlich im Haus-Puls. Bei doppelt belegten Thermostaten wird nur eine eindeutige Raumzuordnung über das Kürzel verwendet.
+Mit gespeicherter Lichtauswahl übernimmt Hüttchen Leuchten einschließlich Lichtschaltern, Rollos, Raumklima, Schalter und Lautsprecher aus HAUS-OPS. Die Zugangsliste bestimmt die Sicherheitsanzeige. Manuell gewählte Kontakte und Schlösser haben Vorrang. Offline-Zustände erscheinen an den Gerätekacheln, Sicherheitsausfälle zusätzlich im Haus-Puls. Bei doppelt belegten Thermostaten wird nur eine eindeutige Raumzuordnung über das Kürzel verwendet.
 
 Mit Zugriff auf den Strommanager berechnet das Panel die aktuelle PV-Leistung aus Dach, Garage und Schuppen. Der Hausverbrauch ergibt sich aus der Wechselrichterleistung auf der AC-Seite plus Garage und Schuppen plus Netzbezug bzw. abzüglich Einspeisung und abzüglich Wallbox. Bei veralteten Messungen fehlt der betroffene Wert. Ohne Zugriff verwendet das Panel die Leistungssensoren aus HAUS-OPS oder Home Assistant. Die Zuordnungen bleiben in der jeweiligen Installation.
 
@@ -99,7 +99,7 @@ Das Panel liest beim Öffnen die gespeicherten HAUS-OPS-Zuordnungen und ersatzwe
 
 - **Gelb** zeigt die ausgewählten Alerts. Zum Quittieren 1,2 Sekunden halten (auch per Leertaste oder Eingabe). `alert.turn_off` quittiert die Warnung in Home Assistant. Sie bleibt bis `idle` sichtbar. Für kritische Innenluft unterstützt das Panel den [gemeinsamen Luftalarm](docs/haus-ops/README.md). Ohne diesen Alarm bleiben die im Browser berechnete Luftwarnung und eine ältere gelbe Sammelstufe lokal.
 - **Rot** hat Vorrang. Die Karte zeigt die Ursachen aus `ursachen`. Quittieren aktiviert den gemeinsamen Helfer. Seine Rücksetzung beim Ende der roten Alarmstufe übernimmt die HAUS-OPS-Automation. Ohne Helfer gilt die Quittierung nur im geöffneten Panel. Die rote Anzeige bleibt bis zum Ende der Ursache.
-- **Stumm 30 min** pausiert die Erinnerung für genau diese Meldung im geöffneten Haus Panel. Andere Geräte, die HAUS-OPS-Anzeige und Push-Nachrichten bleiben unverändert. Bei geschlossenem oder verborgenem Panel erfolgen keine Erinnerungen. Das Panel dient der Anzeige und Steuerung, die Alarmregeln laufen weiterhin in Home Assistant.
+- **Stumm 30 min** pausiert die Erinnerung für genau diese Meldung im geöffneten Hüttchen. Andere Geräte, die HAUS-OPS-Anzeige und Push-Nachrichten bleiben unverändert. Bei geschlossenem oder verborgenem Panel erfolgen keine Erinnerungen. Das Panel dient der Anzeige und Steuerung, die Alarmregeln laufen weiterhin in Home Assistant.
 - **Demo** unter Konfigurieren aktivieren und über **Weitere Bereiche → Demo** Gelb, Rot oder beide ausprobieren. Das verändert keine echten Entitäten.
 
 ## Daten und Fehlersuche
@@ -162,7 +162,7 @@ Das Lüfterrad im Puls und „Weitere Bereiche → Lüftung“ öffnen die zentr
 
 Für eine Simulation im Demomodus `demoVent` auf `running`, `suggestion` oder `offline` setzen.
 
-### Luftqualität im Haus-Panel
+### Luftqualität im Hüttchen
 
 Der Luftkreis auf Puls öffnet `/haus/luft`. „Jetzt“ zeigt den höchsten Teilindex im Haus, „Räume“ sortiert nach Handlungsbedarf und „Verlauf“ zeigt 24 Stunden in Fünf-Minuten-Intervallen sowie sieben Kalendertage mit Stundenwerten. Ein Tipp auf die Klimazeile eines Raums öffnet dessen Verlauf. Ein langer Druck auf eine Raumkachel öffnet die verfügbare Lüftungssteuerung. Die Lasche oben im Dialog lässt sich nach unten ziehen.
 

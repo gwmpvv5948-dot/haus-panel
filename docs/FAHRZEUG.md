@@ -6,7 +6,7 @@ Die Seite verwendet die Zustände und Aktionen von [Tesla Fleet in Home Assistan
 
 ## Einstellungen
 
-Unter „Haus Panel → Konfigurieren“ bestimmt die Reihenfolge der ausgewählten Tesla-Fleet-Geräte die Reihenfolge im Panel. Eine leere Auswahl aktiviert die automatische Erkennung. Die weiteren Einstellungen sind ein Objekt. Ersetze die Geräte-ID durch die ID aus der Home-Assistant-Geräteseite und die Beispiele durch deine Entitäten.
+Unter „Hüttchen → Konfigurieren“ bestimmt die Reihenfolge der ausgewählten Tesla-Fleet-Geräte die Reihenfolge im Panel. Eine leere Auswahl aktiviert die automatische Erkennung. Die weiteren Einstellungen sind ein Objekt. Ersetze die Geräte-ID durch die ID aus der Home-Assistant-Geräteseite und die Beispiele durch deine Entitäten.
 
 ```yaml
 home_only: true

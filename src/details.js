@@ -173,7 +173,7 @@ function detailContent(host, key, id) {
   return (
     (key === 'heat' ? '<header class="heat-header">' : '<header>') +
     '<h2 id="heading">' +
-    (titles[key] || 'Haus') +
+    (titles[key] || 'Hüttchen') +
     '</h2>' +
     btn('close', icon('close'), 'Schließen', 'chip') +
     '</header><div class="detail-body">' +

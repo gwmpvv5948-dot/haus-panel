@@ -1,7 +1,7 @@
-"""Shared constants for Haus Panel."""
+"""Shared constants for Hüttchen."""
 DOMAIN = "haus_panel"
 DEFAULTS = {
-    "title": "Haus",
+    "title": "Hüttchen",
     "icon": "mdi:home-heart",
     "url_path": "haus",
     "require_admin": False,

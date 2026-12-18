@@ -1,4 +1,4 @@
-"""Register Haus Panel and its static resources."""
+"""Register Hüttchen and its static resources."""
 import logging
 from pathlib import Path
 
@@ -15,6 +15,24 @@ from .sleep import setup_sleep
 from .const import DEFAULTS, DOMAIN, path_exists
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Rename only legacy defaults, keeping custom sidebar and entry names."""
+    if entry.version != 1:
+        return False
+    if entry.minor_version < 2:
+        legacy = {"Haus", "Haus Panel"}
+        title = DEFAULTS["title"]
+        data, options = dict(entry.data), dict(entry.options)
+        for values in (data, options):
+            if values.get("title") in legacy:
+                values["title"] = title
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, minor_version=2,
+            title=title if entry.title in legacy else entry.title,
+        )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -47,7 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     data["path"] = path
     entry.async_on_unload(entry.add_update_listener(_reload))
-    _LOGGER.debug("Registered Haus Panel %s at /%s", version, path)
+    _LOGGER.debug("Registered Hüttchen %s at /%s", version, path)
     return True
 
 
