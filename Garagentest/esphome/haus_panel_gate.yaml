@@ -1,0 +1,12 @@
+rest: []
+template:
+  - sensor:
+      - name: Haus Panel Gate Direct
+        unique_id: haus_panel_gate_direct
+        state: "binary_sensor.esphome_web_f15708_garagen_tor_2"
+        attributes:
+          mqtt_contact: >-
+            {% set m = 'binary_sensor.esphome_web_f15708_garagen_tor' %}
+            {% set u = 'sensor.esphome_garagensensor_betriebszeit' %}
+            {{ m if m in integration_entities('mqtt') and u in integration_entities('mqtt') and device_id(m) and device_id(m) == device_id(u) else 'invalid' }}
+          mqtt_uptime: "sensor.esphome_garagensensor_betriebszeit"

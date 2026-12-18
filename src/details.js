@@ -1,21 +1,33 @@
+import { carView } from './fleet-view.js'
+import { lightView } from './light-sheet.js'
+import { mediaView } from './media-view.js'
+import { airView } from './air-view.js'
+import { heatingHTML } from './heating.js'
 import { ventilation } from './ventilation.js'
 import { acSheet } from './ac-sheet.js'
 import { waterHTML } from './water.js'
-import { climateHTML } from './room-climate.js'
 import { forecastView } from './forecast.js'
 import { extraNotices } from './attention.js'
-import { garageCard, gateView } from './garage.js'
+import {securityView} from './security.js'
+import { gateView } from './garage.js'
 import { modes } from './home-status.js'
-import pkg from '../package.json' with { type: 'json' }
+import { areasView } from './areas.js'
 import { btn, icon } from './ui.js'
 export function details(host, key, id) {
-  const { C, S, state, attr, fmt, num, watts, name, esc, kind, contacts, devices, weather } = host.m
+  return '<div class="sheet-grip" aria-hidden="true"></div>' + detailContent(host,key,id)
+}
+function detailContent(host, key, id) {
+  if (key === 'auto') return carView(host.m)
+  if (key === 'details') return areasView(host)
+  if(key==='security') return securityView(host)
+  if (key === 'lights') return lightView(host)
+  if (key === 'media') return mediaView(host, id)
+  if (key === 'luft') return airView(host.m)
+  const { C, S, state, attr, fmt, num, watts, name, esc, kind, devices, weather } = host.m
   if (key === 'fan' && C.vent && !id) return ventilation(host)
   if (key === 'ac') return acSheet(host,id)
   const titles = {
-    roomClimate: '<small>' + esc(host.climateView?.room.name) + '</small>Raumklima',
     attentionDetails: 'Braucht dich',
-    media: C.radioGroup?.includes(id) ? 'Küche + Esszimmer' : name(id),
     homeStatus: 'Home-Status',
     dial: 'Solltemperatur',
     security: 'Sicherheit',
@@ -32,7 +44,6 @@ export function details(host, key, id) {
     color: name(id),
     info: name(id),
   }
-  const chips = (items) => items.map((item) => btn('detail:' + item, titles[item], '', 'chip')).join('')
   const entry = (k) =>
     btn(
       'info:' + k,
@@ -50,21 +61,6 @@ export function details(host, key, id) {
     )
   let body = ''
   switch (key) {
-    case 'roomClimate':
-      body = climateHTML(host)
-      break
-    case 'media': {
-      const volume = host.volumeDrag?.id === id ? host.volumeDrag.value : host.m.level(id)
-      const a = attr(id),
-        playing = state(id) === 'playing',
-        group = C.radioGroup?.includes(id),
-        flags = a.supported_features
-      body = `<section class="mini">${icon('music', 40)}<b>${esc(a.media_title || a.source || 'Musik')}</b><small>${esc(a.media_artist || a.media_album_name || (playing ? 'Wiedergabe' : 'Pausiert'))}</small>
-${group && playing ? btn('radioStart', icon('music', 16) + ' Radioeins', 'Radioeins in Küche und Esszimmer starten', 'station') : ''}
-<div class="row">${flags & 16 ? btn('prevTrack:' + id, icon('trackBack', 24), 'Vorheriger Titel', 'chip') : ''}${btn(group ? 'radio' : 'toggle:' + id, icon(playing ? 'pause' : 'play'), playing ? 'Pause' : 'Abspielen', 'play')}${flags & 32 ? btn('nextTrack:' + id, icon('trackNext', 24), 'Nächster Titel', 'chip') : ''}</div>
-${Number.isFinite(a.volume_level) ? `<label class="volume"><span>Lautstärke</span><output>${volume} %</output><input aria-label="Lautstärke" type="range" min="0" max="100" data-volume="${id}" value="${volume}"></label>` : ''}</section>`
-      break
-    }
     case 'homeStatus':
       body = modes
         .map(
@@ -92,47 +88,6 @@ ${Number.isFinite(a.volume_level) ? `<label class="volume"><span>Lautstärke</sp
         : 'Torstatus geändert · Bitte erneut prüfen'
       break
     }
-    case 'security':
-      body =
-        garageCard(host.m, true) +
-        [...C.locks, ...contacts.filter((k) => k !== C.gate?.contact), C.alarm]
-          .filter(Boolean)
-          .map(entry)
-          .join('')
-      break
-    case 'details':
-      body =
-        chips(['water', 'car', 'fan', 'circuits', 'security', 'lights', 'heat']) +
-        '<p>HAUS-OPS</p>' +
-        btn(
-          'alarmTone',
-          (host.localize ? 'Panel sounds' : 'Panel-Töne') + ' · ' + (host.tones ? 'An' : 'Aus'),
-          '',
-          'chip',
-        ) +
-        (S.demo
-          ? '<p>Demo</p>' +
-            ['yellow', 'red', 'both', 'normal']
-              .map((level, i) =>
-                btn(
-                  'demoAlert:' + level,
-                  (host.localize
-                    ? ['Yellow', 'Red', 'Both', 'Reset']
-                    : ['Gelb', 'Rot', 'Beide', 'Zurücksetzen'])[i],
-                  '',
-                  'chip',
-                ),
-              )
-              .join('')
-          : '') +
-        (host.narrow
-          ? btn('menu', host.localize ? 'Home Assistant menu' : 'Home Assistant-Menü', '', 'chip')
-          : '') +
-        '<p>ⓘ Haus Panel · v' +
-        esc(pkg.version) +
-        (S.demo ? ' · Demo' : '') +
-        '</p>'
-      break
     case 'water':
       body = waterHTML(host)
       break
@@ -156,7 +111,7 @@ ${Number.isFinite(a.volume_level) ? `<label class="volume"><span>Lautstärke</sp
         forecastView(host.m)
       break
     case 'circuits':
-      body = C.circuits
+      body = '<p>Haus gesamt · '+fmt(watts(C.house),0,'W')+'</p>' + C.circuits
         .map((k) => btn('info:' + k, name(k) + ' · ' + fmt(watts(k), 0, 'W'), '', 'chip'))
         .join('')
       break
@@ -180,11 +135,13 @@ ${Number.isFinite(a.volume_level) ? `<label class="volume"><span>Lautstärke</sp
       break
     }
     case 'heat':
-    case 'lights':
+      body = heatingHTML(host)
+      if (body) break
+      // Fall back to the configured thermostats without Heizungsmanager.
       body = C.rooms
         .map((r) => {
           const list = devices(r).filter((k) =>
-            key === 'heat' ? kind(k) === 'climate' && !C.ac?.[k] : kind(k) === 'cover' || r.lights.includes(k),
+            kind(k) === 'climate' && !C.ac?.[k],
           )
           return list.length
             ? '<h3>' + esc(r.name) + '</h3><div class="grid">' + list.map(host.tile).join('') + '</div>'
@@ -212,7 +169,8 @@ ${Number.isFinite(a.volume_level) ? `<label class="volume"><span>Lautstärke</sp
     }
   }
   return (
-    '<header><h2 id="heading">' +
+    (key === 'heat' ? '<header class="heat-header">' : '<header>') +
+    '<h2 id="heading">' +
     (titles[key] || 'Haus') +
     '</h2>' +
     btn('close', icon('close'), 'Schließen', 'chip') +

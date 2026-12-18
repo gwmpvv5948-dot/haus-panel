@@ -22,7 +22,7 @@ export async function statistics(hass, { C, S, totals }, refresh) {
     today = new Date()
   today.setHours(0, 0, 0, 0)
   await Promise.all(
-    ['hour', 'month'].map(async (period) => {
+    (C.live?.annual ? ['hour'] : ['hour', 'month']).map(async (period) => {
       const monthly = period === 'month',
         start = monthly ? new Date(C.firstYear, 0, 1) : today
       try {
@@ -51,17 +51,34 @@ export async function statistics(hass, { C, S, totals }, refresh) {
     }),
   )
 }
+// Strommanager accounts for meter replacements and partial years.
+export function annualYears(annual) {
+  const years = {}
+  for (const row of [...(annual.history || []), annual]) {
+    const { year, generation_kwh: pv, kwh: use, export_kwh: out, import_kwh: net } = row
+    if (!Number.isInteger(year)) continue
+    const values = [pv, use, out, net].map(n => Number.isFinite(n) && n >= 0 ? n : NaN)
+    const valid = values.every(Number.isFinite) && out <= pv + .001 && net <= use + .001
+    years[year] = {
+      values,
+      autark: valid && use > 0 ? 100 * (use - net) / use : NaN,
+      own: valid && pv > 0 ? 100 * (pv - out) / pv : NaN,
+    }
+  }
+  return years
+}
 export function energyView({ C, S, num, watts, fmt, weather, name, esc, clamp }) {
   const labels = ['Erzeugt', 'Verbraucht', 'Eingespeist', 'Vom Netz']
   function years() {
-    const max = Math.max(1, ...Object.values(S.years).flatMap((d) => d.values))
+    const records = C.live?.annual ? annualYears(C.live.annual) : S.years
+    const max = Math.max(1, ...Object.values(records).flatMap((d) => d.values).filter(Number.isFinite))
     return (
-      Object.keys(S.years)
+      Object.keys(records)
         .sort()
         .reverse()
         .map((y) => {
-          const data = S.years[y]
-          return `<article class="year"><h2>${y}</h2>${data.values.map((n, i) => `<div class="metric m${i}">${labels[i]} <b>${fmt(n, 1, 'kWh')}</b><i style="transform:scaleX(${Math.max(0, n / max)})"></i></div>`).join('')}<small>Autarkie ${fmt(data.autark, 1, '%')} · Eigenverbrauch ${fmt(data.own, 1, '%')}</small></article>`
+          const data = records[y]
+          return `<article class="year"><h2>${y}</h2>${data.values.map((n, i) => `<div class="metric m${i}">${labels[i]} <b>${fmt(n, 1, 'kWh')}</b><i style="transform:scaleX(${Math.max(0, n / max || 0)})"></i></div>`).join('')}<small>Autarkie ${fmt(data.autark, 1, '%')} · Eigenverbrauch ${fmt(data.own, 1, '%')}</small></article>`
         })
         .join('') || 'Keine Langzeitdaten verfügbar'
     )

@@ -22,6 +22,18 @@ def sidebar(values):
 
 def errors(hass, values, own=None):
     """Check path collisions and safe local SVG paths."""
+    if bool(values.get("gate_impulse")) != bool(values.get("gate_contact")) or (
+        values.get("gate_cover") and values.get("gate_impulse")
+    ):
+        return {"gate_impulse": "invalid_gate"}
+    opts = values.get("security_options", {})
+    if (not isinstance(opts, dict) or type(opts.get("night_hour", 22)) is not int
+            or not 0 <= opts.get("night_hour", 22) <= 23
+            or not isinstance(opts.get("hidden", []), list)
+            or any(not isinstance(opts.get(k, {}), dict)
+                   or not all(isinstance(v, str) for v in opts.get(k, {}).values())
+                   for k in ("aliases", "names"))):
+        return {"security_options": "invalid_security"}
     path = values["url_path"]
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", path):
         return {"url_path": "invalid_path"}
@@ -97,6 +109,12 @@ class HausOptions(config_entries.OptionsFlow):
             field(key, sel.EntitySelector(options), default)
 
         field("areas", sel.AreaSelector({"multiple": True}), [])
+        for key in ("air_index", "air_outdoor", "air_temperature"):
+            entities(key, "sensor")
+        field("air_rooms", sel.AreaSelector({"multiple": True}), [])
+        field("air_recommend", sel.BooleanSelector(), True)
+        field("air_notify", sel.BooleanSelector(), True)
+        field("air_options", sel.ObjectSelector(), {})
         for key, device in [("locks", None), ("doors", "door"), ("windows", "window"),
                             ("garages", "garage_door")]:
             domain = "binary_sensor" if device else "lock"
@@ -104,6 +122,11 @@ class HausOptions(config_entries.OptionsFlow):
                    if not device or s.attributes.get("device_class") == device]
             entities(key, domain, True, ids, device)
         entities("gate_cover", "cover")
+        entities("gate_impulse", ["button", "switch", "script"])
+        entities("gate_contact", "binary_sensor")
+        field("security_options", sel.ObjectSelector(), {
+            "night_hour": 22, "aliases": {}, "names": {}, "hidden": []
+        })
         field("gate_seconds", sel.NumberSelector({
             "min": 3, "max": 60, "step": 1, "unit_of_measurement": "s", "mode": "box"
         }), 8)
@@ -116,6 +139,13 @@ class HausOptions(config_entries.OptionsFlow):
         field("gate_confirm", sel.BooleanSelector(), True)
         entities("scenes", ["scene", "script"], True, [])
         entities("ac_devices", "climate", True, [])
+        field("fleet_devices", sel.DeviceSelector({
+            "filter": [{"integration": "tesla_fleet"}], "multiple": True,
+        }), [])
+        field("fleet_options", sel.ObjectSelector(), {
+            "home_only": False, "pressure_min": 2.5, "pressure_delta": 0.3,
+            "assignments": {},
+        })
         field("ac_assign", sel.BooleanSelector(), False)
         field("ac_start", sel.BooleanSelector(), True)
         field("ac_eta", sel.BooleanSelector(), True)
@@ -138,6 +168,9 @@ class HausOptions(config_entries.OptionsFlow):
         entities("fan", "fan")
         entities("timer", "timer")
         entities("sonos", "media_player", True, [])
+        field("media_options", sel.ObjectSelector(), {
+            "max_volume": 60, "cover_colors": True, "timer_steps": [15, 30, 45, 60, 90],
+        })
         entities("weather", "weather")
         entities("car", "sensor")
         entities("ev", "sensor")

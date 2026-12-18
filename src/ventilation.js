@@ -148,7 +148,7 @@ export function staleAir(m, now = Date.now()) {
     .sort((a, b) => m.num(b) - m.num(a))[0]
   if (!id) return ''
   const room = m.C.airSources?.[id] || m.C.rooms.find((r) => r.co2 === id)?.name
-  return `<div class="vent-hint" data-vent-hint><div><b>Luft verbraucht</b><small>${room ? m.esc(room) + ' · ' : ''}CO₂ ${m.fmt(m.num(id), 0, 'ppm')} · steigt seit ${v.trends[id]} min</small></div>${btn('vent:boost', 'Turbo ' + v.turbo + ' min')}${btn('vent:dismiss', '×', 'Vorschlag ausblenden')}</div>`
+  return `<div class="vent-hint" data-vent-hint><div data-action="luft" role="link" tabindex="0"><b>Luft verbraucht</b><small>${room ? m.esc(room) + ' · ' : ''}CO₂ ${m.fmt(m.num(id), 0, 'ppm')} · steigt seit ${v.trends[id]} min</small></div>${btn('vent:boost', 'Turbo ' + v.turbo + ' min')}${btn('vent:dismiss', '×', 'Vorschlag ausblenden')}</div>`
 }
 export function syncVent(host) {
   const m = host.m,
@@ -418,7 +418,8 @@ export function bindVent(host, signal) {
                   ? 360
                   : a,
           }
-          el.setPointerCapture(e.pointerId)
+          const capture = e.target.closest('[data-action="luft"]') || el
+          capture.setPointerCapture(e.pointerId)
         }
         if (!drag || drag.id !== e.pointerId) return
         const g = drag

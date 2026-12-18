@@ -7,9 +7,11 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
 
 from .ac import setup_memory
+from .sleep import setup_sleep
 from .const import DEFAULTS, DOMAIN, path_exists
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,9 +28,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     version = (await async_get_integration(hass, DOMAIN)).version
     options = {**DEFAULTS, **entry.data, **entry.options, "version": str(version)}
+    options["fleet_keys"] = {
+        row.entity_id: row.translation_key
+        for row in er.async_get(hass).entities.values()
+        if row.platform == "tesla_fleet" and row.translation_key and not row.disabled_by
+    }
     path = options["url_path"]
     if path_exists(hass, path):
         raise ConfigEntryError(f"Panel path /{path} already in use")
+    await setup_sleep(hass)
+    options["sleep_store"] = True
     await setup_memory(hass, entry, options)
     await panel_custom.async_register_panel(
         hass, webcomponent_name="haus-panel", frontend_url_path=path,

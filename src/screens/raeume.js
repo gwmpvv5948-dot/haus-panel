@@ -1,5 +1,5 @@
 import { label as acLabel, hues } from '../ac.js'
-import { airLabel } from '../room-climate.js'
+import { labels } from '../air.js'
 import { icon, btn } from '../ui.js'
 export function roomView({
   C,
@@ -72,7 +72,9 @@ export function roomView({
     if (slider) graphic = '<i class="liquid"></i>' + graphic
     if (blind) graphic = '<i class="slats"></i>' + icon('blinds', 28)
     const extra =
-      !off && (lamp || fan)
+      !off && music
+        ? btn('roomPlayer:' + id, icon('play', 16), label + ' · Player öffnen', 'tile-more')
+        : !off && (lamp || fan)
         ? btn((lamp ? 'color:' : 'fanSheet:') + id, '•••', label + ' Details', 'tile-more')
         : ''
     return `<div class="cell" data-key="${id}"><button data-id="${id}" class="glass tile ${k} ${off ? 'offline' : on ? 'tint active' : ''}" style="--c:${color};--level:${n / 100}" aria-label="${label}" ${off ? 'disabled' : role}>${off && !blind ? '' : graphic}<strong>${text}</strong><span>${label}</span></button>${extra}</div>`
@@ -80,11 +82,14 @@ export function roomView({
   function rooms() {
     const r = S.room
     if (!r) return '<section class="page empty">Keine Bereiche eingerichtet</section>'
-    const air = num(r.co2),
-      open = r.contacts.filter((id) => state(id) === 'on')
+    const air = num(r.co2)
+    const summary = [Number.isFinite(num(r.temp)) && fmt(num(r.temp),1,'°C'),
+      Number.isFinite(num(r.humidity)) && fmt(num(r.humidity),0,'%')+' Feuchte',
+      C.air && Number.isFinite(air) && 'CO₂ '+labels[C.air.stage(C.air.score('co2',air))]].filter(Boolean).join(' · ')
+    const open = r.contacts.filter((id) => state(id) === 'on')
     return `<section class="page stack">
  <article class="glass room" data-key="${r.id}">
- <header>${roomOrder.length > 1 ? btn('prevRoom', '‹', 'Vorheriger Raum') : ''}<div><h2>${esc(r.name)}</h2><button class="open-air" data-action="roomClimate"><small>${fmt(num(r.temp), 1, '°C')} · ${fmt(num(r.humidity), 0, '%')} Feuchte · CO₂ ${airLabel(air)} ›</small></button></div>${roomOrder.length > 1 ? btn('nextRoom', '›', 'Nächster Raum') : ''}${btn('plan', icon('plan', 20), 'Grundriss')}</header>
+ <header>${roomOrder.length > 1 ? btn('prevRoom', '‹', 'Vorheriger Raum') : ''}<div><h2>${esc(r.name)}</h2><button class="open-air" data-action="roomClimate"><small>${summary || 'Luftqualität'} ›</small></button></div>${roomOrder.length > 1 ? btn('nextRoom', '›', 'Nächster Raum') : ''}${btn('plan', icon('plan', 20), 'Grundriss')}</header>
  <div class="grid">${devices(r).map(tile).join('') || '<small>Keine Geräte</small>'}</div>
  ${btn('expandRoom', '', '', 'expand-room')}
  ${open.length ? '<div class="contacts">' + open.map((id) => btn('info:' + id, name(id) + ' offen', '', 'contact')).join('') + '</div>' : ''}

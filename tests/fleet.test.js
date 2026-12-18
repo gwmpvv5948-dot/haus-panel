@@ -1,0 +1,136 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fleet, demoFleet, readCar, carNotices } from '../src/fleet.js'
+import { carView, carCard } from '../src/fleet-view.js'
+import { carAction, gestureOK, limitAt, nextSeat } from '../src/fleet-actions.js'
+function fixture() {
+  const m = { C: {}, S: { page: 'auto', online: true, entities: {} }, esc: (s) => String(s ?? '') }
+  demoFleet(m)
+  const calls = [],
+    toasts = []
+  return {
+    m,
+    calls,
+    detail: ['auto'],
+    toasts,
+    queue() {},
+    toast(t) {
+      toasts.push(t)
+    },
+    hass: {
+      async callService(...args) {
+        calls.push(args)
+      },
+    },
+  }
+}
+test('Fleet maps per device and domain, excludes energy sites and hides absent controls', () => {
+  const devices = [
+    { id: 'a', name: 'A', model: 'Model 3' },
+    { id: 'b', model: 'Powerwall' },
+    { id: 'c', model: 'Model Y' },
+  ]
+  const rows = [
+    ['sensor.alpha', 'charge_state_charging_state'],
+    ['switch.beta', 'charge_state_charging_state'],
+    ['sensor.xyz'],
+    ['lock.delta', 'vehicle_state_locked'],
+    ['sensor.gamma', 'charge_state_battery_level', 'b'],
+    ['button.s', 'wake', 'c'],
+  ].map(([entity_id, translation_key, device_id = 'a']) => ({
+    entity_id,
+    translation_key,
+    device_id,
+    platform: 'tesla_fleet',
+  }))
+  const cars = fleet(
+    rows,
+    devices,
+    { 'sensor.xyz': { attributes: { device_class: 'battery' } } },
+    { fleet_devices: ['c', 'a', 'b'] },
+  )
+  assert.deepEqual(
+    cars.map((c) => c.id),
+    ['c', 'a'],
+  )
+  assert.deepEqual(cars[1].ids, {
+    battery: 'sensor.xyz',
+    charge: 'switch.beta',
+    status: 'sensor.alpha',
+    doors: 'lock.delta',
+  })
+  const { m } = fixture()
+  m.C.fleet = cars
+  m.S.carIndex = 1
+  m.S.carTab = 1
+  assert.doesNotMatch(carView(m), /Ladeklappe|Heute geladen|data-gesture="limit"/)
+})
+test('Puls always shows the vehicle charge and vehicle always opens first', () => {
+  const { m } = fixture(),
+    v = readCar(m)
+  assert.match(carCard(m), /Schorschi/)
+  assert.match(carView(m), /fc:tab:0" *>Fahrzeug/)
+  assert.doesNotMatch(carView(m), /class="fside"|viewBox="0 0 160 300"/)
+  v.raw('charge').state = 'off'
+  v.raw('status').state = 'disconnected'
+  v.raw('plug').state = 'off'
+  assert.match(carCard(m), /68 %/)
+  v.raw('battery').state='unavailable'
+  assert.match(carCard(m),/68 %<small>Zuletzt/)
+  v.raw('battery').state='0'
+  assert.match(carCard(m),/0 %/)
+  v.raw('battery').state='unknown'
+  assert.match(carCard(m),/0 %<small>Zuletzt/)
+  assert.match(carView(m), /class="fplan"/)
+  v.raw('outside').state = '20'
+  assert.match(carView(m), /class="fplan"/)
+  v.raw('fl').state = '2.3'
+  const alerts = []
+  carNotices(m, (...row) => alerts.push(row))
+  assert.match(alerts[0][2], /Reifendruck/)
+})
+test('Limit snaps to 5%, opening gestures require full thresholds', () => {
+  const range = { min: 50, max: 95 }
+  assert.deepEqual(
+    [0.2, 0.724, 0.729, 1].map((x) => limitAt(x, range)),
+    [50, 70, 75, 95],
+  )
+  for (const [k, n] of [
+    ['doors', 0.85],
+    ['frunk', 1000],
+    ['trunk', 1000],
+  ]) {
+    assert.equal(gestureOK(k, n - 0.001), false)
+    assert.equal(gestureOK(k, n), true)
+  }
+})
+test('Seat cycles through levels and sends once, rejects driving commands', async () => {
+  const h = fixture()
+  assert.deepEqual(
+    ['off', 'low', 'medium', 'high'].map((x) => nextSeat(x)),
+    ['low', 'medium', 'high', 'off'],
+  )
+  for (let i = 0; i < 3; i++) carAction(h, 'seat0')
+  assert.equal(h.calls.length, 0)
+  await new Promise((r) => setTimeout(r, 950))
+  assert.equal(h.calls.length, 1)
+  assert.equal(h.calls[0][2].option, 'high')
+  readCar(h.m).raw('seat0').state = 'high'
+  readCar(h.m).raw('gear').state = 'D'
+  carAction(h, 'seat1')
+  assert.match(h.toasts[0], /Fahrt/)
+})
+test('Only a deliberate hold can wake the car, sleeping commands are discarded', async () => {
+  const h = fixture(),
+    v = readCar(h.m)
+  assert.equal(gestureOK('wake', 1199), false)
+  assert.equal(gestureOK('wake', 1200), true)
+  for (const status of ['off', 'unavailable', 'unknown']) {
+    v.raw('online').state = status
+    for (const k of ['doors', 'frunk', 'trunk', 'wake', 'blink', 'charge', 'seat0']) carAction(h, k)
+  }
+  v.raw('online').state = 'on'
+  await new Promise((r) => setTimeout(r, 950))
+  assert.equal(h.calls.length, 0)
+  assert.match(h.toasts[0], /aufwecken/)
+})

@@ -1,0 +1,33 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>Garage · Offline-Test</title>
+<style>
+html,body{height:100%;overflow:hidden;scrollbar-width:none}
+body .app{height:100dvh!important;overflow-y:auto;overscroll-behavior:none;width:calc(100% + 12px);padding-right:12px;clip-path:inset(0 12px 0 0)}
+body{margin:0;background:#101427;color:white;color-scheme:dark;font:16px system-ui}
+body .app{min-height:100dvh;height:auto;align-items:center;background:radial-gradient(ellipse at 12% 10%,#794033,transparent 55%),radial-gradient(ellipse at 98% 70%,#304780,transparent 60%),#13142a}
+#wrap{width:min(100%,460px);padding:32px 18px}
+#wrap h1{font-size:36px;margin:12px 0}
+#flag{font-size:12px;font-weight:700;letter-spacing:1.6px;color:#8effdf}
+#frame{height:135px;margin:22px auto 12px;width:210px;border:6px solid #fff9;border-bottom:2px solid #fff9;border-radius:12px 12px 0 0;background:#0c1122;overflow:hidden}
+#door{height:100%;background:repeating-linear-gradient(#b3c5dc,#7a87a8 18px,#414963 19px);transition:transform 90ms linear}
+#row,#buttons{display:flex;justify-content:space-between;gap:10px}
+#row{margin:0 6px 22px}
+#wrap p{line-height:1.4;font-size:15px;color:#f5edff}
+#hint{min-height:42px}
+#settings{padding:18px;border-radius:24px}
+#settings button,#settings select{background:#ffffff19;color:white;border:1px solid #fff4;min-height:46px;padding:8px;font-size:15px;border-radius:14px;flex:1}
+#settings select{display:block;width:100%;margin:8px 0 15px}
+#log{padding:13px 0;border-top:1px solid #fff3;margin-top:18px}
+#panel .gate-head{pointer-events:none}
+#panel [hidden]{display:none!important}
+#panel .gate-compact{justify-content:space-between;padding-left:18px}
+#panel .gate-slide,#stop{width:60%;max-width:230px;touch-action:none}
+#panel .gate-slide span{font-size:14px}
+#panel .gate-slide i{touch-action:none;cursor:grab}
+#stop{background:#ffbb70;color:#301408;font-size:18px;font-weight:700;border-radius:26px;height:48px}
+#stop:disabled,#panel [aria-disabled=true]{opacity:.55}
+</style>
+<body><div class="app"><div id="wrap"><div id="flag">OFFLINE-TEST · KEINE GERÄTESTEUERUNG</div><h1>Garage</h1>
+<div id="frame"><div id="door"></div></div><div id="row"><b id="level"></b><span id="relay"></span></div>
+<div class="pulse" id="panel"></div><p id="hint"></p>
+<div id="settings" class="glass"><p>Der Torkontakt hat keinen Einfluss auf die Bedienung.</p><div id="buttons"><button id="closed">Start geschlossen</button><button id="opened">Start offen</button></div><div id="log" aria-live="polite"></div></div>
+<p>Alle Bewegungen und Impulse bleiben auf dieser Seite. Das echte Tor wird nicht angesteuert.</p></div></div><script>JS_PLACEHOLDER</script></body></html>

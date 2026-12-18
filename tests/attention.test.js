@@ -70,7 +70,7 @@ for (const [mode, keys, door, win, water] of [
 ]) {
   test('matrix ' + mode, () => {
     const m = setup(mode),
-      rows = m.risks()
+      rows = m.risks(new Date(2026, 11, 17, 12).getTime())
     assert.deepEqual(
       rows.filter((x) => x.key).map((x) => x.key),
       keys,

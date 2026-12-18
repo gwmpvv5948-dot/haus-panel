@@ -119,6 +119,9 @@ export function model(C) {
   const monitored = new Set(
     [
       ...all,
+      ...(C.fleet||[]).flatMap(c=>Object.values(c.ids)),
+      ...(C.lightRooms || []).flatMap(r => [...r.lights, ...r.covers]),
+      ...(C.air?.ids || []),
       ...Object.values(C.ac || {}).flatMap((d) => [
         d.id,
         d.power,
@@ -137,6 +140,8 @@ export function model(C) {
       C.gate?.cover,
       C.gate?.contact,
       C.gate?.relay,
+      ...Object.keys(C.players || {}),
+      ...Object.values(C.players || {}).flatMap(p => Object.values(p.settings)),
       ...(C.radioGroup || []),
       C.routine?.radio,
       C.routine?.lowButton,

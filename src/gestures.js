@@ -143,7 +143,7 @@ export function bindGestures(root, host, signal) {
       const cmd = slide.dataset.slide.slice(5)
       const distance = (e.clientX - x) * (cmd === 'close' ? -1 : 1)
       const width = slide.clientWidth
-      const required = cmd === 'pulse' ? width / 2 : (width - 48) * 0.85
+      const required = (width - 48) * 0.85
       if (
         width >= 96 &&
         f >= required / (width - 48) &&
@@ -155,7 +155,8 @@ export function bindGestures(root, host, signal) {
         gateCommand(host, cmd)
       return
     }
-    if (slide && f > 0.8) host.secure(slide.dataset.slide)
+    if (slide && f >= 0.85 && slide.isConnected && slide.ariaDisabled!=='true' &&
+      e.clientX-x >= (slide.clientWidth-48)*.85 && Math.abs(e.clientY-y)<55) host.secure(slide.dataset.slide)
     else if (n != null && n !== start && !host.m.missing(id)) host.changeLevel(id, start, n)
     else if (wheel) host.wheel(wheel, e)
     else if (tile && !mode && e.timeStamp - time < 250 && Math.hypot(e.clientX - x, e.clientY - y) < 8)

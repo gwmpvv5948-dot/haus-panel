@@ -1,0 +1,1 @@
+const fs=require('fs');const js=require('esbuild').buildSync({entryPoints:['Garagentest/test.js'],write:false,bundle:true,minify:true}).outputFiles[0].text;fs.writeFileSync('Garagentest/index.html',fs.readFileSync('Garagentest/template.txt','utf8').replace('JS_PLACEHOLDER',()=>js))

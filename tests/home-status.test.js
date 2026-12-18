@@ -32,9 +32,10 @@ test('only the bolt notice is quiet at home, safety count stays truthful', () =>
   assert(m.monitored.has(helper))
   const view = pulseView(m)
   assert.deepEqual(
-    view.risks().map((x) => x.title),
+    view.risks(new Date(2026,11,17,21,59).getTime()).map((x) => x.title),
     ['Haustür offen'],
   )
+  assert.equal(view.risks(new Date(2026,11,17,22).getTime())[0].severity,'red')
   assert.match(view.puls(), /Sicherheit · 0\/2/)
   for (const mode of [...modes.slice(1), 'unknown', 'unavailable']) {
     m.S.entities[helper].state = mode

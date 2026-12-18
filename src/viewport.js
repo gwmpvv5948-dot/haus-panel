@@ -48,7 +48,7 @@ export function bindViewport(host, signal) {
       if (!prev || !last || !event.cancelable) return
       const dy = last.clientY - prev.clientY
       if (Math.abs(dy) <= Math.abs(last.clientX - prev.clientX)) return
-      const box = event.target.closest('.room .grid, .page:not(.stack), .scenes aside, dialog')
+      const box = event.target.closest('.room .grid, .page:not(.stack), .scenes aside, .heat-header + .detail-body, .aq-scroll, .aq, .mp-body, .ls-body, .sc-body, .ar-body, .fleet, dialog')
       if (
         !box ||
         (dy > 0 ? box.scrollTop <= 0 : box.scrollTop + box.clientHeight >= box.scrollHeight - 0.5)

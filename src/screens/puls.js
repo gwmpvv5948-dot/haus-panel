@@ -1,9 +1,29 @@
+import {carCard} from '../fleet-view.js'
+import {carNotices} from '../fleet.js'
+import {securityState,securePeriod,sensorInfo} from '../security.js'
+import { mini } from '../media-view.js'
+import { airNow, labels } from '../air.js'
+import { badge } from '../air-view.js'
 import { staleAir } from '../ventilation.js'
 import { extraNotices } from '../attention.js'
 import { modes, quietBolt } from '../home-status.js'
 import { garageCard, gateView } from '../garage.js'
 import { routineCard } from '../routines.js'
 import { btn, icon } from '../ui.js'
+export function indoorAverage(rooms, num) {
+  // HA areas can lack the outside flag, and several rooms can share a sensor.
+  const inside = new Set()
+  const outside = new Set()
+  for (const { id, name, temp, outside: outdoor } of rooms) {
+    if (!temp) continue
+    const garden = /^(?:ops_)?(?:garten|garden)$/i.test(id) || /^(garten|garden)$/i.test(name?.trim())
+    if (outdoor || garden) outside.add(temp)
+    else inside.add(temp)
+  }
+  const values = [...inside].filter(id => !outside.has(id)).map(num).filter(Number.isFinite)
+  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : NaN
+}
+
 export function pulseView(m) {
   const {
     alarms,
@@ -24,7 +44,7 @@ export function pulseView(m) {
     rain,
     weather,
   } = m
-  function risks() {
+  function risks(now=Date.now()) {
     const list = []
     const add = (title, action, sub = '', slider = '', severity = '') =>
       list.push({ title, action, sub, slider, severity })
@@ -57,7 +77,12 @@ export function pulseView(m) {
     }
     for (const id of contacts.filter((k) => state(k) === 'on')) {
       if (id === C.gate?.contact) continue
-      if (quietBolt(C, S, id)) continue
+      if(C.security_options?.hidden?.includes(id))continue
+      if(quietBolt(C,S,id)||sensorInfo(m,id).kind==='bolt'){
+        if(securePeriod(m,now).critical) add(name(id)+' offen','security','Bitte von Hand abschließen','','red')
+        else if(!known) add(name(id)+' offen','security','Bitte von Hand abschließen')
+        continue
+      }
       const r = m.roomOrder.find((r) => r.contacts.includes(id))
       if (
         known &&
@@ -100,7 +125,8 @@ export function pulseView(m) {
         away ? 'red' : 'yellow',
       )
     list.push(...extraNotices(m))
-    if (num(C.car) < C.carLimit) add('Tesla-Akku niedrig', 'car', fmt(num(C.car), 0, '%'))
+    carNotices(m,add)
+    if (!C.fleet?.length && num(C.car) < C.carLimit) add('Tesla-Akku niedrig', 'car', fmt(num(C.car), 0, '%'))
     for (const id of all.filter((id) =>
       C.curated
         ? missing(id) && (contacts.includes(id) || C.locks.includes(id) || id === C.alarm)
@@ -120,31 +146,7 @@ export function pulseView(m) {
   ${label ? `<button class="resolve" data-action="resolve:${key}" ${!S.online || S.resolving || S.runningRoutine ? 'disabled' : ''}>${S.resolving === key ? 'Wird ausgeführt …' : label}</button>` : ''}
   ${slider ? `<div class="slide" role="slider" aria-label="${slider === 'leave' ? 'Haus sichern' : 'Tür verriegeln'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" data-slide="${slider}" aria-disabled="${!!S.draft[slider] || !!S.securing}"><span>Zum ${slider === 'leave' ? 'Sichern' : 'Verriegeln'} schieben ›</span><i>${icon('lock')}</i></div>` : ''}</article>`
   }
-  function player() {
-    if (C.radioGroup) {
-      const id = C.radioGroup[0],
-        playing = state(id) === 'playing',
-        a = attr(id)
-      return `<div class="glass row player"><button class="row track" data-action="media:${id}"><span class="album">${icon('music')}</span><span><b>${esc((playing && a.media_title) || 'Radioeins')}</b><small>Küche + Esszimmer</small></span></button>${btn('radio', icon(playing ? 'pause' : 'play'), playing ? 'Pause' : 'Radioeins starten', 'play')}</div>`
-    }
-    for (const r of C.rooms) {
-      const id = r.extras.find(
-        (k) => kind(k) === 'media_player' && ['playing', 'paused'].includes(state(k)),
-      )
-      if (!id) continue
-      const a = attr(id),
-        play = state(id) === 'playing'
-      let url
-      try {
-        if (a.entity_picture) {
-          const u = new URL(a.entity_picture, location.origin)
-          if (['http:', 'https:'].includes(u.protocol)) url = esc(u.href)
-        }
-      } catch {}
-      return `<div class="glass row player"><button class="row track" data-action="media:${id}"><span class="album">${url ? `<img alt="" src="${url}" referrerpolicy="no-referrer">` : icon('music')}</span><span><b>${esc(a.media_title || 'Sonos')}</b><small>${esc(a.media_artist)} · ${esc(r.name)}</small></span></button>${btn('toggle:' + id, icon(play ? 'pause' : 'play'), play ? 'Pause' : 'Abspielen', 'play')}</div>`
-    }
-    return ''
-  }
+  const player = () => mini(m)
   function automation() {
     if (!S.demo && (!C.next || missing(C.next))) return ''
     const time = state(C.next)?.match(/(\d\d:\d\d)(?::\d\d)?$/)?.[1] || C.automation.time
@@ -164,17 +166,20 @@ export function pulseView(m) {
   function puls() {
     const hr = new Date().getHours(),
       evening = state(C.sun) === 'below_horizon'
-    const temps = [...new Set(C.rooms.filter((r) => !r.outside).map((r) => r.temp))]
-      .map(num)
-      .filter(Number.isFinite)
-    const avg = temps.reduce((a, b) => a + b, 0) / temps.length
+    const avg = indoorAverage(C.rooms, num)
     const gate = gateView(m),
       garage = garageCard(m, false, gate)
     const card = gate?.notice || gate?.state === 'stopped' ? garage : ''
     const hint = staleAir(m)
-    const list = risks(),
-      rows = alarms?.list() || [],
-      count = list.length + rows.length + Number(!!card) + Number(!!hint)
+    const q = C.air && airNow(m)
+    const level = q && C.air.stage(q.index)
+    const airOrb = q ? btn('luft', Number.isFinite(q.index)
+      ? 'Luft ' + Math.round(q.index) + badge(level)
+      : icon('breeze') + 'Luft', 'Luftqualität' + (Number.isFinite(q.index) ? ' · ' + Math.round(q.index) + ' · ' + labels[level] : ''), 'glass orb aq-orb') : ''
+    const list = risks(), rows = alarms?.list() || []
+    if (S.online && q?.advice === 'open' && level >= 3 && C.air.notify && !hint && !rows.some(x=>x.id==='air'))
+      list.push({title:'Lüften lohnt sich',sub:esc(q.rooms[0]?.name) + ' · ' + labels[level],action:'luft'})
+    const count = list.length + rows.length + Number(!!card) + Number(!!hint)
     const combined = [...rows, ...list, ...(card ? [gate] : [])]
     const alarm = combined.some((row) => row.severity === 'red')
     const yellow = combined.some((row) => row.severity === 'yellow')
@@ -191,17 +196,13 @@ export function pulseView(m) {
         : count
           ? 'Fast ruhig'
           : 'Alles fein'
-    const total = contacts.length + C.locks.length + Number(!!C.gate?.cover)
-    const secure =
-      Number(!!C.gate?.cover && gate.state === 'closed') +
-      contacts.filter((id) => state(id) === 'off').length +
-      C.locks.filter((id) => state(id) === 'locked').length
+    const {total,secured:secure}=securityState(m,gate)
     const orb = (action, symbol, text, label) =>
       btn(action, icon(symbol) + text, label + ' · ' + text, 'glass orb ' + symbol)
     const light = orb(
       'lights',
       'bulb',
-      lights.filter((id) => state(id) === 'on').length + ' an',
+      (C.lightRooms?.flatMap((r) => r.lights) || lights).filter((id) => state(id) === 'on').length + ' an',
       'Licht und Rollos',
     )
     const heat = orb('heat', 'temp', fmt(avg, 1, '°C'), 'Heizung')
@@ -213,9 +214,10 @@ export function pulseView(m) {
     </header>
     <div class="orbit"><div class="glass core ${alarm ? 'tint alarm' : yellow ? 'tint yellow' : ''} ${quiet ? 'quiet' : ''}" aria-live="polite"><strong>${!S.online && !Object.keys(S.entities).length ? 'Verbinden …' : status}</strong>
     ${count ? `<small>${count} Hinweis${count > 1 ? 'e' : ''}${gate?.warning ? ' · Garage offen' : ' offen'}</small>` : ''}</div>
-    ${evening ? light : heat}${evening ? heat : light}
+    ${airOrb}${evening ? light : heat}${evening ? heat : light}
     ${orb('energie', 'bolt', fmt(watts(C.house), 0, 'W'), 'Energie')}
-    ${orb('security', secure === total ? 'lock' : 'open', total ? secure + '/' + total : '–', 'Sicherheit')}</div>
+    ${orb('security', secure === total ? 'lock' : 'open', total ? secure + '/' + total : '–', 'Sicherheit')}
+    ${carCard(m)}</div>
     ${card ? '' : garage}
     <div class="attention-list">${
       count

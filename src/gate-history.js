@@ -80,27 +80,57 @@ export function normalizeHistory(rows, g) {
   }
   return result
 }
+export function mqttGate(g, entities) {
+  const config = entities?.['sensor.haus_panel_gate_direct']
+  if (!g?.contact || config?.state !== g.contact || config.attributes?.restored) return
+  const { mqtt_contact: contact, mqtt_uptime: uptime } = config.attributes || {}
+  if (contact !== g.contact && /^binary_sensor\.[a-z0-9_]+$/.test(contact) &&
+      /^sensor\.[a-z0-9_]+$/.test(uptime)) return { contact, uptime }
+}
+
+// Merge by time. A recovery with the same reading is not a door movement.
+export function mergeGateHistory(primary, backup) {
+  const rows = [...primary, ...backup.map(row => ({ ...row, mqtt: true }))]
+    .sort((a, b) => a.time - b.time)
+  const result = []
+  let main, other
+  for (const [i, row] of rows.entries()) {
+    if (row.mqtt) other = row.state
+    else main = row.state
+    if (!main || rows[i + 1]?.time === row.time) continue
+    const fallback = ['unknown', 'unavailable'].includes(main)
+    const state = fallback ? (['open', 'closed'].includes(other) ? other : 'unavailable') : main
+    if (result.at(-1)?.state !== state)
+      result.push({ time: row.time, state, mqtt: fallback && state !== 'unavailable' })
+  }
+  return result
+}
+
 export async function loadGateHistory(host) {
   const m = host.m,
     g = m?.C.gate
   if (!g || m.S.demo || !m.S.online || m.S.loadingGate) return
   const { S } = m,
-    id = g.cover || g.contact
+    id = g.cover || g.contact,
+    mqtt = mqttGate(g, S.entities)
   const now = Date.now()
   if (now - (S.gateLoaded || 0) < 3600000) return
   S.loadingGate = true
   try {
     const data = await host.hass.callWS({
       type: 'history/history_during_period',
-      entity_ids: [id],
+      entity_ids: mqtt ? [id, mqtt.contact] : [id],
       start_time: new Date(now - 30 * 86400000).toISOString(),
       end_time: new Date(now).toISOString(),
-      include_start_time_state: false,
+      include_start_time_state: !!mqtt,
       no_attributes: true,
       significant_changes_only: false,
     })
     if (host.m !== m) return
-    const events = normalizeHistory(data?.[id] || [], g)
+    const primary = normalizeHistory(data?.[id] || [], g)
+    const events = mqtt
+      ? mergeGateHistory(primary, normalizeHistory(data?.[mqtt.contact] || [], g))
+      : primary
     S.gateEvents = events.concat((S.gateEvents || []).filter((x) => x.time > now))
     S.gateStats = analyseGate(S.gateEvents, g.zone)
     S.gateLoaded = now

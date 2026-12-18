@@ -1,3 +1,7 @@
+import {fleet} from './fleet.js'
+import { setupLights } from './light-sheet.js'
+import { players } from './media.js'
+import { configureAir } from './air.js'
 import { findAC } from './ac.js'
 import { attentionConfig } from './attention.js'
 import { findHomeStatus } from './home-status.js'
@@ -51,14 +55,19 @@ export function energyConfig(prefs = {}) {
 }
 export async function discover(hass, options) {
   const ws = (type) => hass.callWS({ type })
-  const [areas, devices, registry, prefs, ops, local, memory] = await Promise.all([
+  const entities = ws('config/entity_registry/list')
+  const [areas, devices, registry, prefs, ops, local, memory, status, floors] = await Promise.all([
     ws('config/area_registry/list'),
     ws('config/device_registry/list'),
-    ws('config/entity_registry/list'),
+    entities,
     ws('energy/get_prefs').catch(() => ({})),
     readOps(hass),
     household(),
     ws('haus_panel/ac_memory').catch(() => ({})),
+    hass.panels?.['solar-pilot']?.config?.entry_id
+      ? pilot(hass, [])
+      : entities.then(rows => pilot(hass, rows)),
+    ws('config/floor_registry/list').catch(() => []),
   ])
   const config = configure(
     hass,
@@ -68,10 +77,13 @@ export async function discover(hass, options) {
     registry,
     prefs,
     ops,
-    await pilot(hass, registry),
+    status,
   )
   config.radioShortcut = ops?.profile?.music?.radio
   configureHousehold(config, local)
+  setupLights(config, registry, devices, areas, floors || [], hass.states)
+  config.players = players(config.rooms, registry, hass.states, options.sonos)
+  configureAir(config, ops?.air, local, registry, hass.states)
   configureVent(config, local, hass.states)
   findAC(config, hass.states, registry, devices, local, memory)
   return config
@@ -93,21 +105,26 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
   const gate = garageConfig(ops?.profile, o, states)
   if (gate) gate.zone = hass.config?.time_zone
   const reserved = new Set([...find('cover', 'garage'), gate?.cover, gate?.relay].filter(Boolean))
+  const vehicles=new Set(ids.filter(x=>/tesla|vehicle|bmw|volkswagen|automotive|mercedes|kia_uvo|fordpass|volvo/i.test(x.platform||'')||/^(car|vehicle|tesla)_/.test(x.entity_id.split('.')[1])).map(x=>x.entity_id))
   const watched = [
+    ...find('binary_sensor','opening'),...find('binary_sensor','lock'),
     ...(o.doors ?? find('binary_sensor', 'door')),
     ...(o.garages ?? find('binary_sensor', 'garage_door')),
-  ]
-  const windows = o.windows ?? find('binary_sensor', 'window')
+  ].filter(id=>!vehicles.has(id))
+  const windows = (o.windows ?? find('binary_sensor', 'window')).filter(id=>!vehicles.has(id))
   const chosen = o.areas?.length
     ? o.areas.map((id) => areas.find((a) => a.area_id === id)).filter(Boolean)
     : areas
   const floors = [...new Set(chosen.map((a) => a.floor_id || ''))]
+  const soundSettings = new Set(ids.filter(e => e.platform === 'sonos' && e.entity_category === 'config').map(e => e.entity_id))
   const rooms = chosen.map((a) => {
     const local = ids
-      .filter((x) => area(x) === a.area_id && !reserved.has(x.entity_id))
+      .filter((x) => area(x) === a.area_id && !vehicles.has(x.entity_id) && !reserved.has(x.entity_id))
       .map((x) => x.entity_id)
     const of = (d) => local.filter((id) => id.startsWith(d + '.'))
-    const sensor = (dc) => of('sensor').find((id) => cls(id) === dc)
+    const sensors = ids.filter(x => area(x) === a.area_id && !vehicles.has(x.entity_id) && x.entity_category !== 'diagnostic' &&
+      x.entity_id.startsWith('sensor.')).map(x => x.entity_id)
+    const sensor = (dc) => sensors.find(id => cls(id) === dc)
     const floor = floors.indexOf(a.floor_id || '')
     const onFloor = chosen.filter((b) => b.floor_id === a.floor_id),
       index = onFloor.indexOf(a),
@@ -119,7 +136,12 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
       box: [(index % 2) * 50, (Math.floor(index / 2) * 100) / rows, 50, 100 / rows],
       temp: sensor('temperature'),
       humidity: sensor('humidity'),
-      co2: sensor('carbon_dioxide'),
+      co2: sensor('carbon_dioxide') || sensors.find(id => /co2/i.test(id) && states[id]?.attributes.unit_of_measurement === 'ppm'),
+      pm25: sensor('pm25'),
+      pm10: sensor('pm10'),
+      voc: sensor('voc_index') || sensors.find(id => /voc_index/i.test(id)) ||
+        sensor('volatile_organic_compounds') || sensor('volatile_organic_compounds_parts') ||
+        sensors.find(id => /voc/i.test(id + ' ' + states[id]?.attributes.friendly_name)),
       lights: of('light'),
       cover: of('cover')[0],
       climate: of('climate')[0],
@@ -127,7 +149,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
       extras: local
         .filter(
           (id) =>
-            id.startsWith('switch.') ||
+            (id.startsWith('switch.') && !soundSettings.has(id)) ||
             (id.startsWith('fan.') && (!o.fan || o.fan === id)) ||
             (id.startsWith('media_player.') && (!o.sonos?.length || o.sonos.includes(id))),
         )
@@ -157,7 +179,8 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
     windows,
     door: watched[0],
     garage: null,
-    locks: o.locks ?? find('lock'),
+    securityZone:hass.config?.time_zone,
+    locks: (o.locks ?? find('lock')).filter(id=>!vehicles.has(id)),
     alarm: o.alarm || find('alarm_control_panel')[0],
     scenes: Object.fromEntries(sceneIds.map((id, i) => [i, id])),
     names: {},
@@ -170,7 +193,8 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
     water: o.water,
     timer: o.timer,
     next: o.next,
-    circuits: o.circuits || [],
+    circuits: o.circuits ?? [...new Set(Object.values(ops?.profile?.circuits?.power || {})
+      .filter(id => /^sensor\.[a-z0-9_]+$/.test(id)))],
     meters: meterGroups.flat(),
     meterGroups,
     rates,
@@ -180,7 +204,12 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
     solar: o.solar || '@solar',
     house: o.house || '@house',
   }
+  config.fleet = fleet(ids,devices,states,o)
+  const airInventory = rooms.map(r => ({...r}))
   applyProfile(config, ops?.profile, o, ids, area, states)
+  for(const key of ['locks','watched','windows'])config[key]=config[key].filter(id=>!vehicles.has(id))
+
+  config.airInventory = airInventory
   config.attention = attentionConfig(config, ops?.profile, chosen, ids, area, states)
   config.gate = gate
   for (const r of config.rooms) {
@@ -231,7 +260,7 @@ export async function loadPlan(file, rooms) {
 export function observe(hass, onChange) {
   let active = true,
     timer
-  const stops = ['area', 'entity', 'device'].map((type) =>
+  const stops = ['area', 'entity', 'device', 'floor'].map((type) =>
     hass.connection
       .subscribeEvents(() => {
         if (active) {

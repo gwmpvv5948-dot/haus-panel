@@ -1,0 +1,64 @@
+# Ersetzt den gesamten auskommentierten #wifi:-Block bis einschließlich # subnet.
+# Voraussetzung: wifi_password in secrets.yaml ist das Passwort von apfel.
+wifi:
+  ssid: "apfel"
+  password: !secret wifi_password
+  power_save_mode: none
+  on_disconnect:
+    then:
+      - lambda: |-
+          id(wlan_trennungen) += 1;
+          ESP_LOGW("garage", "WLAN getrennt, Anzahl seit Start: %u",
+                   (unsigned) id(wlan_trennungen));
+  on_connect:
+    then:
+      - component.update: wlan_zaehler
+      - logger.log: "Garagensensor mit WLAN verbunden"
+
+globals:
+  - id: wlan_trennungen
+    type: uint32_t
+    restore_value: false
+    initial_value: '0'
+
+debug:
+  update_interval: 30s
+
+sensor:
+  - platform: wifi_signal
+    name: "WLAN Signal"
+    entity_category: diagnostic
+    update_interval: 30s
+  - platform: uptime
+    name: "Betriebszeit"
+    type: seconds
+    entity_category: diagnostic
+    update_interval: 30s
+  - platform: template
+    id: wlan_zaehler
+    name: "WLAN Trennungen seit Start"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: return id(wlan_trennungen);
+  - platform: debug
+    free:
+      name: "Freier Heap"
+      entity_category: diagnostic
+    loop_time:
+      name: "Maximale Schleifenzeit"
+      entity_category: diagnostic
+
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: "Letzter Neustartgrund"
+      entity_category: diagnostic
+  - platform: wifi_info
+    ip_address:
+      name: "WLAN IP-Adresse"
+      entity_category: diagnostic
+    bssid:
+      name: "WLAN Access Point"
+      entity_category: diagnostic

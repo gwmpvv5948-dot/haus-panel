@@ -1,0 +1,19 @@
+rest:
+  - resource: http://192.168.1.183/binary_sensor/garagen_tor
+    scan_interval: 10
+    timeout: 3
+    sensor:
+      - name: Haus Panel Gate Check
+        unique_id: haus_panel_gate_check
+        value_template: >-
+          {% set p = 'binary_sensor.esphome_web_f15708_garagen_tor_2' %}
+          {% set m = 'binary_sensor.esphome_web_f15708_garagen_tor' %}
+          {% if value_json.id == 'binary_sensor-garagen_tor' and value_json.value is boolean and value_json.state == ('ON' if value_json.value else 'OFF') and m in integration_entities('mqtt') %}
+            {{ [p,m,value_json.state|lower,as_timestamp(now())|int,'direct']|join('|') }}
+          {% else %}invalid{% endif %}
+
+template:
+  - sensor:
+      - name: Haus Panel Gate Direct
+        unique_id: haus_panel_gate_direct
+        state: "binary_sensor.esphome_web_f15708_garagen_tor_2"

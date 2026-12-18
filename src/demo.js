@@ -1,9 +1,12 @@
+import { demoPlayers } from './media.js'
+import { demoAir } from './air.js'
 import { waterIds, daysFor } from './water.js'
 export function demo({ S, C, all, kind, totals }) {
   S.demo = true
   const put = (id, v, attributes = {}) => {
     if (id) S.entities[id] = { state: String(v), attributes }
   }
+  if (C.demo) demoAir(C,put)
   const days = daysFor(new Date().toISOString().slice(0, 10))
   put(waterIds[0], 165, {
     unit_of_measurement: 'L',
@@ -43,11 +46,7 @@ export function demo({ S, C, all, kind, totals }) {
     for (const id of r.contacts) put(id, 'off', { friendly_name: 'Fenster · ' + r.name })
     for (const id of r.extras) if (kind(id) === 'switch') put(id, 'off', { friendly_name: 'Steckdose' })
   })
-  put(
-    C.rooms[0].extras.find((id) => kind(id) === 'media_player'),
-    'playing',
-    { volume_level: 0.4, media_title: 'Midnight City', media_artist: 'M83' },
-  )
+  demoPlayers(C, put)
   put(C.fan, 'on', { percentage: 40 })
   put(C.locks[0], 'unlocked', { friendly_name: 'Haustür' })
   put(C.door, 'off', { friendly_name: 'Haustür' })
@@ -122,6 +121,17 @@ export function demo({ S, C, all, kind, totals }) {
   )
   for (let i = 0; i < 4; i++)
     S.years[new Date().getFullYear() - i] = totals([7900 - i * 461, 4490 - i * 319, 1210 + i * 131])
+  if(C.demoContacts){
+    for(const [id,[name,device_class]] of Object.entries(C.demoContacts)){
+      const bolt=device_class==='lock'
+      put(id,bolt?'on':'off',{friendly_name:name,device_class})
+      const date=new Date()
+      date.setHours(bolt?18:20,bolt?12:9,0,0)
+      if(date>Date.now())date.setDate(date.getDate()-1)
+      S.entities[id].last_changed=date.toISOString()
+    }
+    put(C.gate.relay,'off')
+  }
   S.online = true
 }
 

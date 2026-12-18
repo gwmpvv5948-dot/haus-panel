@@ -1,14 +1,29 @@
+import fleetStyle from './fleet-style.js'
+import {carSoc,demoFleet} from './fleet.js'
+import {bindCar,carAction} from './fleet-actions.js'
+import areasStyle from './areas-style.js'
+import securityStyle from './security-style.js'
+import { bindSecurity, openSecurity, securityAction, securityHistory, demoSecurity } from './security.js'
+import lightStyle from './light-style.js'
+import { bindLights, openLights, lightAction, lightNotice } from './light-sheet.js'
+import mediaStyle from './media-style.js'
+import { bindPlayer, mediaAction, openPlayer, syncMedia, setVolumes } from './media-actions.js'
+import { group, levels } from './media.js'
 import ventStyle from './vent-style.js'
 import { syncVent, bindVent, ventAction, trend } from './ventilation.js'
+import { changeRoomTarget, heatingStyle } from './heating.js'
 import { acAction, bindAC } from './ac-sheet.js'
 import { acHistory } from './ac-history.js'
 import { syncAC } from './ac.js'
 import acStyle from './ac-style.js'
-import { loadClimate } from './room-climate.js'
+import airStyle from './air-style.js'
+import { airAction } from './air-view.js'
+import { loadAir } from './air-history.js'
+import { bindAir } from './air-gestures.js'
 import { cancelVolume, slideVolume } from './volume.js'
 import { fetchForecast } from './forecast.js'
-import { firstRoom, volumes, radio } from './household.js'
-import { loadGateHistory } from './gate-history.js'
+import { firstRoom, radio } from './household.js'
+import { loadGateHistory, mqttGate } from './gate-history.js'
 import { gateDirect, gateCheck, gateBackup, gateCommand, confirmGate, gateView } from './garage.js'
 import { sceneIcon } from './ui.js'
 import { resolveNotice, recordWater, waterHistory } from './attention.js'
@@ -36,7 +51,7 @@ import { english } from './english.js'
 export class HausPanel extends HTMLElement {
   constructor() {
     super()
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}</style><div class="app">
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}</style><div class="app">
       <div class="sky"><i></i><i></i><i></i></div>
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
@@ -92,6 +107,15 @@ export class HausPanel extends HTMLElement {
   connectedCallback() {
     this.abort = new AbortController()
     const { signal } = this.abort
+    this.shadowRoot.addEventListener('keydown', (event) => {
+      if (event.key === 'Tab') this.app.classList.add('keyboard-nav')
+    }, { capture: true, signal })
+    this.shadowRoot.addEventListener('pointerdown', () => this.app.classList.remove('keyboard-nav'),
+      { capture: true, signal })
+    bindCar(this,signal)
+    bindSecurity(this,signal)
+    bindLights(this, signal)
+    bindPlayer(this, signal)
     bindAC(this, signal)
     bindVent(this, signal)
     bindViewport(this, signal)
@@ -100,6 +124,8 @@ export class HausPanel extends HTMLElement {
     this.shadowRoot.addEventListener(
       'click',
       (e) => {
+        const heat = e.target.closest('.heat-grid button')
+        if (heat) return changeRoomTarget(this, heat)
         const el = e.target.closest('[data-action]')
         if (el) this.action(el.dataset.action)
         else if (e.target.closest('[data-id]') && e.detail === 0)
@@ -120,18 +146,7 @@ export class HausPanel extends HTMLElement {
       },
       { signal },
     )
-    const inspectClimate = (e) => {
-      const plot = e.target.closest('.air-plot')
-      const view = this.climateView
-      if (!plot || !view?.series || (e.type === 'pointermove' && !e.buttons)) return
-      const { x } = new DOMPoint(e.clientX, e.clientY).matrixTransform(plot.getScreenCTM().inverse())
-      const last = view.series.values.length - 1
-      view.cursor = Math.max(0, Math.min(last, Math.round(((x - 8) * last) / 314)))
-      if (e.type === 'pointerdown') plot.setPointerCapture(e.pointerId)
-      this.queue()
-    }
-    for (const event of ['pointerdown', 'pointermove'])
-      this.$('dialog').addEventListener(event, inspectClimate, { signal })
+    bindAir(this, signal)
     this.$('dialog').addEventListener('cancel', () => this.close(), { signal })
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(this)
@@ -194,7 +209,7 @@ export class HausPanel extends HTMLElement {
     this.alarms?.dispose()
     this.close()
     this.m = null
-    this.$('main').replaceChildren()
+    this.$('main').innerHTML = '<div class="pulse-loading" role="status" aria-label="Haus wird geladen"><i></i></div>'
     this.$('main')._html = null
     this.$('.dock').hidden = true
     let config
@@ -203,6 +218,7 @@ export class HausPanel extends HTMLElement {
         ? {
             ...C,
             rooms: structuredClone(C.rooms),
+            ...demoSecurity(),
             demo: true,
             demoMode: o.demoMode,
             demoVent: o.demoVent,
@@ -227,7 +243,7 @@ export class HausPanel extends HTMLElement {
     if (generation !== this.generation) return
     this.$('.dock').hidden = false
     const m = (this.m = model(config))
-    if (o.demo) demo(m)
+    if (o.demo) { demo(m); demoFleet(m) }
     else this.unsub = observe(this.hass, () => this.init())
     this.ops = actions(m, this)
     m.alarms = this.alarms = alarmMonitor(m, this)
@@ -237,9 +253,14 @@ export class HausPanel extends HTMLElement {
       if (typeof value === 'string') this.app.style.setProperty('--' + key, value)
     this.sync(true)
     m.S.room = firstRoom(m.roomOrder, m.S.first)
-    loadGateHistory(this)
     this.routePage()
-    this.refresh()
+    // Paint Puls before starting nonessential history requests.
+    requestAnimationFrame(() => setTimeout(() => {
+      if (this.m !== m || !this.isConnected) return
+      loadGateHistory(this)
+      trend(this)
+      waterHistory(this)
+    }, 0))
     if (o.svg && !o.demo)
       loadPlan(o.svg, config.rooms)
         .then((plan) => {
@@ -289,10 +310,20 @@ export class HausPanel extends HTMLElement {
         monitored.add(gateCheck)
         const backup = gateBackup(this.m.C.gate, h.states)
         if (backup) monitored.add(backup)
+        const mqtt = mqttGate(this.m.C.gate, h.states)
+        if (mqtt) {
+          monitored.add(mqtt.contact)
+          monitored.add(mqtt.uptime)
+        }
       }
       for (const id of monitored) {
         const next = h.states[id]
         if (S.entities[id] === next) continue
+        if(this.detail?.[0]==='security' && S.entities[id]?.state!==next?.state &&
+          (this.m.contacts.includes(id)||this.m.C.locks.includes(id)||[this.m.C.gate?.contact,this.m.C.gate?.cover].includes(id))){
+          clearTimeout(this.scRefresh)
+          this.scRefresh=setTimeout(()=>{if(this.detail?.[0]==='security') securityHistory(this)},1500)
+        }
         S.entities[id] = next
         if (id === this.m.C.attention?.meter) recordWater(this.m, next)
         changed = true
@@ -300,10 +331,12 @@ export class HausPanel extends HTMLElement {
       }
       this.presence()
     }
+    for(const car of this.m.C.fleet || [])carSoc(this.m,car)
+    syncMedia(this)
     syncAC(this)
     syncVent(this)
     if (changed) gateView(this.m)
-    if (changed) this.queue()
+    if (changed || this.detail?.[0] === 'heat') this.queue()
     if (reconnect && !force) this.refresh()
   }
   presence() {
@@ -322,7 +355,8 @@ export class HausPanel extends HTMLElement {
     trend(this)
     if (this.m) waterHistory(this)
     if (this.detail?.[0] === 'ac' && this.m) acHistory(this, this.m.C.ac[this.detail[1]])
-    if (this.m) statistics(this.hass, this.m, () => this.queue())
+    if (this.m && this.detail?.[0] === 'luft') loadAir(this)
+    if (this.m?.S.page === 'energie') statistics(this.hass, this.m, () => this.queue())
   }
   resize() {
     if (this.m) this.queue()
@@ -338,10 +372,20 @@ export class HausPanel extends HTMLElement {
     const { S, C, roomOrder } = this.m
     let [page, id] = this.path.split(/[?#]/)[0].split('/').filter(Boolean)
     if (!page) page = history.state?.hausPage || C.startbildschirm
-    if (!['puls', 'raeume', 'energie', 'grundriss'].includes(page)) page = 'puls'
+    if (!['puls', 'raeume', 'energie', 'grundriss', 'luft', 'licht','auto'].includes(page)) page = 'puls'
+    const previous = S.page
+    const openAir = page === 'luft'
+    const openLight = page === 'licht'
+    const openCar = page === 'auto'
+    if (openAir || openLight || openCar) page = 'puls'
     S.page = page
+    if (page === 'energie' && previous !== page) statistics(this.hass,this.m,()=>this.queue())
     if (page === 'raeume') S.room = roomOrder.find((r) => r.id === id) || firstRoom(roomOrder, S.first)
+    if(openCar && this.detail?.[0]==='auto')return this.queue()
     this.close()
+    if(openCar)this.show('auto')
+    if (openLight) this.show('lights', id)
+    if (openAir) airAction(this, 'luft')
     this.queue()
   }
   go(page, id) {
@@ -364,9 +408,9 @@ export class HausPanel extends HTMLElement {
       p = S.page
     const gate = gateView(this.m)
     clearTimeout(this.gateTick)
-    if (gate?.impulse?.refresh)
+    if (gate?.moving && !gate.timeout) this.gateTick = setTimeout(() => this.queue(), 250)
+    else if (gate?.impulse?.refresh)
       this.gateTick = setTimeout(() => this.queue(), Math.max(1, gate.impulse.refresh - Date.now()))
-    else if (gate?.moving && !gate.timeout) this.gateTick = setTimeout(() => this.queue(), 100)
     else if (gate?.checkExpires)
       this.gateTick = setTimeout(() => this.queue(), Math.max(1, gate.checkExpires - Date.now()))
     if (S.gateEnd) {
@@ -465,10 +509,12 @@ export class HausPanel extends HTMLElement {
         btn('scenes', icon('spark', 26), 'Szenen', 'glass sparkle'),
       this.localize,
     )
-    if (this.detail) {
+    if (this.detail && !this.lsDrag && !(this.detail[0] === 'media' && this.mpDrag)) {
       const dialog = this.$('dialog')
       const logOpen = dialog.querySelector('.gate-log')?.open
       render(dialog, details(this, ...this.detail), this.localize)
+      for (const el of dialog.querySelectorAll('[data-lsrange]')) el.value = el.defaultValue
+      for (const el of dialog.querySelectorAll('[data-mp]')) if (!this.mpDrag) el.value = el.defaultValue
       const slider = dialog.querySelector('[data-volume]')
       if (slider && !this.volumeDrag) slider.value = slider.defaultValue
       const log = dialog.querySelector('.gate-log')
@@ -498,6 +544,15 @@ export class HausPanel extends HTMLElement {
     this.emit('haptic', kind)
   }
   toast(text) {
+    if (this.detail?.[0] === 'auto') {
+      const m=this.m
+      m.S.carNotice=text
+      this.queue()
+      clearTimeout(this.carMessage)
+      this.carMessage=setTimeout(()=>{m.S.carNotice='';this.queue()},3500)
+      return
+    }
+    if (this.detail?.[0] === 'lights' && this.lightSheet) return lightNotice(this, text)
     const el = this.$('.toast')
     el.textContent = this.localize ? english(text) : text
     clearTimeout(this.message)
@@ -511,16 +566,36 @@ export class HausPanel extends HTMLElement {
       )
   }
   close() {
+    if(this.detail?.[0]==='auto'){
+      if(this.path.split(/[?#]/)[0].replace(/^\/|\/$/g,'')==='auto'){
+        this.path=''
+        history.replaceState({hausPage:'puls'},'', '/'+(this.options.url_path||'haus'))
+      }
+      this.$('dialog').replaceChildren()
+      this.$('dialog')._html=null
+    }
+    this.resetLights?.()
+    this.lightSheet = null
     cancelVolume(this)
+    this.mpDrag = false
     this.pendingGate = null
-    this.climateView = null
+    this.heating = null
     this.detail = null
+    this.$('dialog').style.removeProperty('translate')
     this.$('dialog').close()
     if (this.undoButton) this.app.append(this.undoButton)
     this.$('.scenes').replaceChildren()
     this.app.classList.remove('expanded')
   }
-  show(key, id) {
+  show(key, id, roomPlayer = false) {
+    if(key==='auto')this.m.S.carTab=0
+    if(key==='security') openSecurity(this)
+    if (key === 'lights') openLights(this, id)
+    if (key === 'media') {
+      this.mpRoom = roomPlayer ? id : null
+      openPlayer(this, id)
+    }
+    if (key === 'luft') loadAir(this)
     if (key === 'water') this.m.S.waterDay = 13
     if (key === 'weather') fetchForecast(this)
     this.detail = [key, id]
@@ -537,7 +612,7 @@ export class HausPanel extends HTMLElement {
   tap(id) {
     const k = this.m.kind(id)
     if (k === 'cover') return
-    if (k === 'media_player') return this.action('media:' + id)
+    if (k === 'media_player') return this.action('roomPlayer:' + id)
     if (k === 'light' || this.m.lights.includes(id)) {
       if (!this.m.S.online || this.m.missing(id)) return this.toast('Nicht verfügbar')
       const on = this.m.state(id) === 'on',
@@ -558,18 +633,8 @@ export class HausPanel extends HTMLElement {
   changeLevel(id, before, n) {
     const { S, kind, formatLevel } = this.m
     if (!S.online) return this.toast('Keine Verbindung')
-    if (this.m.C.radioGroup?.includes(id)) {
-      const pairs = volumes(this.m, id, n)
-      if (pairs.some(([k]) => this.m.missing(k) || !Number.isFinite(this.m.attr(k).volume_level)))
-        return this.toast('Lautsprecher nicht erreichbar')
-      const previous = pairs.map(([k]) => [k, this.m.level(k)])
-      const send = (targets) =>
-        targets.forEach(([k, value]) => {
-          if (this.m.level(k) !== value) this.ops.setLevel(k, value)
-        })
-      send(pairs)
-      if (before !== n) this.offerUndo(id, before + ' % → ' + n + ' %', () => send(previous))
-      return
+    if (kind(id) === 'media_player') {
+      return setVolumes(this, levels(this.m, [id]), n)
     }
     const heat = kind(id) === 'climate'
     if (heat && this.heatOrigin?.id === id && performance.now() - this.heatOrigin.time < 600)
@@ -622,17 +687,27 @@ export class HausPanel extends HTMLElement {
     if (!this.m) return
     const { S, C, name, esc, attr } = this.m
     if (/^ac(?:Set|Reload|Resume|Step)?(?:$|:)/.test(value)) return acAction(this,value)
+    if(value.startsWith('fc:'))return carAction(this,...value.split(':').slice(1))
+    if(C.fleet?.length&&(value==='car'||value==='detail:car'||value.startsWith('car:'))){
+      S.carIndex=Number(value.split(':')[1])||0
+      return this.go('auto')
+    }
+    if(value.startsWith('sc:'))return securityAction(this,...value.split(':').slice(1))
+    if (value.startsWith('ls:')) return lightAction(this, ...value.split(':').slice(1))
+    if (value.startsWith('mp:')) return mediaAction(this, ...value.split(':').slice(1))
     const [key, id] = value.split(':')
     switch (key) {
       case 'waterDay':
         S.waterDay = +id
         return this.queue()
       case 'roomClimate':
-        return loadClimate(this, ['temp', 'humidity', 'co2'].find(k => S.room[k]) || 'temp', 1)
-      case 'airMetric':
-        return loadClimate(this, id, this.climateView.days)
-      case 'airDays':
-        return loadClimate(this, this.climateView.key, +id)
+      case 'luft':
+      case 'aqTab':
+      case 'aqRoom':
+      case 'aqMore':
+      case 'aqTable':
+      case 'aqCell':
+        return airAction(this,key,id)
       case 'gateStop':
         return gateCommand(this, 'stop')
       case 'gateConfirmAction':
@@ -676,8 +751,10 @@ export class HausPanel extends HTMLElement {
         return radio(this, true)
       case 'radio':
         return radio(this)
+      case 'roomPlayer':
+        return this.show('media', id, true)
       case 'media':
-        return this.show('media', C.radioGroup?.includes(id) ? C.radioGroup[0] : id)
+        return this.show('media', group(this.m,id)[0])
       case 'nextTrack':
       case 'prevTrack':
         return this.ops.act(id, key === 'nextTrack' ? 'media_next_track' : 'media_previous_track')

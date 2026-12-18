@@ -406,11 +406,13 @@ test('MQTT fallback requires fresh matching live check and expires across confir
   m.S.travel = null
   states[gate.contact].state = 'on'
   await gateCommand(host, 'pulse')
+  assert.equal(calls.length, 3)
+  await gateCommand(host, 'close')
   assert.equal(calls.length, 4)
   assert.equal(host.pendingGate, null)
 })
 
-test('impulse slider requires half of total width regardless of contact and shows stop for eight seconds', async (t) => {
+test('impulse slider requires 85% of travel and shows stop for eight seconds', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1700000000000 })
   globalThis.document = {
     hidden: false,
@@ -485,9 +487,9 @@ test('impulse slider requires half of total width regardless of contact and show
   }
   assert.match(garageCard(m), /gate-pulse/)
   drag(0)
-  drag(123)
+  drag(169)
   assert.equal(calls.length, 0)
-  drag(124)
+  drag(170)
   await Promise.resolve()
   assert.equal(calls.length, 1)
   assert.match(garageCard(m), /gateStop/)
@@ -497,18 +499,36 @@ test('impulse slider requires half of total width regardless of contact and show
   await gateCommand(host, 'stop')
   assert.equal(calls.length, 2)
   assert.match(garageCard(m), /gate-pulse/)
-  drag(150)
+  drag(170)
   assert.equal(calls.length, 2)
   t.mock.timers.tick(1000)
   live[gate.contact].state = 'on'
-  drag(150)
+  drag(170)
   await Promise.resolve()
   assert.equal(calls.length, 3)
   t.mock.timers.tick(8000)
   assert.match(garageCard(m), /gate-pulse/)
   await gateCommand(host, 'stop')
   live[gate.relay].state = 'unavailable'
-  drag(150)
+  drag(170)
   assert.equal(calls.length, 3)
   ctrl.abort()
+})
+
+import { indoorAverage } from '../src/screens/puls.js'
+
+test('Puls excludes garden at any temperature, including unmarked HA areas and shared sensors', () => {
+  const values = [21.5, 17.39, 21.0693, 18.8, 21.8, 19.3, 27.2]
+  const rooms = values.map((v, i) => ({ temp: 'sensor.' + i }))
+  const states = Object.fromEntries(rooms.map((r, i) => [r.temp, values[i]]))
+  const num = id => Number(states[id])
+  rooms.push({ temp: 'sensor.0' }, { temp: 'sensor.unavailable' }, { outside: true, temp: 'terrace' })
+  states.terrace = 3
+  for (const garden of [{id:'garten'}, {id:'ops_garten'}, {id:'other', name:'Garten'}]) {
+    for (const v of [102.5, -5, 3.5, 21]) {
+      states.outdoor = v
+      assert.equal(indoorAverage([...rooms, {...garden, temp:'outdoor'}, {temp:'outdoor'}], num).toFixed(1), '21.0')
+    }
+  }
+  assert.ok(Number.isNaN(indoorAverage([{id:'garten',temp:'outdoor'}], num)))
 })

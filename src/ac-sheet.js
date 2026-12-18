@@ -11,7 +11,7 @@ const symbols = {
   heat_cool: 'sun',
   auto: 'sun',
 }
-const swings = { off: '⫪', vertical: '↕', horizontal: '↔', both: '✥' }
+const swings = { off: '⫪', vertical: icon('swingVertical',20), horizontal: icon('swingHorizontal',20), both: '✥' }
 const fan = ['auto', 'silent', 'quiet', 'low', 'medium', 'middle', 'high', 'full', 'turbo']
 const speed = (v) =>
   ({ silent: 1, quiet: 1, low: 2, medium: 3, middle: 3, high: 4, full: 4, turbo: 4 })[v] || 3
@@ -36,7 +36,7 @@ function group(m, a, key, title, options) {
       const glyph = mode
         ? icon(symbols[v], 20)
         : key === 'swing_mode'
-          ? '<em>' + (swings[v.toLowerCase()] || '↕') + '</em>'
+          ? '<em>' + (swings[v.toLowerCase()] || swings.vertical) + '</em>'
           : `<em>${[1, 2, 3, 4].map((j) => `<i style="height:${4 * j}px;opacity:${j <= speed(v) ? 1 : 0.28}"></i>`).join('')}</em>`
       return `<button role="radio" aria-checked="${v === a[key]}" data-action="acSet:${key}:${encodeURIComponent(v)}">${glyph}${m.esc(label(v, key))}</button>`
     })

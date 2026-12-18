@@ -73,6 +73,7 @@ export function findAC(c, states, registry, devices, local = {}, memory = {}) {
   for (const id of ids) {
     if (!/^climate\.[a-z0-9_]+$/.test(id) || (!states[id] && !memory[id])) continue
     const item = registry.find((x) => x.entity_id === id)
+    if (item?.platform === 'tesla_fleet') continue
     const map = { ...local.ac_sensors?.[id], ...c.ac_sensors?.[id] }
     const room =
       c.rooms.find((r) => r.id === map.room) ||

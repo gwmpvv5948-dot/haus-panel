@@ -1,0 +1,196 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { content, position, average, shift, palette, players, group, limit } from '../src/media.js'
+import { mediaAction, openPlayer } from '../src/media-actions.js'
+import { mediaView } from '../src/media-view.js'
+import { model } from '../src/model.js'
+import { demo } from '../src/demo.js'
+import config from '../src/config.js'
+function fixture() {
+  const m = model(structuredClone(config))
+  demo(m)
+  m.S.online = true
+  const ids = Object.keys(m.C.players)
+  const host = { m, detail: ['media', ids[0]], queue() {} }
+  openPlayer(host, ids[0])
+  return { host, m, ids }
+}
+test('Radio and music identification and progress', () => {
+  for (const sep of [' • ', ' - '])
+    assert.deepEqual(
+      content(
+        { media_channel: 'radioeins', media_title: 'radioeins' + sep + 'radioeins ab vier' },
+        'paused',
+      ),
+      { kind: 'radio', station: 'radioeins', title: 'radioeins ab vier' },
+    )
+  const a = {
+    media_duration: 80,
+    media_position: 7,
+    media_position_updated_at: new Date(1000).toISOString(),
+    source: 'Radio',
+  }
+  assert.equal(content(a, 'playing').kind, 'music')
+  assert.equal(position(a, true, 4000), 10)
+  assert.equal(position(a, false, 4000), 7)
+  assert.equal(position(a, true, 100000), 80)
+  assert.equal(content({ source: 'TV' }, 'playing').kind, 'tv')
+  assert.equal(content({ source: 'Radio' }, 'idle').kind, 'idle')
+})
+test('group offsets and maximum', () => {
+  const rows = [
+    ['a', 14],
+    ['b', 9],
+  ]
+  assert.equal(average(rows), 11)
+  assert.deepEqual(shift(rows, 21, 60), [
+    ['a', 24],
+    ['b', 19],
+  ])
+  assert.deepEqual(shift(rows, 99, 100), [
+    ['a', 100],
+    ['b', 97],
+  ])
+  assert.deepEqual(shift(rows, 0, 60), [
+    ['a', 3],
+    ['b', 0],
+  ])
+  assert.deepEqual(shift(rows, 100, 60), [
+    ['a', 60],
+    ['b', 60],
+  ])
+  assert.equal(limit(fixture().m), 60)
+})
+test('only enabled Sonos sound settings on matching device', () => {
+  const id = 'media_player.a'
+  const row = { device_id: 'd', platform: 'sonos' }
+  const list = [id, 'number.bass', 'switch.loudness'].map((entity_id) => ({
+    ...row,
+    entity_id,
+    entity_category: 'config',
+  }))
+  const p = players(
+    [{ extras: [id], name: 'Küche' }],
+    list,
+    { 'number.bass': {}, 'switch.loudness': {} },
+    [],
+  )
+  assert.deepEqual(p[id].settings, { Bässe: 'number.bass', Loudness: 'switch.loudness' })
+})
+test('color samples and repeatable fallback', () => {
+  assert.deepEqual(palette('test'), palette('test', [128, 128, 128, 255]))
+  assert.equal(palette('test', [240, 70, 20, 255])[0], 'rgb(240,70,20)')
+})
+test('group actions and timer without sending commands from demo', async () => {
+  const { host, m, ids } = fixture()
+  const [a, b, c] = ids
+  assert.doesNotMatch(mediaView(host, a), /mp:next/)
+  await mediaAction(host, 'join', c)
+  assert.deepEqual(group(m, a), [a, b, c])
+  await mediaAction(host, 'join', b)
+  assert.deepEqual(group(m, a), [a, c])
+  await mediaAction(host, 'all')
+  assert.equal(group(m, a).length, 4)
+  await mediaAction(host, 'solo')
+  assert.deepEqual(group(m, a), [a])
+  await mediaAction(host, 'timer', '45')
+  assert.match(mediaView(host, a), /Aus in 45 min/)
+  await mediaAction(host, 'timer', '0')
+  assert.doesNotMatch(mediaView(host, a), /Aus in/)
+  m.entity(a).state = 'unavailable'
+  assert.doesNotMatch(mediaView(host, a), /data-mp=/)
+})
+test('Sonos folders, partial failures and direct items appear in radio and music', async () => {
+  const { loadFavorites } = await import('../src/media-actions.js')
+  const { m, host, ids } = fixture()
+  const item = (title) => ({
+    title,
+    media_content_type: 'favorite_item_id',
+    media_content_id: title,
+    can_play: true,
+  })
+  const folder = (id) => ({
+    media_content_type: 'favorites_folder',
+    media_content_id: id,
+    can_play: false,
+  })
+  const list = await loadFavorites(
+    {
+      async callWS(q) {
+        if (q.media_content_id === 'favorites')
+          return {
+            children: [folder('stations'), folder('broken'), folder('playlists'), item('Direct')],
+          }
+        if (q.media_content_id === 'broken') throw Error()
+        return { children: [item(q.media_content_id)] }
+      },
+    },
+    ids[0],
+  )
+  assert.deepEqual(
+    list.map((t) => t.title),
+    ['Direct', 'stations', 'playlists'],
+  )
+  m.C.media_options.favorites = []
+  m.S.favorites = { [ids[0]]: list, [ids[2]]: list }
+  await mediaAction(host, 'favorites')
+  for (const id of [ids[0], ids[2]]) assert.match(mediaView(host, id), /mp:fav:2/)
+})
+test('paused Sonos group shows profile favorites even without feature bits and prefers live items', async () => {
+  const { configureHousehold } = await import('../src/household.js')
+  const { m, host, ids } = fixture()
+  const id = ids[0]
+  m.C.media_options.favorites = []
+  m.entity(id).state = 'paused'
+  Object.assign(m.attr(id), { media_duration: 232, source_list: [], supported_features: 0 })
+  const sonosFavorites = Array.from({ length: 14 }, (_, i) => ({
+    title: 'Item ' + i,
+    media_content_id: 'FV:2/' + i,
+    media_content_type: 'favorite_item_id',
+  }))
+  configureHousehold(m.C, { sonosFavorites })
+  assert.match(mediaView(host, id), /Favoriten · 14/)
+  assert.doesNotMatch(mediaView(host, id), /mp:fav:/)
+  await mediaAction(host, 'favorites')
+  assert.match(mediaView(host, id), /mp:fav:13/)
+  m.S.favorites = { [id]: [sonosFavorites[2]] }
+  assert.equal(mediaView(host, id).match(/mp:fav:/g).length, 1)
+})
+
+test('queue uses HA titles and artists and never renders objects', async () => {
+  const { host, m, ids } = fixture()
+  host.detail = ['media', ids[2]]
+  m.S.mpQueue = [
+    { media_title: 'Current' },
+    { media_title: 'A & B', media_artist: 'Artist' },
+    { title: {} },
+  ]
+  m.attr(ids[2]).queue_position = 1
+  assert.match(mediaView(host, ids[2]), /Als Nächstes: A &#38; B/)
+  await mediaAction(host, 'queue')
+  const html = mediaView(host, ids[2])
+  assert.match(html, /Artist/)
+  assert.match(html, /Unbekannter Titel/)
+  assert.doesNotMatch(html, /object Object/)
+})
+
+test('room player separates only the selected Sonos before independent playback', async () => {
+  const { host, m, ids: [leader, office, other] } = fixture()
+  for (const k of [leader, office, other]) m.attr(k).group_members = [leader, office, other]
+  m.C.players[office].name = 'Arbeitszimmer'
+  host.detail = ['media', office]
+  host.mpRoom = office
+  openPlayer(host, office)
+  const html = mediaView(host, office)
+  assert.match(html, /Nur Arbeitszimmer/)
+  assert.match(html, /Gruppe steuern/)
+  assert.doesNotMatch(html, /mp:play:/)
+  assert.deepEqual(group(m, leader), [leader, office, other])
+  await mediaAction(host, 'detach')
+  assert.deepEqual(group(m, office), [office])
+  assert.deepEqual(group(m, leader), [leader, other])
+  assert.match(mediaView(host, office), new RegExp('mp:play:' + office))
+  await mediaAction(host, 'play', office)
+  assert.equal(m.state(office), 'playing')
+  assert.equal(m.state(leader), 'paused')
+})

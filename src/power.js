@@ -50,6 +50,7 @@ function reports(live, status) {
     Object.values(live.ids).map((id) => [id, status?.source_reports?.[id]]),
   )
   live.saved = status?.last_car_soc
+  live.annual = status?.annual_energy
 }
 export async function updateReports(hass, live) {
   if (!live?.entry || live.pending) return

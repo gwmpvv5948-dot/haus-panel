@@ -43,7 +43,7 @@ In der Companion-App oder im Browser über die Seitenleiste **Haus** öffnen. F�
 
 Einen Dropdown-Helfer **Home-Status** mit **Zuhause**, **Schlafen**, **Unterwegs** und **Urlaub** anlegen. Das Panel erkennt ihn beim Laden anhand des Namens und der Optionen. Im Haus-Puls auf die Statusüberschrift tippen, um den gemeinsamen Wert zu ändern. Eine manuelle Auswahl schaltet keine Geräte. Die bestätigten Routinen setzen den Status auf **Schlafen** bzw. **Zuhause**.
 
-Bei **Zuhause** entfällt ausschließlich der Hinweis zum offenen HAUS-OPS-Riegelkontakt „Türschloss“. Die Sicherheitsübersicht, der tatsächliche Haustürkontakt, Offline-Hinweise und Alarme bleiben unverändert.
+Bei **Zuhause** entfällt tagsüber ausschließlich der Hinweis zum offenen HAUS-OPS-Riegelkontakt „Türschloss“. Die Sicherheitsübersicht, der tatsächliche Haustürkontakt, Offline-Hinweise und Alarme bleiben unverändert.
 
 ## Braucht dich
 
@@ -68,7 +68,7 @@ Die Aktionen betreffen die aktuell gemeldete Gruppe. Bei einem TV-Stromschalter 
 
 Das Panel erkennt ein eindeutiges Cover mit Geräteklasse `garage`. Alternativ das Tor in den Integrationsoptionen wählen. Die Bestätigung ist standardmäßig aktiv. Home Assistant prüft die Berechtigungen bei jedem Aufruf. Bei unterstützten Antrieben steht zum Schließen ein Regler nach links und für die laufende Fahrt Stopp zur Verfügung. Keinen Torbefehl in Szenen oder Skripte für das Szenenmenü aufnehmen.
 
-Der HAUS-OPS-Ersatz für Impulsantriebe benötigt einen eindeutigen Kontakt „Garagentor“ und einen einbezogenen, geschützten Schalter mit Endung `garagentor` und automatischer Relaisabschaltung. Beide Richtungen nutzen denselben Impulstaster. Der Kontakt unterscheidet nur geschlossen und nicht geschlossen. Zum Schließen nach links schieben und bei freier Sicht bestätigen, dass das Tor vollständig offen ist, stillsteht und der Bereich frei ist. Während einer Fahrt kann ein Impuls das Tor stoppen oder die Richtung ändern. Die Bestätigung zum Schließen ist bei Impulsantrieben immer erforderlich.
+Der HAUS-OPS-Ersatz für Impulsantriebe benötigt einen eindeutigen Kontakt „Garagentor“ und einen einbezogenen, geschützten Schalter mit Endung `garagentor` und automatischer Relaisabschaltung. Beide Richtungen nutzen denselben Impulstaster. Der Kontakt unterscheidet nur geschlossen und nicht geschlossen. Zum Schließen nach links schieben und bei freier Sicht bestätigen, dass das Tor vollständig offen ist, stillsteht und der Bereich frei ist. Während einer Fahrt kann ein Impuls das Tor stoppen oder die Richtung ändern. Im bestätigungspflichtigen Modus ist die Rückfrage beim Schließen immer erforderlich.
 
 Im Puls liegt die Tor-Pille direkt unter dem Hausstatus. Tippen auf den Namen öffnet Sicherheit mit dem heutigen Verlauf. Der Regler löst erst beim Loslassen ab 85 % aus. Die rote Offen-Warnung ersetzt die Pille nach zehn Minuten oder bei Dunkelheit. Warnzeit und Sonnenuntergangsregel sind einstellbar. Nach 30 Minuten ohne Verbindung erscheint ein Hinweis.
 
@@ -99,7 +99,7 @@ Das Panel liest beim Öffnen die gespeicherten HAUS-OPS-Zuordnungen und ersatzwe
 
 - **Gelb** zeigt die ausgewählten Alerts. Zum Quittieren 1,2 Sekunden halten (auch per Leertaste oder Eingabe). `alert.turn_off` quittiert die Warnung in Home Assistant. Sie bleibt bis `idle` sichtbar. Die im Browser berechnete kritische Innenluftwarnung und eine ältere gelbe Sammelstufe werden lokal quittiert.
 - **Rot** hat Vorrang. Die Karte zeigt die Ursachen aus `ursachen`. Quittieren aktiviert den gemeinsamen Helfer. Seine Rücksetzung beim Ende der roten Alarmstufe übernimmt die HAUS-OPS-Automation. Ohne Helfer gilt die Quittierung nur im geöffneten Panel. Die rote Anzeige bleibt bis zum Ende der Ursache.
-- **Stumm 30 min** pausiert die Erinnerung für genau diese Meldung im geöffneten Haus Panel. Andere Geräte, die HAUS-OPS-Anzeige und Push-Nachrichten bleiben unverändert. Unter **Weitere Bereiche** lassen sich optionale Panel-Töne für die aktuelle Sitzung aktivieren (Rot alle 30 Sekunden, Gelb alle 60 Sekunden). Bei geschlossenem oder verborgenem Panel erfolgen keine Erinnerungen. Das Panel dient der Anzeige und Steuerung, die Alarmregeln laufen weiterhin in Home Assistant.
+- **Stumm 30 min** pausiert die Erinnerung für genau diese Meldung im geöffneten Haus Panel. Andere Geräte, die HAUS-OPS-Anzeige und Push-Nachrichten bleiben unverändert. Bei geschlossenem oder verborgenem Panel erfolgen keine Erinnerungen. Das Panel dient der Anzeige und Steuerung, die Alarmregeln laufen weiterhin in Home Assistant.
 - **Demo** unter Konfigurieren aktivieren und über **Weitere Bereiche → Demo** Gelb, Rot oder beide ausprobieren. Das verändert keine echten Entitäten.
 
 ## Daten und Fehlersuche
@@ -130,7 +130,14 @@ Bei einem ausgefallenen Impulstor-Kontakt kann ein lokaler HA-Sensor `sensor.hau
 Die Zuordnung aktiviert auch den Impuls-Stopp für Antriebe mit der Folge Fahrt, Stopp, Gegenrichtung. Nur bei diesem Verhalten einrichten. Während der geschätzten Fahrt sendet Stopp einmal switch.turn_on ohne Rückfrage. Nur bei sichtbarer Bewegung verwenden. Ein bereits stehendes Tor kann anlaufen. Nach dem Impuls ist die Richtung unbestätigt. Bis zur geschlossenen Rückmeldung den lokalen Taster nutzen.
 
 Bei ausdrücklich gewünschter Direktbedienung das Feld `|direct` an den Prüfwert anhängen. Dann löst vollständiges Schieben den Impuls ohne Rückfrage aus. Der Endkontakt kann weder Stillstand noch einen freien Fahrweg bestätigen.
-Ab v0.4.5 aktiviert der lokale Konfigurationssensor `sensor.haus_panel_gate_direct` mit der Entitäts-ID des Hauptkontakts als Wert den sensorunabhängigen Impulsmodus. Der Torkontakt dient nur der Anzeige. Schieben über mindestens die halbe Gesamtbreite sendet einen Impuls. Stopp erscheint für acht Sekunden und sendet bei Betätigung denselben Impuls. Ein stehendes Tor kann dadurch anlaufen. Nach Stopp erscheint sofort wieder der Schieber. Der Shelly muss auf Aus stehen und zwischen Impulsen liegt mindestens eine Sekunde.
+Im Direktmodus aktiviert `sensor.haus_panel_gate_direct` mit der ID des Hauptkontakts den Impulsantrieb. Alternativ in den Optionen Impuls-Entity und Torkontakt gemeinsam auswählen. Nur für einen selbst zurücksetzenden Impuls mit der Schaltfolge Fahrt, Stopp, Gegenrichtung verwenden. Ein einzelner Schließkontakt meldet beim Öffnen bereits das Verlassen der Endlage. Die Öffnungsdauer ist deshalb geschätzt. Den Knopf mindestens 85 % weit ziehen und loslassen. Nur bei freier Sicht bedienen. Auch „Stopp“ sendet einen Impuls und kann ein bereits stehendes Tor in Bewegung setzen.
+
+Unter **Sicherheit** im Optionsdialog legt `night_hour` den Beginn der Nacht bis 6 Uhr fest. `aliases` ordnet Raumkürzeln Namen zu, `names` benennt Sensoren per ID um und `hidden` blendet Kontakte in der Übersicht aus. Beispiel
+
+```json
+{"night_hour":22,"aliases":{"CA":"Carla"},"names":{"binary_sensor.terrasse":"Terrasse"},"hidden":[]}
+```
+
 
 ### Lokales Profil
 Das Panel liest optional `/config/www/haus-panel-profile.json`. Dateien unter `/local/` sind ohne HA-Anmeldung abrufbar. Nur unvertrauliche Einstellungen verwenden. Keine Zugangsdaten, Koordinaten oder Benutzernamen eintragen.
@@ -154,3 +161,44 @@ Im lokalen Profil `/config/www/haus-panel-profile.json` enthält `ventilation` d
 Das Lüfterrad im Puls und „Weitere Bereiche → Lüftung“ öffnen die zentrale Steuerung. Max bleibt aktiv, Turbo nutzt die vorhandene HAUS-OPS-Automation für Stoßlüftung und Rückkehr zur Grundstufe. Nur einen Timer wählen, der diese Automation steuert. Für laufende Timer die Wiederherstellung beim Start von Home Assistant am Helfer aktivieren. Der Ring stellt die Dauer in Fünf-Minuten-Schritten ein. Die Mitte schaltet aus oder auf Normal. Separat vorhandene Raumventilatoren bleiben unabhängig.
 
 Für eine Simulation im Demomodus `demoVent` auf `running`, `suggestion` oder `offline` setzen.
+
+### Luftqualität im Haus-Panel
+
+Der Luftkreis auf Puls öffnet `/haus/luft`. „Jetzt“ zeigt den höchsten Teilindex im Haus, „Räume“ sortiert nach Handlungsbedarf und „Verlauf“ zeigt 24 Stunden in Fünf-Minuten-Intervallen sowie sieben Kalendertage mit Stundenwerten. Ein Tipp auf die Klimazeile eines Raums öffnet dessen Verlauf. Ein langer Druck auf eine Raumkachel öffnet die verfügbare Lüftungssteuerung. Die Lasche oben im Dialog lässt sich nach unten ziehen.
+
+Das Panel liest die Zuordnungen und Stützstellen aus HAUS-OPS. Bei HAUS-OPS gehört der Grenzwert selbst noch zur niedrigeren Stufe. Die explizite Wahl eines Indexsensors ersetzt den berechneten Gesamtwert. Die Außenluft wird nach der in HAUS-OPS eingestellten europäischen oder US-Skala bewertet. Die Empfehlung für eine konkrete CO₂-Absenkung setzt mindestens drei unabhängige Ereignisse mit Messdaten in den letzten 24 Stunden voraus. Sie ist eine Schätzung, aus dem Wochenmuster wird keine Automation erstellt.
+
+In den Integrationsoptionen lassen sich der Indexsensor, Außen-AQI, Außentemperatur, Raumauswahl, Empfehlungen und Puls-Hinweise einstellen. Das optionale Objekt „Luftqualität · Anpassungen“ akzeptiert folgende Felder. Ein leeres Objekt behält die Haus-Ops-Vorgaben bei.
+
+- `source` mit `maximum` zeigt je Schadstoff den höchsten Messwert im Haus. Das ist die Voreinstellung. Mit `lead` werden nur die Sensoren des Leitraums angezeigt.
+- `points` enthält pro Schlüssel `co2`, `pm25`, `pm10` oder `voc` sechs aufsteigende Stützstellen.
+- `levels` enthält vier aufsteigende Indexgrenzen zwischen 0 und 250.
+- `outdoorScale` mit `eu` oder `us` überschreibt die automatische Erkennung.
+
+Die Energie- und Luftverläufe werden erst beim Öffnen der jeweiligen Seite abgefragt. Für einen lokalen Mobiltest mit Playwright Core und installiertem WebKit dient `node tests/air-mobile.cjs`. Der Test verwendet nur simulierte Geräte.
+
+### Mediaplayer
+
+Die Auswahl unter **Lautsprecher** legt die Reihenfolge im Mischpult fest. Ohne Auswahl verwendet das Panel die erkannten Geräte. Die Gruppe folgt den von HA gemeldeten Mitgliedern. „Alle“ verschiebt die Lautstärken um denselben Betrag, bis ein Gerät seine Grenze erreicht. Die Obergrenze gilt für Änderungen aus dem Panel.
+
+Unter **Mediaplayer** lassen sich diese Optionen setzen.
+
+```yaml
+max_volume: 60
+cover_colors: true
+timer_steps: [15, 30, 45, 60, 90]
+```
+
+Ohne eigene Liste lädt der Player die Sonos-Favoriten beim Öffnen und verwendet ersatzweise die Quellen des Geräts. Optional ersetzt eine Liste die automatische Auswahl. Verwende die tatsächlichen Quellen oder Favoriten-IDs des Geräts.
+
+```yaml
+favorites:
+  - title: Radio
+    source: TuneIn
+  - title: Morgenmix
+    media_class: playlist
+    media_content_type: favorite_item_id
+    media_content_id: FV:2/17
+```
+
+Der Schlaf-Timer läuft auf Sonos. Das Panel merkt sich die Endzeit für im Panel gesetzte Timer. Änderungen aus anderen Apps können deshalb von der Anzeige abweichen. Nach dem Update der Python-Dateien wird die neue Option samt zentralem Timer-Speicher beim nächsten HA-Neustart aktiv.

@@ -1,4 +1,4 @@
-import { localTime, habitAt, timeline, clockLabel, dismissHabit } from './gate-history.js'
+import { mqttGate, localTime, habitAt, timeline, clockLabel, dismissHabit } from './gate-history.js'
 import { icon, btn } from './ui.js'
 
 export function garageConfig(p, options = {}, states = {}) {
@@ -18,12 +18,21 @@ export function garageConfig(p, options = {}, states = {}) {
     sunset: options.gate_sunset ?? true,
     habit: options.gate_habit ?? true,
   }
+  if (options.gate_impulse || options.gate_contact) {
+    if (
+      !/^(switch|button|script)\.[a-z0-9_]+$/.test(options.gate_impulse) ||
+      !/^binary_sensor\.[a-z0-9_]+$/.test(options.gate_contact)
+    )
+      return
+    return { ...g, relay: options.gate_impulse, contact: options.gate_contact, paired: true }
+  }
   if (cover && /^cover\.[a-z0-9_]+$/.test(cover)) return { ...g, cover }
   if (contacts?.length === 1 && relays?.length === 1 && p.circuits.include?.includes(relays[0]))
     return { ...g, contact: contacts[0].entity, relay: relays[0] }
 }
 
 const labels = {
+  moving: 'In Bewegung',
   closed: 'Zu',
   open: 'Offen',
   opening: 'Öffnet',
@@ -34,24 +43,48 @@ const labels = {
 }
 export const gateDirect = 'sensor.haus_panel_gate_direct'
 function impulseMode(g, entities) {
-  return !!g.relay && !!g.contact && entities[gateDirect]?.state === g.contact
+  return !!g.relay && !!g.contact && (g.paired || entities[gateDirect]?.state === g.contact)
+}
+function relayReady(g, entities) {
+  const e = entities[g.relay]
+  return g.relay.startsWith('button.') ? !!e && e.state !== 'unavailable' : e?.state === 'off'
 }
 function impulseState(g, S, entities, now) {
-  const stop = now < S.stopUntil
-  const pause = now < S.pulseUntil
+  const stop = now < S.stopUntil,
+    pause = now < S.pulseUntil
+  const contact = entities[g.contact]
+  const state = status(g, entities)
+  const command =
+    S.stopped || S.travel?.expired || S.travel?.unknown
+      ? 'pulse'
+      : state === 'closed'
+        ? 'open'
+        : state === 'open'
+          ? 'close'
+          : 'pulse'
   return {
     stop,
-    disabled: !!S.gateBusy || pause || !S.online || !S.signedIn || entities[g.relay]?.state !== 'off',
-    refresh: pause ? S.pulseUntil : stop ? S.stopUntil : null,
+    command,
+    disabled:
+      !!S.gateBusy ||
+      pause ||
+      !S.online ||
+      (!S.signedIn && !S.demo) ||
+      !relayReady(g, entities) ||
+      state === 'jammed' ||
+      !!contact?.attributes?.restored ||
+      (!stop && !!S.travel && !S.travel.expired),
+    refresh: pause ? S.pulseUntil : stop ? Math.min(now + 250, S.stopUntil) : null,
   }
 }
-function impulseControl({ stop, disabled }) {
+function impulseControl({ stop, disabled, command }, short = false) {
   if (stop)
     return (
       '<button class="chip impulse-stop" data-action="gateStop" ' +
       (disabled ? 'disabled' : '') +
       '>Stopp</button>'
     )
+  if (command !== 'pulse') return slide(command, short, disabled)
   return (
     '<div class="slide gate-slide impulse" data-slide="gate-pulse" role="slider" aria-label="Impuls senden" aria-disabled="' +
     disabled +
@@ -60,21 +93,54 @@ function impulseControl({ stop, disabled }) {
     '</i></div>'
   )
 }
+function stateAtEnd(g, live, trip) {
+  const e = live[g.contact]
+  return status(g, live) === 'closed' && (trip.command === 'close' || timestamp(e) > trip.start)
+}
 async function sendImpulse(host, g, S, live, command) {
   const now = Date.now(),
     control = impulseState(g, S, live, now)
-  if (control.disabled || command !== (control.stop ? 'stop' : 'pulse')) return
-  const token = {}
+  if (control.stop && S.travel && stateAtEnd(g, live, S.travel)) return
+  if (control.disabled || command !== (control.stop ? 'stop' : control.command)) return
+  const token = {},
+    seconds = (g.learn && S.gateStats?.seconds) || g.seconds || 8
   S.gateBusy = token
   S.pulseUntil = now + 1000
-  S.stopUntil = control.stop ? 0 : now + 8000
+  S.stopUntil = control.stop ? 0 : now + seconds * 1000
+  if (!control.stop) {
+    S.travel = { command, start: now, unknown: command === 'pulse', direct: true }
+    S.stopped = null
+  }
   host.clearUndo()
   host.haptic('light')
   host.queue()
   try {
-    await host.hass.callService('switch', 'turn_on', { entity_id: g.relay })
+    const domain = g.relay.split('.')[0]
+    if (!S.demo)
+      await host.hass.callService(domain, domain === 'button' ? 'press' : 'turn_on', {
+        entity_id: g.relay,
+      })
+    else if (!control.stop) {
+      const trip = S.travel
+      setTimeout(() => {
+        if (S.travel !== trip) return
+        live[g.contact] = {
+          ...live[g.contact],
+          state: command === 'open' ? 'on' : 'off',
+          last_changed: new Date().toISOString(),
+        }
+        host.queue()
+      }, seconds * 1000)
+    }
+    if (control.stop) {
+      S.travel = null
+      S.stopped = { time: Date.now(), contact: live[g.contact]?.last_changed }
+    }
   } catch {
-    S.stopUntil = 0
+    if (!control.stop) {
+      S.travel = null
+      S.stopUntil = 0
+    }
     host.toast('Impuls nicht bestätigt · Tor prüfen')
   } finally {
     if (S.gateBusy === token) S.gateBusy = null
@@ -119,10 +185,11 @@ function source(g, entities, now) {
 }
 function status(g, entities) {
   const e = entities[g.cover || g.contact]
+  if (e?.attributes?.restored) return 'unavailable'
   if (e?.attributes?.jammed || e?.attributes?.obstruction || ['jammed', 'stuck'].includes(e?.state))
     return 'jammed'
   if (g.cover) return Object.hasOwn(labels, e?.state) ? e.state : 'unavailable'
-  if (!['on', 'off'].includes(entities[g.relay]?.state)) return 'unavailable'
+  if (!relayReady(g, entities) && entities[g.relay]?.state !== 'on') return 'unavailable'
   return e?.state === 'on' ? 'open' : e?.state === 'off' ? 'closed' : 'unavailable'
 }
 const timestamp = (e) => Date.parse(e?.last_changed)
@@ -191,7 +258,38 @@ export function gateView(m, now = Date.now()) {
   const { C, S } = m,
     g = C.gate
   if (!g) return
-  const active = source(g, S.entities, now)
+  let active = source(g, S.entities, now)
+  const mqtt = mqttGate(g, S.entities)
+  const primary = S.entities[g.contact]
+  // Only the display may use this fallback. Never infer freshness from the door's
+  // last change: a closed gate may stay closed for days.
+  let mqttExpires
+  if (
+    mqtt &&
+    S.online &&
+    (!primary || ['unknown', 'unavailable'].includes(primary.state)) &&
+    !primary?.attributes?.jammed &&
+    !primary?.attributes?.obstruction
+  ) {
+    const backup = S.entities[mqtt.contact],
+      uptime = S.entities[mqtt.uptime]
+    const updated = Date.parse(uptime?.last_updated)
+    if (
+      backup?.attributes?.device_class === 'garage_door' &&
+      !backup.attributes.restored &&
+      !backup.attributes.jammed &&
+      !backup.attributes.obstruction &&
+      ['on', 'off'].includes(backup.state) &&
+      !uptime?.attributes?.restored &&
+      uptime?.state &&
+      Number.isFinite(Number(uptime.state)) &&
+      updated <= now &&
+      now < updated + 65000
+    ) {
+      active = { ...g, contact: mqtt.contact }
+      mqttExpires = updated + 65000
+    }
+  }
   const e = S.entities[active.cover || active.contact],
     relay = S.entities[g.relay],
     sun = S.entities[C.sun]
@@ -225,13 +323,7 @@ export function gateView(m, now = Date.now()) {
   ) {
     S.travel = { command: raw === 'opening' ? 'open' : 'close', start: changed || now, reported: true }
   }
-  if (
-    S.travel &&
-    g.relay &&
-    raw === 'closed' &&
-    changed > S.travel.start &&
-    S.travel.command === 'open'
-  )
+  if (S.travel && g.relay && raw === 'closed' && changed > S.travel.start && S.travel.command === 'open')
     S.travel = null
   const trip = S.travel
   if (trip?.pulse && relay?.state === 'off' && timestamp(relay) > trip.start)
@@ -240,12 +332,29 @@ export function gateView(m, now = Date.now()) {
     progress = 0,
     timeout = false,
     remaining = 0
-  if (trip && raw !== 'unavailable' && raw !== 'jammed') {
+  if (trip?.direct && raw === 'jammed') {
+    S.stopUntil = 0
+    S.travel = null
+  } else if (trip?.unknown) {
+    const elapsed = (now - trip.start) / 1000
+    if (raw === 'closed' && changed > trip.start) {
+      S.travel = null
+      S.stopUntil = 0
+    } else if (elapsed >= seconds) {
+      S.travel = null
+      if (raw !== 'closed') S.stopped = { time: now, unknown: true }
+    } else {
+      state = 'moving'
+      remaining = Math.ceil(seconds - elapsed)
+      progress = elapsed / seconds
+    }
+  } else if (trip && (trip.direct || raw !== 'unavailable') && raw !== 'jammed') {
     const opening = trip.command === 'open',
       elapsed = Math.max(0, (now - trip.start) / 1000)
     const target = opening ? 'open' : 'closed'
     if (moving(raw)) trip.reported = true
-    const arrived = raw === target && (!opening || !g.relay || elapsed >= seconds)
+    // A single closed-limit contact opens as soon as the door leaves the floor.
+    const arrived = raw === target && (!opening || !g.relay || elapsed >= seconds || position === 100)
     if (arrived || (trip.reported && !moving(raw))) {
       S.travel = null
       if (arrived && (!g.relay || !opening)) S.gateEnd = true
@@ -253,6 +362,7 @@ export function gateView(m, now = Date.now()) {
       state = opening ? 'opening' : 'closing'
       remaining = Math.max(0, Math.ceil(seconds - elapsed))
       timeout = elapsed >= seconds + 15
+      if (timeout && trip.direct) trip.expired = true
       progress =
         position == null
           ? Math.min(0.95, elapsed / seconds)
@@ -261,13 +371,15 @@ export function gateView(m, now = Date.now()) {
   }
   if (S.stopped) {
     if (
-      raw === 'closed' ||
+      (raw === 'closed' && (!S.stopped.contact || changed > Date.parse(S.stopped.contact))) ||
       (raw === 'open' && position === 100) ||
       (moving(raw) && changed > S.stopped.time)
     )
       S.stopped = null
     else if (!['unavailable', 'jammed'].includes(raw)) state = 'stopped'
   }
+  if (!S.travel && S.stopUntil) S.stopUntil = 0
+  if (timeout && trip?.direct) state = raw
   const age = Math.max(0, now - changed),
     minutes = Math.floor(age / minute)
   const dark = g.sunset !== false && sun?.state === 'below_horizon'
@@ -285,21 +397,24 @@ export function gateView(m, now = Date.now()) {
     : warning && Number.isFinite(minutes)
       ? 'Garage seit ' + minutes + ' min offen'
       : 'Garage · ' + labels[state]
-  const info = timeout
-    ? 'Bitte Tor prüfen'
-    : moving(state)
-      ? labels[state] +
-        ' … ' +
-        (position != null
-          ? position + ' % offen'
-          : remaining
-            ? (g.relay ? 'noch ca. ' : 'noch ') + remaining + ' s'
-            : 'gleich fertig …')
-      : state === 'closed'
-        ? 'Zu · seit ' + time(changed)
-        : state === 'open' && Number.isFinite(minutes)
-          ? 'Offen · seit ' + minutes + ' min'
-          : labels[state]
+  const info =
+    state === 'moving'
+      ? 'Fahrt · noch ca. ' + remaining + ' s'
+      : timeout
+        ? 'Bitte Tor prüfen'
+        : moving(state)
+          ? labels[state] +
+            ' … ' +
+            (position != null
+              ? position + ' % offen'
+              : remaining
+                ? (g.relay ? 'noch ca. ' : 'noch ') + remaining + ' s'
+                : 'gleich fertig …')
+          : state === 'closed'
+            ? 'Zu · seit ' + time(changed)
+            : state === 'open' && Number.isFinite(minutes)
+              ? 'Offen · seit ' + minutes + ' min'
+              : labels[state]
   const impulse = impulseMode(g, S.entities) ? impulseState(g, S, S.entities, now) : null
   const candidate = impulse ? null : habitAt(m, now)
   if (state === 'closed' && candidate) S.habitShown = candidate.value
@@ -318,11 +433,16 @@ export function gateView(m, now = Date.now()) {
     habit,
     fault,
     timeout,
-    moving: moving(state),
+    moving: moving(state) || state === 'moving',
+    seconds,
+    remaining,
+    changed,
+    raw,
     position,
     minutes,
     checkExpires:
-      active !== g ? Number(S.entities[gateCheck].state.split('|')[3]) * 1000 + 20000 : null,
+      mqttExpires ??
+      (active !== g ? Number(S.entities[gateCheck].state.split('|')[3]) * 1000 + 20000 : null),
     lastState: offline ? last?.state : undefined,
     info:
       state === 'stopped' && g.relay
@@ -359,7 +479,7 @@ function pulseStop(g, S, entities, raw, now) {
     (!trip.reset || trip.reset === relay.last_changed)
   )
 }
-function can(g, v, command) {
+export function can(g, v, command) {
   if (command === 'stop') return v.pulseStop || (!!g.cover && !!(v.features & 8))
   if (v.blocked) return false
   if (command === 'open')
@@ -392,7 +512,7 @@ function symbol(v) {
             : 0
   return `<span class="garage-icon"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 28V11L16 4l13 7v17h-4V13H7v15z"/><svg x="8" y="13" width="16" height="15" overflow="hidden"><path style="transform:translateY(-${open * 15}px)" d="M0 2H16M0 6H16M0 10H16M0 14H16"/></svg></svg></span>`
 }
-function slide(cmd, short, disabled) {
+export function slide(cmd, short, disabled) {
   const open = cmd === 'open'
   const text = short
     ? open
@@ -412,7 +532,7 @@ export function garageCard(m, details = false, v = gateView(m)) {
   const { minutes: n, habit: c, notice, moving: travel, state } = v
   const compact = !details && !notice && !c && state !== 'stopped'
   const controls = v.impulse
-    ? impulseControl(v.impulse)
+    ? impulseControl(v.impulse, compact)
     : travel
       ? can(g, v, 'stop')
         ? btn('gateStop', 'Stopp', '', 'chip')
@@ -446,13 +566,14 @@ export function garageCard(m, details = false, v = gateView(m)) {
       : n < 60
         ? 'vor ' + n + ' min'
         : 'vor ' + Math.floor(n / 60) + ' h'
-  return `<article class="${cls} notice" data-key="gate-details">${fill}<b>Garagentor · ${v.info}</b><small>${v.impulse ? 'Impuls ohne Richtungsprüfung · Stopp nur bei Bewegung' : state === 'unavailable' ? 'Aktueller Torstatus unbestätigt · Bedienung gesperrt' : 'Letzte Änderung · ' + age}</small>${controls}<details class="gate-log"><summary>Verlauf von heute</summary>${rows.map((x) => '<small>' + localTime(x.time, g.zone).hm + ' · ' + labels[x.state] + '</small>').join('') || (S.gateHistoryError ? 'Verlauf nicht verfügbar' : S.loadingGate ? 'Lädt …' : 'Keine Änderungen')}</details></article>`
+  return `<article class="${cls} notice" data-key="gate-details">${fill}<b>Garagentor · ${v.info}</b><small>${v.impulse ? 'Impuls ohne Richtungsprüfung · Stopp nur bei Bewegung' : state === 'unavailable' ? 'Aktueller Torstatus unbestätigt · Bedienung gesperrt' : 'Letzte Änderung · ' + age}</small>${controls}<details class="gate-log"><summary>Verlauf von heute</summary>${rows.map((x) => '<small>' + localTime(x.time, g.zone).hm + ' · ' + labels[x.state] + (x.mqtt ? ' · MQTT' : '') + '</small>').join('') || (S.gateHistoryError ? 'Verlauf nicht verfügbar' : S.loadingGate ? 'Lädt …' : 'Keine Änderungen')}</details></article>`
 }
 export function confirmGate(host) {
   const request = host.pendingGate
   host.pendingGate = null
   if (host.detail?.[0] !== 'gateConfirm' || request?.model !== host.m) return
-  host.close()
+  if (request.security) host.show('security')
+  else host.close()
   if (Date.now() > request.expires) return host.toast('Bestätigung abgelaufen · Erneut schieben')
   return gateCommand(host, request.command, request)
 }
@@ -466,7 +587,8 @@ export async function gateCommand(host, command, confirmation) {
     return
   const live = S.demo ? S.entities : host.hass?.states
   if (!live || (!S.demo && !host.hass?.user?.id)) return
-  if (!S.demo && impulseMode(g, live)) return sendImpulse(host, g, S, live, command)
+  if (impulseMode(g, live) !== impulseMode(g, S.entities)) return
+  if (impulseMode(g, live)) return sendImpulse(host, g, S, live, command)
   if (command === 'pulse' || (g.relay && S.stopUntil && command === 'stop')) return
   const active = source(g, live, Date.now())
   const sensor = active.cover || active.contact
@@ -487,6 +609,7 @@ export async function gateCommand(host, command, confirmation) {
   ) {
     if (!confirmation) {
       host.pendingGate = {
+        security: host.detail?.[0] === 'security',
         model: m,
         command,
         sensor,
@@ -505,7 +628,7 @@ export async function gateCommand(host, command, confirmation) {
     )
       return host.toast('Torstatus geändert · Erneut prüfen')
   }
-  host.close()
+  if (host.detail?.[0] !== 'security') host.close()
   host.clearUndo()
   const stop = command === 'stop',
     start = Date.now(),

@@ -20,6 +20,7 @@ export function applyProfile(c, p, o, ids, area, states) {
       /fenster|window/i.test(access.find((x) => x.entity === id)?.name)
     c.windows = o.windows ?? contacts.filter(window)
     c.watched = unique([
+      ...contacts.filter(id=>['opening','lock'].includes(states[id]?.attributes?.device_class)),
       ...(o.doors ??
         contacts.filter((id) => !window(id) && states[id]?.attributes?.device_class !== 'garage_door')),
       ...(o.garages ?? contacts.filter((id) => states[id]?.attributes?.device_class === 'garage_door')),

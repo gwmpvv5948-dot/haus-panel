@@ -8,6 +8,15 @@ const ids = (value) =>
 // Read only the mappings. All alert rules, notifications and HAUS-OPS settings remain owned by HAUS-OPS.
 export async function readOps(hass) {
   const yaml = hass.panels?.['haus-ops']?.config
+  const loadAir = async () => {
+    try {
+      const response = await fetch('/haus_ops_static/air-quality-config.json', {
+        signal: AbortSignal.timeout(4000),
+      })
+      if (response.ok) return await response.json()
+    } catch { /* Optional configuration */ }
+  }
+  const pendingAir = yaml && loadAir()
   let saved
   try {
     saved = (await hass.callWS({ type: 'frontend/get_system_data', key: 'haus_ops.entities' }))?.value
@@ -17,14 +26,7 @@ export async function readOps(hass) {
   const ops = saved || yaml || {}
   let air
   if (yaml || saved?.air_quality) {
-    try {
-      const response = await fetch('/haus_ops_static/air-quality-config.json', {
-        signal: AbortSignal.timeout(4000),
-      })
-      if (response.ok) air = await response.json()
-    } catch {
-      /* Air monitoring is optional. */
-    }
+    air = await (pendingAir || loadAir())
     const a = yaml?.air_quality,
       b = saved?.air_quality
     air = { ...air, ...a, ...b, thresholds: { ...air?.thresholds, ...a?.thresholds, ...b?.thresholds } }
@@ -239,7 +241,7 @@ export function alarmMonitor(m, host) {
       <button data-action="mute:${record.token}">${muted ? lang('Ton an', 'Unmute') : lang('Stumm 30 min', 'Mute 30 min')}</button></div>`
     return `<article class="glass ops ${severity} ${row.fresh ? 'new' : ''}" data-key="ops-${record.token}">
       <div class="ops-label">${icon('alert', 17)} HAUS-OPS · ${severity === 'red' ? lang('Rot', 'Red') : severity === 'yellow' ? lang('Gelb', 'Yellow') : 'Status'}<span>${status}</span></div>
-      <b>${esc(title)}</b>${causes.length ? '<small>' + causes.map(esc).join('<br>') + '</small>' : ''}${buttons}
+      ${row.id === 'air' || /luftqualität|luft verbraucht|schlechte luft|co₂|co2/i.test(title) ? '<button data-action="luft"><b>' + esc(title) + ' ›</b></button>' : '<b>' + esc(title) + '</b>'}${causes.length ? '<small>' + causes.map(esc).join('<br>') + '</small>' : ''}${buttons}
       ${local && !disabled ? '<small>' + lang('Quittierung nur in diesem Panel', 'Acknowledgement on this panel only') + '</small>' : ''}
     </article>`
   }

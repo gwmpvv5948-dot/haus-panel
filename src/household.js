@@ -35,6 +35,9 @@ export function configureHousehold(c, local) {
       }
     }
   }
+  if (Array.isArray(local?.sonosFavorites))
+    c.sonosFavorites = local.sonosFavorites.filter(t => typeof t?.title === 'string' &&
+      t.media_content_type === 'favorite_item_id' && /^FV:\d+\/\d+$/.test(t.media_content_id))
   const speakers = local?.speakers
   if (
     Array.isArray(speakers) &&
