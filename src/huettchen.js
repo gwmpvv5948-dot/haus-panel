@@ -1,3 +1,4 @@
+import { redOpsAlarm } from './alarms.js'
 import { demoCards } from './hut-demo.js'
 import { additions, conditions, contextScenes } from './hut-context.js'
 const hazards = {
@@ -97,6 +98,8 @@ export function hutState(m, count, now = new Date()) {
       m.attr(alarm).friendly_name || m.C.names?.[alarm] || alarm.split('.')[1].replaceAll('_', ' ')
     return { mood: 'alarm', text: 'Alarm · ' + name, alarm }
   }
+  const opsAlarm = redOpsAlarm(m)
+  if (opsAlarm) return { mood: 'alarm', text: 'Alarm · HAUS-OPS', alarm: opsAlarm }
   if (count) return { mood: 'hinweis', text: count + ' Hinweis' + (count === 1 ? '' : 'e') }
   const time =
     String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
@@ -134,7 +137,8 @@ export function hutTrigger(m, mood, now) {
     return 'wegnicken'
   if (
     mood === 'alarm' &&
-    p.sensors.some((id) => id.startsWith('alarm_control_panel.') && m.state(id) === 'triggered')
+    (redOpsAlarm(m) ||
+      p.sensors.some((id) => id.startsWith('alarm_control_panel.') && m.state(id) === 'triggered'))
   )
     return 'sirene'
   if (mood === 'fein' && (p.players ?? p.available).some((id) => m.state(id) === 'playing'))

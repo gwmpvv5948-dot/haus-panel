@@ -1,3 +1,4 @@
+import { initHut, hutState, hutTrigger } from '../src/huettchen.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { alarmConfig, alarmMonitor, readOps, airBindings } from '../src/alarms.js'
@@ -191,4 +192,23 @@ test('central air alert replaces the local warning and uses the HA acknowledgeme
   assert.equal(monitor.list().length, 0)
   m.S.entities[id].state = 'unavailable'
   assert.equal(monitor.list()[0].id, 'air')
+})
+
+test('HAUS-OPS red drives the hut siren until cleared, independently of acknowledgement', () => {
+  const { m, live, send } = fixture()
+  initHut(m, live)
+  const { puls } = pulseView(m)
+  const night = new Date(2026, 11, 18, 23)
+  for (const ack of ['off', 'on']) {
+    send(helper, ack)
+    assert.equal(hutState(m, 2, night).alarm, level)
+    assert.match(puls(), /mood="alarm" scene="sirene"/)
+    assert.ok(puls().includes(`data-source="${level}" aria-label="Alarm: HAUS-OPS"`))
+  }
+  send(level, 'gelb')
+  assert.equal(hutState(m, 1, night).mood, 'hinweis')
+  send(level, 'grün')
+  assert.equal(hutState(m, 0, night).mood, 'nacht')
+  send(level, 'ROT')
+  assert.equal(hutTrigger(m, 'alarm', night), 'sirene')
 })

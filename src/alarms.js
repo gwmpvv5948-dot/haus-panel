@@ -110,6 +110,11 @@ export function airBindings(config, states, areas, deviceArea, registry) {
   return bindings
 }
 
+export function redOpsAlarm(m) {
+  const id = m.C.ops?.level
+  return id && m.S.entities[id]?.state?.toLowerCase() === 'rot' ? id : null
+}
+
 export function alarmMonitor(m, host) {
   const { C, S, esc } = m
   const cfg = C.ops
@@ -163,7 +168,7 @@ export function alarmMonitor(m, host) {
     const status = level?.state?.toLowerCase()
     const causes = level?.attributes?.ursachen
     const reasons = Array.isArray(causes) ? causes.map(String) : causes ? [String(causes)] : []
-    if (status === 'rot') {
+    if (redOpsAlarm(m)) {
       add(cfg.level, 'red', lang('Roter Alarm', 'Red alert'), reasons, helper?.state === 'on', !helper)
     } else if (status === 'gelb' && !cfg.yellow.length) {
       add(cfg.level, 'yellow', lang('Gelbe Warnung', 'Yellow warning'), reasons, false, true)
