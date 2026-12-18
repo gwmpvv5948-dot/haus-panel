@@ -79,10 +79,11 @@ export async function discover(hass, options) {
     ops,
     status,
   )
+  config.startCounts = { rooms: areas.length, devices: devices.filter(d => !d.disabled_by).length }
   config.radioShortcut = ops?.profile?.music?.radio
   configureHousehold(config, local)
   setupLights(config, registry, devices, areas, floors || [], hass.states)
-  config.players = players(config.rooms, registry, hass.states, options.sonos)
+  config.players = players(config.rooms, registry, hass.states, options.sonos, local?.onlineSpeakers)
   configureAir(config, ops?.air, local, registry, hass.states)
   configureVent(config, local, hass.states)
   findAC(config, hass.states, registry, devices, local, memory)

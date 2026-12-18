@@ -10,13 +10,15 @@ export const steps = (m) => {
     : []
   return valid.length ? [...new Set(valid)].slice(0, 8) : [15, 30, 45, 60, 90]
 }
-export const speakers = (m) => Object.keys(m.C.players || {})
-export function players(rooms, registry, states, order) {
+export const speakers = (m) => Object.keys(m.C.players || {}).filter((id) => !m.C.players[id].onlineOnly || !m.missing(id))
+export function players(rooms, registry, states, order, onlineOnly = {}) {
   const available = rooms.flatMap((r) => r.extras).filter((id) => id.startsWith('media_player.'))
   const result = {}
-  for (const id of order?.length ? order : available) {
+  for (const id of new Set([...(order?.length ? order : available), ...Object.keys(onlineOnly)])) {
     const entry = registry.find((e) => e.entity_id === id)
-    if (!entry || entry.hidden_by || entry.disabled_by || !available.includes(id)) continue
+    if (!entry || entry.hidden_by || entry.disabled_by) continue
+    const extra = entry.platform === 'sonos' && id.startsWith('media_player.') && typeof onlineOnly[id] === 'string'
+    if (!extra && !available.includes(id)) continue
     const sonos = entry.platform === 'sonos'
     const settings = {}
     if (sonos && entry.device_id)
@@ -47,7 +49,8 @@ export function players(rooms, registry, states, order) {
     result[id] = {
       sonos,
       settings,
-      name: rooms.find((r) => r.extras.includes(id))?.name || states[id]?.attributes.friendly_name,
+      ...(extra ? { onlineOnly: true } : {}),
+      name: extra ? onlineOnly[id] : rooms.find((r) => r.extras.includes(id))?.name || states[id]?.attributes.friendly_name,
     }
   }
   return result
@@ -86,7 +89,7 @@ export function group(m, id) {
   if (m.missing(id)) return [id]
   const ids = m.attr(id).group_members
   return Array.isArray(ids) && ids.includes(id)
-    ? [...new Set(ids.filter((k) => m.C.players?.[k] || k === id))]
+    ? [...new Set(ids.filter((k) => k === id || (m.C.players?.[k] && (!m.C.players[k].onlineOnly || !m.missing(k)))))]
     : [id]
 }
 export const room = (m, id) => m.C.players?.[id]?.name || m.attr(id).friendly_name || 'Lautsprecher'

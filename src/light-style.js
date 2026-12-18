@@ -10,6 +10,9 @@ dialog.glass:has(.ls){inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-wid
 .ls{height:100%;display:flex;flex-direction:column;min-height:0}
 .ls-top{padding:0 16px 14px;touch-action:pan-y}
 .ls-back{font-size:14px;color:#fffd;padding:2px 0 10px}
+.ls [data-all-off]{position:relative;overflow:hidden;isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ls [data-all-off] i{position:absolute;inset:0;background:#ffb76166;transform:scaleX(0);transform-origin:left;z-index:-1}
+.ls [data-all-off] b{display:block;font-size:10px;font-weight:500;opacity:.85}
 .ls-head{display:flex;align-items:center;gap:7px;justify-content:space-between}
 .ls-head>div:first-child{flex:1;min-width:0}
 .ls h2{outline:none;font-size:clamp(21px,6.6vw,29px);line-height:1.2;overflow-wrap:anywhere}

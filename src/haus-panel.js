@@ -1,3 +1,4 @@
+import { splash, auroraStyle, startSplash } from './aurora.js'
 import fleetStyle from './fleet-style.js'
 import {carSoc,demoFleet} from './fleet.js'
 import {bindCar,carAction} from './fleet-actions.js'
@@ -51,7 +52,7 @@ import { english } from './english.js'
 export class HausPanel extends HTMLElement {
   constructor() {
     super()
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}</style><div class="app">
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}</style><div class="app boot">${splash}
       <div class="sky"><i></i><i></i><i></i></div>
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
@@ -105,6 +106,7 @@ export class HausPanel extends HTMLElement {
     return this._hass
   }
   connectedCallback() {
+    this.boot = startSplash(this)
     this.abort = new AbortController()
     const { signal } = this.abort
     this.shadowRoot.addEventListener('keydown', (event) => {
@@ -179,6 +181,7 @@ export class HausPanel extends HTMLElement {
     this.init()
   }
   disconnectedCallback() {
+    this.boot?.stop()
     cancelVolume(this)
     this.generation++
     this.audio?.close()
@@ -209,7 +212,9 @@ export class HausPanel extends HTMLElement {
     this.alarms?.dispose()
     this.close()
     this.m = null
-    this.$('main').innerHTML = '<div class="pulse-loading" role="status" aria-label="Haus wird geladen"><i></i></div>'
+    if (!this.boot) this.boot = startSplash(this)
+    if (this.hass.connected !== false) this.boot.loading()
+    this.$('main').replaceChildren()
     this.$('main')._html = null
     this.$('.dock').hidden = true
     let config
@@ -227,17 +232,9 @@ export class HausPanel extends HTMLElement {
             ueberschuss_schwelle_w: o.ueberschuss_schwelle_w ?? 2000,
           }
         : await discover(this.hass, o)
-    } catch {
-      if (generation === this.generation) {
-        this.toast(
-          this.hass.language?.startsWith('de')
-            ? 'Bereiche konnten nicht geladen werden'
-            : 'Could not load areas',
-        )
-        setTimeout(() => {
-          if (generation === this.generation) this.init()
-        }, 5000)
-      }
+    } catch (error) {
+      if (generation === this.generation && ['invalid_auth', 'unauthorized', 'auth_invalid'].includes(error?.code))
+        this.boot.fail(true)
       return
     }
     if (generation !== this.generation) return
@@ -472,7 +469,7 @@ export class HausPanel extends HTMLElement {
       const target = this.$('.room') || main
       const direction = p === 'raeume' ? this.roomDirection : 0
       this.roomDirection = 0
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      if (!this.boot && !matchMedia('(prefers-reduced-motion: reduce)').matches)
         target.animate(
           [
             {
@@ -509,6 +506,7 @@ export class HausPanel extends HTMLElement {
         btn('scenes', icon('spark', 26), 'Szenen', 'glass sparkle'),
       this.localize,
     )
+    if (this.boot && S.online) this.boot.ready(C.startCounts)
     if (this.detail && !this.lsDrag && !(this.detail[0] === 'media' && this.mpDrag)) {
       const dialog = this.$('dialog')
       const logOpen = dialog.querySelector('.gate-log')?.open

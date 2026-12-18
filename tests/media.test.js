@@ -194,3 +194,17 @@ test('room player separates only the selected Sonos before independent playback'
   assert.equal(m.state(office), 'playing')
   assert.equal(m.state(leader), 'paused')
 })
+
+test('optional Sonos appears in the mixer while online even without a room tile', async () => {
+  const { host, m, ids: [leader, , living] } = fixture()
+  Object.assign(m.C.players, players([], [{ entity_id: living, platform: 'sonos' }], {}, [], {
+    [living]: 'Wohnzimmer',
+  }))
+  await mediaAction(host, 'mix')
+  for (const state of ['unavailable', 'idle', 'playing', 'unknown', 'paused']) {
+    m.entity(living).state = state
+    const html = mediaView(host, leader)
+    assert.equal(html.includes('roomPlayer:' + living), !m.missing(living))
+    assert.equal(html.includes('mp:join:' + living), !m.missing(living))
+  }
+})

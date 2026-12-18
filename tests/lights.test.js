@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shortLight, setupLights, openLights, lightAction, lightView } from '../src/light-sheet.js'
+import { bindLights, shortLight, setupLights, openLights, lightAction, lightView } from '../src/light-sheet.js'
 import { model } from '../src/model.js'
 import config from '../src/config.js'
 import { demo } from '../src/demo.js'
@@ -109,4 +109,50 @@ test('live commands snapshot only lights, use switches without brightness and st
   await lightAction(host, 'tap', room.cover)
   assert.equal(calls.at(-1)[1], 'stop_cover')
   host.ops.dispose()
+})
+
+test('all-off triggers after 1200 ms inside the button without release', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const m = model(structuredClone(config))
+  demo(m)
+  m.S.online = true
+  const handlers = {}
+  const shadowRoot = {
+    ownerDocument: { defaultView: new EventTarget() },
+    addEventListener(name, fn) { handlers[name] = fn },
+  }
+  const pulses = []
+  const host = { m, shadowRoot, queue() {}, haptic(kind) { pulses.push(kind) }, $() {} }
+  host.ops = actions(m, host)
+  openLights(host)
+  assert.doesNotMatch(lightView(host), /data-action="ls:off"/)
+  bindLights(host, new AbortController().signal)
+  const target = {
+    isConnected: true,
+    closest(selector) { return selector.includes('data-all-off') ? this : null },
+    setPointerCapture() {},
+    querySelector() { return { animate: () => ({ cancel() {} }) } },
+    getBoundingClientRect() { return { left: 0, right: 80, top: 0, bottom: 40 } },
+  }
+  const event = { target, pointerId: 1, isPrimary: true, button: 0, clientX: 10, clientY: 10, timeStamp: 0 }
+  const lights = host.lightSheet.rooms.flatMap(r => r.lights)
+  const before = lights.map(m.level)
+  assert.ok(before.some(Boolean))
+  handlers.pointerdown(event)
+  t.mock.timers.tick(1199)
+  handlers.pointerup(event)
+  t.mock.timers.tick(1)
+  assert.deepEqual(lights.map(m.level), before)
+  handlers.pointerdown(event)
+  handlers.pointermove({ ...event, clientX: 100 })
+  t.mock.timers.tick(1200)
+  assert.deepEqual(lights.map(m.level), before)
+  handlers.pointerdown(event)
+  t.mock.timers.tick(1199)
+  assert.deepEqual(lights.map(m.level), before)
+  assert.deepEqual(pulses, [])
+  t.mock.timers.tick(1)
+  handlers.pointerup(event)
+  assert.deepEqual(pulses, ['light'])
+  assert.ok(lights.every(id => !m.level(id)))
 })

@@ -68,9 +68,6 @@ nav .selected{background:#ffffff35;opacity:1}
 .toast:not(:empty),.lost .banner{display:block;background:#241f38f5;padding:11px 16px;border-radius:22px;font-size:14px;width:max-content;max-width:80%;text-align:center;pointer-events:none}
 .lost main{filter:grayscale(.95);opacity:.6}
 .weather{font-weight:600}
-.pulse-loading{align-self:center;display:grid;place-items:center;width:166px;height:166px;border-radius:50%;background:#ffffff10;border:1px solid #fff3}
-.pulse-loading i{width:26px;height:26px;border-radius:50%;border:3px solid #fff3;border-top-color:white;animation:loadingSpin 1s linear infinite}
-@keyframes loadingSpin{to{transform:rotate(360deg)}}
 .orbit{display:grid;position:relative;grid-template-columns:1fr 1fr;row-gap:clamp(12px,3.2vh,30px);align-items:center;padding:clamp(14px,3.8vh,38px) 4px 12px}
 .orb,.core,.node{display:flex;align-items:center;justify-content:center;flex-direction:column;border-radius:50%}
 .orb{width:clamp(73px,21.5vw,84px);aspect-ratio:1;font-size:14px;font-weight:600;gap:4px}

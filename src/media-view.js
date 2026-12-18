@@ -11,6 +11,8 @@ import {
   speakers,
   steps,
 } from './media.js'
+const scrollText = (tag, text) =>
+  `<${tag} class="mp-scroll"><span data-key="${text}">${text}</span></${tag}>`
 const time = (v) => Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0')
 const control = (key, path, label, cls = '') =>
   btn('mp:' + key, icon(path, cls === 'main' ? 30 : 22), label, cls)
@@ -88,7 +90,7 @@ export function mini(m) {
   const id = ids.includes(m.S.mpId) ? m.S.mpId : ids[0]
   m.S.mpIds = ids
   const x = info(m, id)
-  return `<div class="glass row player mp-mini" style="${x.style}"><button class="row track" data-action="media:${id}">${x.art}<span><b>${x.kind === 'idle' ? 'Radioeins' : x.title}</b><small>${x.name}</small></span></button>${x.kind === 'idle' ? btn('radio', icon('play'), 'Radioeins starten', 'play') : x.kind === 'tv' ? '' : x.play}${ids.length > 1 ? '<div class="mp-dots">' + ids.map((k) => `<i class="${id === k ? 'active' : ''}"></i>`).join('') + '</div>' : ''}</div>`
+  return `<div class="glass row player mp-mini" style="${x.style}"><button class="row track" data-action="media:${id}">${x.art}<span>${scrollText('b', x.kind === 'idle' ? 'Radioeins' : x.title)}<small>${x.name}</small></span></button>${x.kind === 'idle' ? btn('radio', icon('play'), 'Radioeins starten', 'play') : x.kind === 'tv' ? '' : x.play}${ids.length > 1 ? '<div class="mp-dots">' + ids.map((k) => `<i class="${id === k ? 'active' : ''}"></i>`).join('') + '</div>' : ''}</div>`
 }
 export function favorites(m, id) {
   const own = m.C.media_options?.favorites
@@ -280,14 +282,14 @@ export function mediaView(host, id) {
     if (live)
       body =
         art +
-        `<div>${station !== title ? '<small>' + esc(station) + '</small>' : ''}<h2>${title}</h2><small><strong>LIVE</strong> ${playing ? 'Läuft' : status + since}</small></div><div class="mp-controls">${timer ? control('sleep', 'moon', 'Schlaf-Timer', 'glass') : ''}${play}${mute}</div>` +
+        `<div>${esc(station) !== title ? scrollText('small', esc(station)) : ''}${scrollText('h2', title)}<small><strong>LIVE</strong> ${playing ? 'Läuft' : status + since}</small></div><div class="mp-controls">${timer ? control('sleep', 'moon', 'Schlaf-Timer', 'glass') : ''}${play}${mute}</div>` +
         vol +
         tiles
     else if (music) {
       const p = position(a, playing)
       body =
         art +
-        `<div class="mp-track">${playing ? '<i><em></em><em></em><em></em><em></em></i>' : ''}<h2>${title}</h2><small>${esc([a.media_artist, a.media_album_name].filter(Boolean).join(' · '))}</small></div>` +
+        `<div class="mp-track">${playing ? '<i><em></em><em></em><em></em><em></em></i>' : ''}${scrollText('h2', title)}${scrollText('small', esc([a.media_artist, a.media_album_name].filter(Boolean).join(' · ')))}</div>` +
         (a.media_duration > 0
           ? `<div class="mp-seek"><input type="range" data-mp="seek" style="--pos:${(p / a.media_duration) * 100}%" aria-label="Position" max="${+a.media_duration}" value="${p}" ${f & 2 ? '' : 'disabled'}><small>${time(p)}</small><small>-${time(Math.floor(a.media_duration - p))}</small></div>`
           : '') +

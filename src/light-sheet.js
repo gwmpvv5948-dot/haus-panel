@@ -318,7 +318,7 @@ export function lightView(host) {
         : '') +
       '<p class="ls-hint">Tippen zum Schalten · Halten und ziehen zum Dimmen</p>'
     : list.map(row).join('') || '<p>Keine Lichter oder Rollos eingerichtet</p>'
-  return `<div class="ls"><div class="ls-top">${r ? btn('ls:back', '‹ Licht & Rollos', '', 'ls-back') : ''}<div class="ls-head"><div><h2 id="heading" tabindex="-1" autofocus>${r ? esc(r.name) : 'Licht & Rollos'}</h2><small>${summary}</small></div>${!r || r.lights.length ? `<button class="ls-chip" data-action="${r ? 'ls:toggle:' + rooms.indexOf(r) : 'ls:off'}" ${blocked ? 'disabled' : ''}>${r ? (on(m, r).length ? 'Raum aus' : 'Raum an') : icon('power', 16) + 'Alles aus'}</button>` : ''}${btn('close', icon('close'), 'Schließen', 'ls-close')}</div>${tabs}</div><section data-key="${r ? esc(r.id) : 'floor-' + floors.indexOf(floor)}" class="ls-body ${list.length > 6 ? 'ls-dense' : ''}">${body}</section>${notice ? '<p role="status" class="ls-feedback">' + esc(notice) + '</p>' : undo ? btn('ls:undo', undo.label + ' · Rückgängig', '', 'ls-feedback') : ''}</div>`
+  return `<div class="ls"><div class="ls-top">${r ? btn('ls:back', '‹ Licht & Rollos', '', 'ls-back') : ''}<div class="ls-head"><div><h2 id="heading" tabindex="-1" autofocus>${r ? esc(r.name) : 'Licht & Rollos'}</h2><small>${summary}</small></div>${!r || r.lights.length ? `<button class="ls-chip" ${r ? 'data-action="ls:toggle:' + rooms.indexOf(r) + '"' : 'type="button" data-all-off aria-label="Alles aus, 1,2 Sekunden halten"'} ${blocked ? 'disabled' : ''}>${r ? (on(m, r).length ? 'Raum aus' : 'Raum an') : icon('power', 16) + '<i></i><span>Alles aus<b>1,2 s halten</b></span>'}</button>` : ''}${btn('close', icon('close'), 'Schließen', 'ls-close')}</div>${tabs}</div><section data-key="${r ? esc(r.id) : 'floor-' + floors.indexOf(floor)}" class="ls-body ${list.length > 6 ? 'ls-dense' : ''}">${body}</section>${notice ? '<p role="status" class="ls-feedback">' + esc(notice) + '</p>' : undo ? btn('ls:undo', undo.label + ' · Rückgängig', '', 'ls-feedback') : ''}</div>`
 }
 function save(host) {
   if (host.m.S.demo || !host.lightSheet) return
@@ -373,6 +373,7 @@ async function batch(host, room) {
       plan.push([id, turnOn ? prev[id] || 70 : 0])
   }
   if (!plan.length) return lightNotice(host, 'Keine erreichbaren Lichter zum Schalten')
+  if (!room) host.haptic('light')
   const before = plan.map(([id]) => [id, m.level(id)])
   const scene = (host.lightScene ??= 'haus_panel_lights_' + Math.random().toString(36).slice(2))
   s.busy = true
@@ -390,7 +391,13 @@ async function batch(host, room) {
         const lit = before.filter(([k, v]) => v && r.lights.includes(k))
         if (lit.length) s.memory[r.id] = Object.fromEntries(lit)
       }
-    for (const [id, v] of plan) position(host, id, v)
+    for (const [id, v] of plan) {
+      if (room) position(host, id, v)
+      else {
+        if (dimmable(m, id)) s.levels[id] = m.level(id)
+        host.ops.act(id, 'turn_off', {}, 'off', {}, 0, undefined, { silentSuccess: true })
+      }
+    }
     save(host)
     const undo = (s.undo = {
       scene,
@@ -479,7 +486,33 @@ export function bindLights(host, signal) {
   const root = host.shadowRoot
   const listen = (name, fn, opts = {}) => root.addEventListener(name, fn, { ...opts, signal })
   let drag, hold, hide, suppress
+  const holdMs = 1200
+  let press
+  function cancelPress() {
+    if (!press) return
+    clearTimeout(press.timer)
+    press.animation.cancel()
+    press = null
+    host.lsDrag = false
+    host.queue()
+  }
+  function startPress(el, input) {
+    if (el.disabled) return
+    reset()
+    host.lsDrag = true
+    const animation = el.querySelector('i').animate(
+      [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+      { duration: holdMs, fill: 'forwards' },
+    )
+    const timer = setTimeout(() => {
+      cancelPress()
+      if (el.isConnected && !el.disabled && host.lightSheet && !host.lightSheet.current)
+        lightAction(host, 'off')
+    }, holdMs)
+    press = { el, input, animation, timer }
+  }
   function reset() {
+    cancelPress()
     clearTimeout(hold)
     clearTimeout(hide)
     host.$('.ls-dim')?.remove()
@@ -498,13 +531,34 @@ export function bindLights(host, signal) {
     },
     { capture: true },
   )
+  root.ownerDocument.defaultView.addEventListener('blur', cancelPress, { signal })
+  listen('focusout', (e) => {
+    if (press?.el === e.target) cancelPress()
+  })
+  listen('keydown', (e) => {
+    if (!e.target.matches('[data-all-off]') || ![' ', 'Enter'].includes(e.key)) return
+    e.preventDefault()
+    if (!e.repeat) startPress(e.target, e.key)
+  })
+  listen('keyup', (e) => {
+    if (press?.input === e.key) cancelPress()
+  })
+  listen('lostpointercapture', (e) => {
+    if (press?.input === e.pointerId) cancelPress()
+  })
   listen('contextmenu', (e) => {
+    if (e.target.closest('[data-all-off]')) e.preventDefault()
     if (e.target.closest('[data-lamp]')) e.preventDefault()
   })
   listen('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0 || !host.lightSheet || e.target.closest('.ls-palette')) return
     reset()
     suppress = null
+    const all = e.target.closest('[data-all-off]:enabled')
+    if (all) {
+      all.setPointerCapture(e.pointerId)
+      return startPress(all, e.pointerId)
+    }
     const el = e.target.closest('[data-lamp]:not(:disabled),.ls-floors,.ls-top')
     if (!el) return
     const id = el.dataset.lamp
@@ -570,7 +624,15 @@ export function bindLights(host, signal) {
     },
     { passive: false },
   )
+  function checkBounds(e) {
+    if (press?.input === e.pointerId) {
+      const b = press.el.getBoundingClientRect()
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
+        cancelPress()
+    }
+  }
   listen('pointermove', (e) => {
+    checkBounds(e)
     if (!drag || !e.isPrimary) return
     const dy = drag.y - e.clientY
     if (!drag.d) {
@@ -597,6 +659,7 @@ export function bindLights(host, signal) {
     }
   })
   listen('pointerup', (e) => {
+    if (press?.input === e.pointerId) cancelPress()
     if (!drag || !e.isPrimary) return
     clearTimeout(hold)
     const { id, el, d, moved, x, y, value, sent } = drag

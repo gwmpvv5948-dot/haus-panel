@@ -36,6 +36,13 @@ dialog.glass:has(.mp){inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-wid
 .mp header button,.mp-controls button,.mp>button{width:42px;height:42px;border-radius:50%;font-size:30px}
 .mp h2,.mp small,.mp-mini b,.mp-mini small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mp h2{font-size:22px}
+.mp .mp-scroll,.mp-mini .mp-scroll{container-type:inline-size;white-space:nowrap;text-overflow:clip;overflow:hidden}
+.mp-scroll>span{display:block;width:max-content;min-width:100%;white-space:nowrap}
+@keyframes mp-pan{0%,15%{transform:translateX(0)}85%,100%{transform:translateX(min(0px,calc(100cqw - 100%)))}}
+@supports (width:1cqw){
+  @media(prefers-reduced-motion:no-preference){.mp-scroll>span{animation:mp-pan 9s ease-in-out infinite alternate}}
+}
+@media(prefers-reduced-motion:reduce){.mp .mp-scroll>span,.mp-mini .mp-scroll>span{width:auto;white-space:normal;overflow-wrap:anywhere}}
 .mp header h2{font-size:24px}
 .mp small{font-size:14px;color:#fffe;margin-top:3px}
 .mp-body{display:flex;flex-direction:column;justify-content:space-between;text-align:center;gap:11px;overflow:auto;overscroll-behavior:contain;padding:2px 18px max(22px,env(safe-area-inset-bottom));flex:1}

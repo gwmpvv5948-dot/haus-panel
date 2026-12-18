@@ -13,7 +13,7 @@ export function actions(m, host) {
       host.haptic('warning')
       host.shake()
     } else {
-      host.haptic('success')
+      if (!job.silentSuccess) host.haptic('success')
       job.done?.()
     }
     host.queue()
@@ -37,14 +37,14 @@ export function actions(m, host) {
     job.updated = true
     if (job.accepted) finish(id, true)
   }
-  function act(id, service, data = {}, desired = state(id), patch = {}, delay = 0, done) {
+  function act(id, service, data = {}, desired = state(id), patch = {}, delay = 0, done, { silentSuccess = false } = {}) {
     if (!id || !S.online) {
       host.toast('Keine Verbindung')
       host.queue()
       return
     }
     clearTimeout(jobs.get(id)?.timer)
-    const job = { data, service, done }
+    const job = { data, service, done, silentSuccess }
     jobs.set(id, job)
     S.draft[id] = { ...entity(id), state: desired, attributes: { ...attr(id), ...patch } }
     host.queue()
