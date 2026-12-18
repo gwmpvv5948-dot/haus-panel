@@ -49,7 +49,7 @@ export function pulseView(m) {
     const list = []
     m.hutWindows = []
     const noteWindow = (id) => {
-      if (id.startsWith('binary_sensor.') && ['window', 'opening'].includes(attr(id)?.device_class))
+      if (C.windows?.includes(id) || ['window', 'opening'].includes(attr(id)?.device_class))
         m.hutWindows.push(id)
     }
     const add = (title, action, sub = '', slider = '', severity = '') =>
@@ -189,6 +189,12 @@ export function pulseView(m) {
       ? 'Luft ' + Math.round(q.index) + badge(level)
       : icon('breeze') + 'Luft', 'Luftqualität' + (Number.isFinite(q.index) ? ' · ' + Math.round(q.index) + ' · ' + labels[level] : ''), 'glass orb aq-orb') : ''
     const list = risks(), rows = alarms?.list() || []
+    // HAUS-OPS can warn about individual windows even in dry weather at home.
+    const windowAlerts = rows.filter((row) =>
+      row.severity === 'yellow' &&
+      /fenster|window/i.test([row.id, row.title, ...row.causes].join(' ')),
+    )
+    if (windowAlerts.length) m.hutWindows = windowAlerts.map((row) => row.id)
     if (S.online && q?.advice === 'open' && level >= 3 && C.air.notify && !hint && !rows.some(x=>x.id==='air'))
       list.push({title:'Lüften lohnt sich',sub:esc(q.rooms[0]?.name) + ' · ' + labels[level],action:'luft'})
     const count = list.length + rows.length + Number(!!card) + Number(!!hint)

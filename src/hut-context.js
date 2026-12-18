@@ -16,14 +16,6 @@ export const additions = {
 export function eventScene(p, id, old, next) {
   if (!old || !next || old.state === next.state || ['unknown', 'unavailable'].includes(next.state))
     return
-  if (p.packages.includes(id)) {
-    if (
-      id.startsWith('event.')
-        ? Number.isFinite(Date.parse(next.state))
-        : old.state === 'off' && next.state === 'on'
-    )
-      return { scene: 'paket' }
-  }
   if (
     p.people.includes(id) &&
     next.state === 'home' &&
@@ -57,9 +49,7 @@ export function conditions(m, now = new Date()) {
     ? Number(m.state(p.solar)) >= p.solarAt
     : state === 'sunny' && sun === 'above_horizon'
   const time = now.getHours() * 60 + now.getMinutes()
-  const [h, min] = p.start.split(':').map(Number)
-  const evening =
-    sun === 'below_horizon' && time >= 720 && (p.start === p.end || h < 12 || time < h * 60 + min)
+  const evening = sun === 'below_horizon'
   const coffee = time >= 360 && time < 600 && (!p.machine || m.state(p.machine) === 'on')
   return { cold, rain, sunny, evening, coffee, clear: state === 'clear-night' && !rain }
 }
@@ -69,7 +59,7 @@ export function contextScenes(p, c, mood, trigger, windows, now) {
   let base = '',
     weather = ''
   if (mood === 'fein') weather = first(c.rain && 'regen', c.cold && 'kalt', c.sunny && 'sonne')
-  if (mood === 'alarm') trigger = first(trigger, c.cold && 'eis', c.evening && 'lampe')
+  if (mood === 'alarm') trigger = first(c.evening && 'lampe', trigger, c.cold && 'eis')
   if (mood === 'nacht') base = first(c.cold && 'decke', 'muetze')
   if (mood === 'hinweis' && windows.length) base = first('fenster')
   const oldest = Math.min(

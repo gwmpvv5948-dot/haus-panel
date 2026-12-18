@@ -40,6 +40,9 @@ test('weather priority, hysteresis, alternate sensors and individual scene switc
     w.attributes.temperature = t
     assert.equal(weather(), want)
   }
+  w.state = 'rainy'
+  w.attributes.temperature = 28
+  assert.equal(weather(), 'regen')
   p.outdoor = 'sensor.temp'
   entities[p.outdoor] = { state: '35', attributes: { unit_of_measurement: '°F' } }
   for (const state of ['rainy', 'pouring', 'lightning-rainy']) {
@@ -67,27 +70,27 @@ test('real transitions only, selected sensors and optional first name', () => {
   const { p, m } = fixture()
   const row = (state) => ({ state, attributes: { friendly_name: 'Alex Beispiel' } })
   const change = (id, a, b) => eventScene(p, id, a && row(a), row(b))
-  assert.ok(m.monitored.has('person.alex') && m.monitored.has('event.box'))
+  assert.ok(m.monitored.has('person.alex') && !m.monitored.has('event.box'))
   assert.equal(change('person.alex', null, 'home'), undefined)
   assert.equal(change('person.alex', 'unavailable', 'home'), undefined)
   assert.equal(change('person.alex', 'home', 'home'), undefined)
   assert.deepEqual(change('person.alex', 'work', 'home'), { scene: 'willkommen', name: 'Alex' })
   p.showName = false
   assert.equal(change('person.alex', 'not_home', 'home').name, '')
-  assert.equal(change('binary_sensor.box', 'off', 'on').scene, 'paket')
-  assert.equal(change('event.box', 'unknown', '2026-02-02T10:00:00Z').scene, 'paket')
+  assert.equal(change('binary_sensor.box', 'off', 'on'), undefined)
+  assert.equal(change('event.box', 'unknown', '2026-02-02T10:00:00Z'), undefined)
   assert.equal(change('binary_sensor.other', 'off', 'on'), undefined)
 })
 test('alarm priority, night fallback and window deadline', () => {
   const { p } = fixture()
   const c = { cold: true, evening: true }
   const alarm = () => contextScenes(p, c, 'alarm', 'sirene', [], at(21)).trigger
+  assert.equal(alarm(), 'lampe')
+  c.evening = false
   assert.equal(alarm(), 'sirene')
   p.disabled = ['sirene']
   assert.equal(alarm(), 'eis')
   p.disabled.push('eis')
-  assert.equal(alarm(), 'lampe')
-  p.disabled.push('lampe')
   assert.equal(alarm(), '')
   assert.equal(contextScenes(p, c, 'nacht', '', [], at(23)).base, 'decke')
   p.disabled.push('decke')

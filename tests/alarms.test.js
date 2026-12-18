@@ -224,3 +224,32 @@ test('HAUS-OPS red drives the hut siren until cleared, independently of acknowle
   send(level, 'ROT')
   assert.equal(hutTrigger(m, 'alarm', night), 'sirene')
 })
+
+test('each yellow window alert drives the window scene without rain, even after acknowledgement', () => {
+  const { m, live, send } = fixture()
+  const windows = ['alert.fenster1_test_gelb', 'alert.fenster2_test_gelb']
+  m.C = { ...m.C, ops: { ...m.C.ops, yellow: [...windows, 'alert.temperatur_gelb'] } }
+  m.alarms = alarmMonitor(m, {})
+  send(level, 'gelb')
+  send('alert.temperatur_gelb', 'on')
+  initHut(m, live)
+  const { puls } = pulseView(m)
+  puls()
+  assert.deepEqual(m.hutWindows, [])
+  for (const id of windows) {
+    send(id, 'on')
+    assert.ok(puls().includes(m.esc('"base":"fenster"')))
+    assert.ok(m.hutWindows.includes(id))
+    send(id, 'off')
+  }
+  puls()
+  assert.deepEqual(m.hutWindows, windows)
+  send(windows[0], 'idle')
+  puls()
+  assert.deepEqual(m.hutWindows, windows.slice(1))
+  send(level, 'rot')
+  send('sun.sun', 'below_horizon')
+  assert.match(puls(), /mood="alarm" scene="lampe"/)
+  send('sun.sun', 'above_horizon')
+  assert.match(puls(), /mood="alarm" scene="sirene"/)
+})

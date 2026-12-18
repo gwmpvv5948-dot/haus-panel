@@ -22,7 +22,6 @@ const assert = require('node:assert/strict')
       el.advance()
       if (el.current !== 'regen') throw Error('idle weather')
       el.removeAttribute('disabled-scenes')
-      el.enqueue({ scene: 'paket' })
       el.enqueue({ scene: 'willkommen', name: 'Alex' })
       if (el.current !== 'regen') throw Error('event interrupted a cycle')
       window.changes = []
@@ -34,10 +33,8 @@ const assert = require('node:assert/strict')
       }
       for (const a of el.svg.getAnimations({ subtree: true })) a.playbackRate = 8
     })
-    await p.waitForFunction(() => changes.length >= 6, null, { timeout: 6500 })
-    assert.deepEqual(await p.evaluate(() => changes.slice(0, 6)), [
-      ['paket', 'Alles fein'],
-      ['paket', 'Alles fein'],
+    await p.waitForFunction(() => changes.length >= 4, null, { timeout: 6500 })
+    assert.deepEqual(await p.evaluate(() => changes.slice(0, 4)), [
       ['willkommen', 'Willkommen, Alex'],
       ['willkommen', 'Willkommen, Alex'],
       ['willkommen', 'Willkommen, Alex'],
@@ -100,7 +97,7 @@ const assert = require('node:assert/strict')
       0,
     ])
     assert.deepEqual(errors, [])
-    console.log('Weather, deliveries, greeting, windows, siren, star and reduced motion OK')
+    console.log('Weather, greeting, windows, siren, star and reduced motion OK')
   } finally {
     await b.close()
   }

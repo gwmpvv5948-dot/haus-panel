@@ -251,7 +251,7 @@ export function registerHut() {
           const event = this.queue.shift()
           if (!canGreet || !this.allowed(event.scene)) continue
           this.event = event
-          this.remaining = event.scene === 'paket' ? 2 : 3
+          this.remaining = 3
           this.resetIdle()
           return this.show(event.scene)
         }

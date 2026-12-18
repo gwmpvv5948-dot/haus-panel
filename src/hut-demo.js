@@ -4,14 +4,14 @@ import { additions, conditions, contextScenes, eventScene } from './hut-context.
 export const demos = [
   ['Sonne · 24 °C', 'fein', { weather: 'sunny', temp: 24 }],
   ['Kälte · 3 °C', 'fein', { temp: 3 }],
-  ['Regen · 3 °C', 'fein', { weather: 'rainy', temp: 3 }],
-  ['Paket geliefert', 'fein', { event: 'binary_sensor.box' }],
+  ['Regen bei jeder Temperatur', 'fein', { weather: 'rainy', temp: 3 }],
+  ['Zufällig bei „Alles fein“', 'fein', { idle: 'paket' }],
   ['Morgens · 7:15 Uhr', 'fein', { hour: 7 }],
-  ['Alex kommt heim', 'fein', { event: 'person.alex' }],
-  ['Fenster Bad · 2 min offen', 'hinweis', { minutes: 2, weather: 'rainy' }],
-  ['Fenster Bad · 12 min offen', 'hinweis', { minutes: 12 }],
-  ['Wassermelder · abends', 'alarm', { hour: 20 }],
-  ['Alarm · −2 °C', 'alarm', { temp: -2, hour: 20 }],
+  ['Zufällig oder bei Heimkehr', 'fein', { event: 'person.alex' }],
+  ['Gelber Alarm für ein Fenster', 'hinweis', { minutes: 2, weather: 'rainy' }],
+  ['Fensterwarnung · Erinnerung', 'hinweis', { minutes: 12 }],
+  ['Alarm nach Sonnenuntergang', 'alarm', { hour: 20 }],
+  ['Alarm tagsüber · −2 °C', 'alarm', { temp: -2, hour: 12 }],
   ['Nacht · 1 °C', 'nacht', { temp: 1 }],
   ['Nacht · 12 °C', 'nacht', {}],
   ['Klare Nacht', 'nacht', { weather: 'clear-night' }],
@@ -19,7 +19,7 @@ export const demos = [
 export function demoScene([
   label,
   mood,
-  { weather = 'cloudy', temp = 12, hour = 12, event, minutes },
+  { weather = 'cloudy', temp = 12, hour = 12, event, minutes, idle },
 ]) {
   const now = new Date(2026, 1, 1, hour, 15)
   const p = {
@@ -28,7 +28,6 @@ export function demoScene([
     coldAt: 5,
     disabled: [],
     people: ['person.alex'],
-    packages: ['binary_sensor.box'],
     showName: true,
   }
   const c = conditions(
@@ -55,9 +54,10 @@ export function demoScene([
       p,
       event,
       { state: 'off' },
-      { state: event === 'person.alex' ? 'home' : 'on', attributes: { friendly_name: 'Alex' } },
+      { state: 'home', attributes: { friendly_name: 'Alex' } },
     )
   const scene =
+    idle ||
     action?.scene ||
     ctx.trigger ||
     ctx.weather ||
@@ -66,7 +66,7 @@ export function demoScene([
     label,
     mood,
     scene,
-    caption: action?.name ? 'Willkommen, ' + action.name : additions[scene],
+    caption: additions[scene],
     rain: ctx.rain,
   }
 }

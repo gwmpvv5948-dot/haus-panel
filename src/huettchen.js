@@ -11,13 +11,18 @@ const hazards = {
 const storageKey = 'haus:huettchen'
 const extras = {
   ...additions,
+  paket: 'Paket · nur zufällig',
+  willkommen: 'Willkommen · zufällig oder bei Heimkehr',
+  regen: 'Regenschirm · bei Regen, unabhängig von der Temperatur',
+  fenster: 'Zeigt aufs Fenster · bei gelber Fensterwarnung',
+  lampe: 'Taschenlampe · Alarm nach Sonnenuntergang',
   pfeifen: 'Pfeifen',
   rauchringe: 'Rauchringe',
   kraftsport: 'Kraftsport',
   tanzen: 'Tanzen',
   zeigen: 'Auf das ! zeigen',
   lupe: 'Lupe',
-  sirene: 'Sirene',
+  sirene: 'Sirene · tagsüber bei rotem Alarm oder ausgelöster Alarmanlage',
   verstecken: 'Verstecken',
   saegen: 'Starkes Schnarchen',
   traeumen: 'Träumen',
@@ -29,7 +34,6 @@ const defaults = {
   solar: '',
   rainSensor: '',
   machine: '',
-  packages: [],
   people: null,
   showName: true,
   coldAt: 5,
@@ -67,8 +71,6 @@ export function initHut(m, states, options) {
   if (!Array.isArray(prefs.disabled)) prefs.disabled = []
   if (!Array.isArray(prefs.players)) prefs.players = null
   prefs.personIds = Object.keys(states).filter((id) => id.startsWith('person.'))
-  prefs.packageIds = Object.keys(states).filter((id) => /^(binary_sensor|event)\./.test(id))
-  if (!Array.isArray(prefs.packages)) prefs.packages = []
   if (!Array.isArray(prefs.people)) prefs.people = prefs.personIds
   for (const key of ['coldAt', 'solarAt'])
     if (!Number.isFinite(prefs[key])) prefs[key] = defaults[key]
@@ -82,7 +84,6 @@ export function initHut(m, states, options) {
     prefs.solar,
     prefs.rainSensor,
     prefs.machine,
-    ...prefs.packages,
     ...prefs.people,
   ].filter(Boolean))
     m.monitored.add(id)
@@ -223,7 +224,7 @@ export function hutOptions(host) {
     `<details><summary>${label}</summary>${ids.map((id, i) => check(key + i, esc(host.hass.states[id]?.attributes?.friendly_name || host.m.attr(id)?.friendly_name || id), p[key].includes(id))).join('') || 'Keine passenden Entitäten'}</details>`
   return `<div class="ar"><header><h2 id="heading">Hüttchen</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header>
   <div class="ar-body hut-options"><small>Auf diesem Gerät</small>
-  <details><summary>Demo · Wetter und Ereignisse</summary><div class="hut-demo">${demoCards()}</div></details>
+  <details><summary>Szenenübersicht · Zufall, Wetter und Ereignisse</summary><div class="hut-demo">${demoCards()}</div></details>
   ${check('enabled', 'Figur anzeigen', p.enabled)}
   <label>Animation<select name="motion">${options(
     [
@@ -253,7 +254,6 @@ export function hutOptions(host) {
   <label>Hell ab (Sensorwert)<input type="number" step="any" name="solarAt" value="${p.solarAt}"></label>
   ${select('rainSensor', 'Regensensor', /^binary_sensor\./, 'Nur Wetter')}
   ${select('machine', 'Kaffeemaschine', /^(switch|binary_sensor|input_boolean)\./, '6 bis 10 Uhr')}</details>
-  ${group('packages', 'Paketerkennung', p.packageIds)}
   ${group('people', 'Heimkommen', p.personIds)}
   ${check('showName', 'Vornamen zur Begrüßung anzeigen', p.showName)}
   <h3>Nachtruhe</h3>
@@ -272,7 +272,6 @@ export function saveHut(host) {
   const field = (key) => host.$('.hut-options [name="' + key + '"]')
   const p = host.m.hut
   const opts = {
-    packages: p.packageIds.filter((_, i) => field('packages' + i).checked),
     people: p.personIds.every((_, i) => field('people' + i).checked)
       ? null
       : p.personIds.filter((_, i) => field('people' + i).checked),
