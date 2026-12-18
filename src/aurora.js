@@ -1,3 +1,7 @@
+import config from './config.js'
+
+const [orange, violet, teal] = config.palette.puls
+
 export const splash = `<div class="splash" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="welcome">
   <div class="house-mark" aria-hidden="true"><svg width="86" height="86" viewBox="0 0 180 180" fill="none" stroke="white" stroke-width="9.5" stroke-linejoin="round" stroke-linecap="round">
@@ -11,16 +15,16 @@ export const splash = `<div class="splash" aria-hidden="true"><i></i><i></i><i><
 
 export const auroraStyle = `
 .splash,.welcome{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.splash{z-index:-1;background:#0b0b18;opacity:.35;transition:opacity .4s}
+.splash{z-index:-1;background:var(--base);opacity:0;transition:opacity .4s}
 .splash i{position:absolute;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--color),transparent 68%)}
-.splash i:first-child{--color:#ff6b6bbf;width:108vmin;left:-30%;top:14%;--move:translate(41vw,14vh) scale(1.2);--time:7s}
-.splash i:nth-child(2){--color:#4fa8ffbf;width:118vmin;left:30%;top:31%;--move:translate(-44vw,-9vh) scale(.85);--time:8s}
-.splash i:nth-child(3){--color:#3fd0c0b3;width:113vmin;left:-15%;top:50%;--move:translate(38vw,-19vh) scale(1.15);--time:6s}
-.splash i:nth-child(4){--color:#ffb547a6;width:92vmin;left:36%;top:7%;--move:translate(-31vw,24vh) scale(.9);--time:9s}
+.splash i:first-child{--color:${orange}bf;width:108vmin;left:-30%;top:14%;--move:translate(41vw,14vh) scale(1.2);--time:7s}
+.splash i:nth-child(2){--color:${violet}bf;width:118vmin;left:30%;top:31%;--move:translate(-44vw,-9vh) scale(.85);--time:8s}
+.splash i:nth-child(3){--color:${teal}b3;width:113vmin;left:-15%;top:50%;--move:translate(38vw,-19vh) scale(1.15);--time:6s}
+.splash i:nth-child(4){--color:${orange}80;width:92vmin;left:36%;top:7%;--move:translate(-31vw,24vh) scale(.9);--time:9s}
 @keyframes auroraMove{to{transform:var(--move)}}
 @keyframes auroraBeat{50%{transform:scale(.94)}}
 @keyframes auroraLine{from{transform:translateX(-40px)}to{transform:translateX(120px)}}
-.boot .splash{opacity:1}
+.boot .splash{opacity:1;transition:none}
 .boot.quiet:not(.failed) .splash{opacity:.35}
 .boot.quiet:not(.failed) .splash i{animation:none;will-change:auto}
 .splash.daylight i:first-child{--color:var(--one)}
@@ -39,7 +43,7 @@ export const auroraStyle = `
 .welcome b,.welcome small{display:block;font-size:22px;font-weight:600}
 .welcome small{font-size:15px;font-weight:500;color:#ffffffad;margin-top:6px}
 .welcome button:not([hidden]){pointer-events:auto;background:#ffffff26;border:1px solid #fff5;border-radius:24px;padding:12px 20px;margin-top:16px}
-.welcome button[hidden],.failed .loading-line,.boot .banner,.boot .sky,.app[data-page=puls] .sky{display:none}
+.welcome button[hidden],.failed .loading-line,.boot .banner,.boot .sky{display:none}
 .failed .house-mark{margin-bottom:20px}
 .boot main,.boot .dock{visibility:hidden}
 @media(max-height:550px){.loading-line{margin:18px auto 24px}.welcome{padding-top:max(8px,calc(50dvh - 124px));overflow:auto;pointer-events:auto}.welcome:not(.boot *){pointer-events:none}}

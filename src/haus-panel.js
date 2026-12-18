@@ -52,8 +52,8 @@ import { english } from './english.js'
 export class HausPanel extends HTMLElement {
   constructor() {
     super()
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}</style><div class="app boot">${splash}
-      <div class="sky"><i></i><i></i><i></i></div>
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}</style><div class="app boot">
+      <div class="sky"><i></i><i></i><i></i></div>${splash}
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
       <dialog class="glass" aria-labelledby="heading"></dialog><div class="toast" role="status"></div>

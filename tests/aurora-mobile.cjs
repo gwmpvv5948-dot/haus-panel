@@ -28,9 +28,14 @@ const assert = require('node:assert/strict')
       h.hass={language:'de',states:{},user:{name:'Alex'},config:{time_zone:'Europe/Berlin'}}
     })
     await p.waitForTimeout(900)
+    assert.deepEqual(await p.locator('.splash i').evaluateAll(nodes =>
+      nodes.map(el => getComputedStyle(el).getPropertyValue('--color').trim().slice(0,7))),
+      ['#FF8A4C', '#7A5CFF', '#2EC4B6', '#FF8A4C'])
     await init()
     await p.waitForTimeout(800)
     assert.equal(await p.locator('.boot').count(),0)
+    assert.equal(await p.locator('.splash').evaluate(el => getComputedStyle(el).opacity), '0')
+    assert.ok(await p.locator('[data-page=puls] .sky').isVisible())
     assert.equal(await p.locator('.splash').evaluate(x=>x.getAnimations({subtree:true}).length),0)
     await p.evaluate(()=>document.querySelector('haus-panel').replaceWith(document.createElement('haus-panel')))
     await init()
