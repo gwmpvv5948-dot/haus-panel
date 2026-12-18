@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { content, position, average, shift, palette, players, group, limit } from '../src/media.js'
 import { mediaAction, openPlayer } from '../src/media-actions.js'
-import { mediaView } from '../src/media-view.js'
+import { mediaView, mini } from '../src/media-view.js'
 import { model } from '../src/model.js'
 import { demo } from '../src/demo.js'
 import config from '../src/config.js'
@@ -216,4 +216,19 @@ test('individual volume limits apply to single speakers and mixed groups', () =>
   const cap = id => limit(m, id)
   assert.deepEqual(shift([[living, 10]], 100, cap), [[living, 100]])
   assert.deepEqual(shift([[living, 20], [dining, 20]], 90, cap), [[living, 90], [dining, 60]])
+})
+test('Puls shows playing groups first and preserves swipes until playback changes', () => {
+  const { m, ids: [kitchen, dining, living] } = fixture()
+  assert.ok(mini(m).includes('data-action="media:' + living + '"'))
+  assert.deepEqual(m.S.mpIds, [living, kitchen])
+  m.S.mpId = kitchen
+  assert.ok(mini(m).includes('data-action="media:' + kitchen + '"'))
+  m.entity(kitchen).state = m.entity(dining).state = 'playing'
+  m.entity(living).state = 'paused'
+  mini(m)
+  assert.deepEqual(m.S.mpIds, [kitchen, living])
+  m.S.mpId = kitchen
+  m.entity(kitchen).state = m.entity(dining).state = 'paused'
+  m.entity(living).state = 'playing'
+  assert.ok(mini(m).includes('data-action="media:' + living + '"'))
 })

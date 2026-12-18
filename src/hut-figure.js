@@ -1,9 +1,23 @@
+import { randomScene } from './hut-context.js'
 import { composite } from './hut-layers.js'
 import { figure, standard, scenes } from './hut-scenes.js'
 import { style } from './hut-style.js'
 
 // Only the main movement counts. Other animations have independent periods.
 const cycle = {
+  sonne: 'mcchill',
+  kalt: 'mcscarf',
+  regen: 'mcumb',
+  paket: 'mcbox',
+  kaffee: 'mccup',
+  willkommen: 'mcbig',
+  fenster: 'mcpt',
+  klopfen: 'mckn',
+  lampe: 'mccone',
+  eis: 'mcicy',
+  decke: 'mcblk',
+  muetze: 'mccap',
+  stern: 'mcsh',
   huepfen: 'hop',
   pfeifen: 'roll',
   rauchringe: 'puff',
@@ -35,6 +49,7 @@ export function registerHut() {
     'haus-huettchen',
     class extends HTMLElement {
       static observedAttributes = [
+        'context',
         'mood',
         'scene',
         'label',
@@ -46,13 +61,14 @@ export function registerHut() {
       constructor() {
         super()
         this.attachShadow({ mode: 'open' }).innerHTML = '<style>' + style + '</style>'
+        this.queue = []
         this.media = matchMedia('(prefers-reduced-motion: reduce)')
         this.visibility = () => this.pause()
         this.update = () => this.render()
         this.interact = () => {
           this.lastInput = this.time()
           this.resetIdle()
-          this.remaining = 0
+          if (!this.event) this.remaining = 0
         }
         this.shadowRoot.addEventListener('animationiteration', (e) => {
           if (
@@ -83,8 +99,9 @@ export function registerHut() {
         const signal = this.events.signal
         document.addEventListener('visibilitychange', this.visibility, { signal })
         this.media.addEventListener('change', this.update, { signal })
-        for (const name of ['pointerdown', 'keydown', 'wheel'])
-          document.addEventListener(name, this.interact, { signal, capture: true, passive: true })
+        if (!this.hasAttribute('preview'))
+          for (const name of ['pointerdown', 'keydown', 'wheel'])
+            document.addEventListener(name, this.interact, { signal, capture: true, passive: true })
         this.mood = null
         this.render()
       }
@@ -138,6 +155,17 @@ export function registerHut() {
       resetIdle() {
         this.idleAt = this.time() + idleDelay(this.mood, this.getAttribute('idle'))
       }
+      enqueue(event) {
+        if (this.full && this.allowed(event.scene) && !this.hasAttribute('preview'))
+          this.queue.push(event)
+      }
+      get base() {
+        const base = this.context.base
+        return this.allowed(base) && scenes[this.mood].includes(base) ? base : standard[this.mood]
+      }
+      resetStar() {
+        this.starAt = this.time() + 300000 * (1 + Math.random())
+      }
       get trigger() {
         const scene = this.getAttribute('scene')
         return scenes[this.mood].includes(scene) && this.allowed(scene) ? scene : null
@@ -146,7 +174,22 @@ export function registerHut() {
         const mood = this.getAttribute('mood')
         if (!Object.hasOwn(standard, mood)) return
         this.disabled = (this.getAttribute('disabled-scenes') || '').split(' ')
+        const previous = this.context || {}
+        this.context = JSON.parse(this.getAttribute('context') || '{}')
         const changed = this.mood !== mood
+        if (changed || this.context.clear !== previous.clear) this.resetStar()
+        if (changed || previous.window !== this.context.window) {
+          this.knocked = false
+          this.reminder = this.time() + 30000
+          if (!this.event) this.remaining = 0
+        }
+        if (!this.context.overdue) this.knocked = false
+        if (mood === 'alarm' || mood === 'nacht' || !this.full) this.queue = []
+        if (!this.full) {
+          this.event = null
+          this.remaining = 0
+          this.bounce?.cancel()
+        }
         if (changed) {
           if (this.mood && mood === 'alarm' && !document.hidden) navigator.vibrate?.(60)
           this.mood = mood
@@ -155,13 +198,19 @@ export function registerHut() {
           this.resetIdle()
         }
         if (this.svg) this.svg.setAttribute('aria-label', this.getAttribute('label') || mood)
-        if (changed || this.animated !== this.full || !this.svg) {
+        if (changed || this.animated !== this.full || !this.svg || !this.full) {
           this.animated = this.full
-          const inspect = this.opening && mood === 'hinweis' && this.allowed('lupe')
+          const inspect =
+            this.opening && !this.context.window && mood === 'hinweis' && this.allowed('lupe')
           this.opening = false
           const next = this.full
-            ? this.trigger || (inspect ? 'lupe' : standard[mood])
-            : standard[mood]
+            ? this.trigger || (inspect ? 'lupe' : this.base)
+            : (this.media.matches
+                ? this.trigger ||
+                  (mood === 'fein' && this.getAttribute('idle') !== 'off'
+                    ? this.context.weather
+                    : '')
+                : null) || this.base
           this.remaining = next === 'lupe' && !this.trigger ? 2 : 0
           if (this.svg && this.full && !this.paused && changed) {
             this.remaining = 0
@@ -173,42 +222,94 @@ export function registerHut() {
       advance() {
         if (this.hasAttribute('preview')) return
         const now = this.time(),
-          base = standard[this.mood]
+          base = this.base,
+          c = this.context
+        const canGreet = this.mood === 'fein' || c.arrival
+        if (this.event) {
+          if (canGreet && this.allowed(this.current) && --this.remaining > 0) return
+          this.event = null
+          this.remaining = 0
+        }
+        while (this.queue.length) {
+          const event = this.queue.shift()
+          if (!canGreet || !this.allowed(event.scene)) continue
+          this.event = event
+          this.remaining = event.scene === 'paket' ? 2 : 3
+          this.resetIdle()
+          return this.show(event.scene)
+        }
         let next = this.trigger
-        if (this.mood === 'alarm' && now - this.lastInput >= 60000 && this.allowed('verstecken'))
+        if (
+          !next &&
+          this.mood === 'alarm' &&
+          now - this.lastInput >= 60000 &&
+          this.allowed('verstecken')
+        )
           next = 'verstecken'
         if (next) {
           this.remaining = 0
           this.resetIdle()
+        } else if (this.mood === 'hinweis' && c.window) {
+          if (this.allowed('klopfen') && (now >= this.reminder || (c.overdue && !this.knocked))) {
+            next = 'klopfen'
+            this.knocked = c.overdue
+            this.reminder = now + 30000
+          } else next = base
         } else if (this.remaining > 0 && this.allowed(this.current) && --this.remaining > 0) return
         else if (this.current !== base) {
           this.resetIdle()
           next = base
         } else if (this.mood === 'hinweis' && now >= this.reminder && this.allowed('zeigen')) {
-          this.reminder += 30000
+          this.reminder = now + 30000
           next = 'zeigen'
-        } else if (now >= this.idleAt && this.getAttribute('idle') !== 'off') {
-          const choices =
-            this.mood === 'fein'
-              ? ['pfeifen', 'rauchringe', 'kraftsport']
-              : this.mood === 'nacht'
-                ? ['traeumen', 'saegen', ...(new Date().getHours() >= 2 ? ['sabbern'] : [])]
-                : []
-          const available = choices.filter((s) => this.allowed(s) && s !== this.last)
-          next = available[Math.floor(Math.random() * available.length)]
-          if (next) {
-            this.last = next
-            this.remaining = (next === 'kraftsport' ? 3 : 2) + Math.floor(Math.random() * 2)
+        } else if (this.getAttribute('idle') !== 'off') {
+          if (this.mood === 'nacht' && c.clear && now >= this.starAt && this.allowed('stern')) {
+            next = 'stern'
+            this.resetStar()
+          } else if (now >= this.idleAt) {
+            next = randomScene(
+              this.mood,
+              c,
+              this.last,
+              (s) => s !== base && this.allowed(s),
+              new Date().getHours(),
+            )
+            if (next) {
+              if (next !== c.weather) this.last = next
+              this.remaining = (next === 'kraftsport' ? 3 : 2) + Math.floor(Math.random() * 2)
+            }
+            this.resetIdle()
           }
-          this.resetIdle()
         }
-        if (next && next !== this.current) this.show(next)
+        if (
+          next &&
+          (next !== this.current ||
+            this.drawnMood !== this.mood ||
+            (next === 'fenster' && this.drawnRain !== c.rain))
+        )
+          this.show(next)
+      }
+      updateGreeting() {
+        const text = this.nextElementSibling
+        if (text?.tagName !== 'STRONG' || this.mood === 'alarm') return
+        if (this.current === 'willkommen' && this.event) {
+          text.textContent = this.event.name ? 'Willkommen, ' + this.event.name : 'Willkommen'
+          text.style.fontSize = 'min(15px,9cqw)'
+          this.greeting = true
+        } else if (this.greeting) {
+          text.textContent = this.getAttribute('label')
+          text.style.removeProperty('font-size')
+          this.greeting = false
+        }
       }
       show(scene) {
         const old = this.svg
         this.current = scene
+        this.drawnMood = this.mood
+        this.drawnRain = this.context.rain
+        this.updateGreeting()
         const template = document.createElement('template')
-        template.innerHTML = figure(this.mood, scene)
+        template.innerHTML = figure(this.event ? 'fein' : this.mood, scene, this.drawnRain)
         this.svg = template.content.firstElementChild
         this.shadowRoot.append(this.svg)
         if (this.full && this.svg.getAnimations({ subtree: true }).length)

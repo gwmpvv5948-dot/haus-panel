@@ -18,6 +18,7 @@ export function details(host, key, id) {
   return '<div class="sheet-grip" aria-hidden="true"></div>' + detailContent(host,key,id)
 }
 function detailContent(host, key, id) {
+  if (key === 'hutWindows') return `<div class="ar"><header><h2 id="heading">Offene Fenster</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header><div class="ar-body">${host.m.hutWindows.map(id=>btn('info:'+id,host.m.name(id),'','ar-menu')).join('')||'Alle Fenster geschlossen'}</div></div>`
   if (key === 'hutOptions') return hutOptions(host)
   if (key === 'auto') return carView(host.m)
   if (key === 'details') return areasView(host)

@@ -87,8 +87,14 @@ export function mini(m) {
     ),
   ]
   if (!ids.length && m.C.radioGroup?.length) ids.push(m.C.radioGroup[0])
+  const playing = ids.filter(k => m.state(k) === 'playing')
+  const active = playing.join(',')
+  // Keep a deliberate swipe until playback moves to another speaker.
+  if (!ids.includes(m.S.mpId) || (playing.length && active !== m.S.mpActive)) m.S.mpId = null
+  m.S.mpActive = active
+  ids.sort((a, b) => Number(m.state(b) === 'playing') - Number(m.state(a) === 'playing'))
   if (!ids.length) return ''
-  const id = ids.includes(m.S.mpId) ? m.S.mpId : ids[0]
+  const id = m.S.mpId || ids[0]
   m.S.mpIds = ids
   const x = info(m, id)
   return `<div class="glass row player mp-mini" style="${x.style}"><button class="row track" data-action="media:${id}">${x.art}<span>${scrollText('b', x.kind === 'idle' ? 'Radioeins' : x.title)}<small>${x.name}</small></span></button>${x.kind === 'idle' ? btn('radio', icon('play'), 'Radioeins starten', 'play') : x.kind === 'tv' ? '' : x.play}${ids.length > 1 ? '<div class="mp-dots">' + ids.map((k) => `<i class="${id === k ? 'active' : ''}"></i>`).join('') + '</div>' : ''}</div>`

@@ -1,3 +1,5 @@
+import { demoCards } from './hut-demo.js'
+import { additions, conditions, contextScenes } from './hut-context.js'
 const hazards = {
   smoke: 'Rauch',
   gas: 'Gas',
@@ -7,6 +9,7 @@ const hazards = {
 }
 const storageKey = 'haus:huettchen'
 const extras = {
+  ...additions,
   pfeifen: 'Pfeifen',
   rauchringe: 'Rauchringe',
   kraftsport: 'Kraftsport',
@@ -21,6 +24,15 @@ const extras = {
   sabbern: 'Sabbern',
 }
 const defaults = {
+  outdoor: '',
+  solar: '',
+  rainSensor: '',
+  machine: '',
+  packages: [],
+  people: null,
+  showName: true,
+  coldAt: 5,
+  solarAt: 10000,
   random: true,
   frequency: 'normal',
   disabled: [],
@@ -53,7 +65,25 @@ export function initHut(m, states, options) {
   prefs.available = Object.keys(states).filter((id) => id.startsWith('media_player.'))
   if (!Array.isArray(prefs.disabled)) prefs.disabled = []
   if (!Array.isArray(prefs.players)) prefs.players = null
-  for (const id of [...prefs.sensors, ...prefs.available, prefs.mode].filter(Boolean))
+  prefs.personIds = Object.keys(states).filter((id) => id.startsWith('person.'))
+  prefs.packageIds = Object.keys(states).filter((id) => /^(binary_sensor|event)\./.test(id))
+  if (!Array.isArray(prefs.packages)) prefs.packages = []
+  if (!Array.isArray(prefs.people)) prefs.people = prefs.personIds
+  for (const key of ['coldAt', 'solarAt'])
+    if (!Number.isFinite(prefs[key])) prefs[key] = defaults[key]
+  for (const id of [
+    ...prefs.sensors,
+    ...prefs.available,
+    prefs.mode,
+    m.C.weather,
+    'sun.sun',
+    prefs.outdoor,
+    prefs.solar,
+    prefs.rainSensor,
+    prefs.machine,
+    ...prefs.packages,
+    ...prefs.people,
+  ].filter(Boolean))
     m.monitored.add(id)
 }
 
@@ -115,12 +145,22 @@ export function hutTrigger(m, mood, now) {
 export function hutCore(m, count, fallback, now = new Date()) {
   if (!m.hut?.enabled || (!m.S.online && !Object.keys(m.S.entities).length)) return fallback
   const { mood, text, alarm } = hutState(m, count, now)
-  const trigger = hutTrigger(m, mood, now)
+  const ids = mood === 'hinweis' ? m.hutWindows || [] : []
+  const context = contextScenes(
+    m.hut,
+    conditions(m, now),
+    mood,
+    hutTrigger(m, mood, now),
+    ids.map((id) => m.S.entities[id]),
+    now,
+  )
+  context.arrival = mood === 'hinweis' && count === 1 && m.S.arrival === 'welcome' && !!m.C.hall
+  const { trigger } = context
   const prefs = m.hut
   const label = m.esc(text.replace('Alarm · ', 'Alarm: '))
   return `<div class="glass core hut" data-mood="${mood}" aria-live="polite">
     <button data-action="hut" data-source="${alarm || ''}" aria-label="${label}">
-    <haus-huettchen mood="${mood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
+    <haus-huettchen context="${m.esc(JSON.stringify(context))}" mood="${mood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
     <strong>${alarm ? 'Alarm ·<small>' + m.esc(text.slice(8)) + '</small>' : text}</strong></button></div>`
 }
 
@@ -138,6 +178,13 @@ export const hutStyle = `
 .hut-options label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
 .hut-options input,.hut-options select{color:white;color-scheme:dark;max-width:60%;padding:7px;border-radius:10px;border:1px solid #fff4;background:#201e35}
 .hut-options input[type=checkbox]{width:21px;height:21px}
+.hut-demo{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.hut-demo article{display:grid;text-align:center;justify-items:center;font-size:13px}
+.hut-demo span{width:88%;max-width:140px;border:2px solid #65dfbf;border-radius:50%;aspect-ratio:1;display:grid;place-items:center;margin-bottom:6px}
+.hut-demo [data-mood=hinweis] span{border-color:#ffbd52}
+.hut-demo [data-mood=alarm] span{border-color:#ff7066}
+.hut-demo [data-mood=nacht] span{border-color:#979fff}
+.hut-demo haus-huettchen{width:80%}
 .hut-options summary{padding:12px 0;cursor:pointer}
 .hut-options h3{margin:18px 0 6px}
 .hut-options .ar-menu{justify-content:center;margin-top:14px}
@@ -158,8 +205,21 @@ export function hutOptions(host) {
       .join('')
   const check = (key, title, on) =>
     `<label>${title}<input type="checkbox" name="${key}" ${on ? 'checked' : ''}></label>`
+  const select = (key, label, pattern, fallback) =>
+    `<label>${label}<select name="${key}">${options(
+      [
+        ['', fallback],
+        ...Object.entries(host.hass.states)
+          .filter(([id]) => pattern.test(id))
+          .map(([id, e]) => [id, e.attributes?.friendly_name || id]),
+      ],
+      p[key],
+    )}</select></label>`
+  const group = (key, label, ids) =>
+    `<details><summary>${label}</summary>${ids.map((id, i) => check(key + i, esc(host.hass.states[id]?.attributes?.friendly_name || host.m.attr(id)?.friendly_name || id), p[key].includes(id))).join('') || 'Keine passenden Entitäten'}</details>`
   return `<div class="ar"><header><h2 id="heading">Hüttchen</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header>
   <div class="ar-body hut-options"><small>Auf diesem Gerät</small>
+  <details><summary>Demo · Wetter und Ereignisse</summary><div class="hut-demo">${demoCards()}</div></details>
   ${check('enabled', 'Figur anzeigen', p.enabled)}
   <label>Animation<select name="motion">${options(
     [
@@ -182,6 +242,16 @@ export function hutOptions(host) {
     .map(([k, v]) => check(k, v, !p.disabled.includes(k)))
     .join('')}</details>
   <details><summary>Media Player für Tanzen</summary>${p.available.map((id, i) => check('player' + i, esc(host.m.attr(id)?.friendly_name || id), !p.players || p.players.includes(id))).join('') || 'Keine Media Player gefunden'}</details>
+  <details><summary>Wetter und Kaffee</summary>
+  ${select('outdoor', 'Außentemperatur', /^sensor\./, 'Wetter-Entität')}
+  <label>Kalt unter (°C)<input type="number" step="0.5" name="coldAt" value="${p.coldAt}"></label>
+  ${select('solar', 'Licht oder PV', /^sensor\./, 'Wetter und Sonnenstand')}
+  <label>Hell ab (Sensorwert)<input type="number" step="any" name="solarAt" value="${p.solarAt}"></label>
+  ${select('rainSensor', 'Regensensor', /^binary_sensor\./, 'Nur Wetter')}
+  ${select('machine', 'Kaffeemaschine', /^(switch|binary_sensor|input_boolean)\./, '6 bis 10 Uhr')}</details>
+  ${group('packages', 'Paketerkennung', p.packageIds)}
+  ${group('people', 'Heimkommen', p.personIds)}
+  ${check('showName', 'Vornamen zur Begrüßung anzeigen', p.showName)}
   <h3>Nachtruhe</h3>
   <label>Von<input type="time" name="start" value="${p.start}"></label>
   <label>Bis<input type="time" name="end" value="${p.end}"></label>
@@ -196,7 +266,18 @@ export function hutOptions(host) {
 
 export function saveHut(host) {
   const field = (key) => host.$('.hut-options [name="' + key + '"]')
+  const p = host.m.hut
   const opts = {
+    packages: p.packageIds.filter((_, i) => field('packages' + i).checked),
+    people: p.personIds.every((_, i) => field('people' + i).checked)
+      ? null
+      : p.personIds.filter((_, i) => field('people' + i).checked),
+    showName: field('showName').checked,
+    coldAt: field('coldAt').valueAsNumber,
+    solarAt: field('solarAt').valueAsNumber,
+    ...Object.fromEntries(
+      ['outdoor', 'solar', 'rainSensor', 'machine'].map((k) => [k, field(k).value]),
+    ),
     random: field('random').checked,
     frequency: field('frequency').value,
     disabled: Object.keys(extras).filter((k) => !field(k).checked),
@@ -210,13 +291,15 @@ export function saveHut(host) {
     mode: field('mode').value,
     classes: Object.keys(hazards).filter((k) => field(k).checked),
   }
+  if (!Number.isFinite(opts.coldAt) || !Number.isFinite(opts.solarAt))
+    return host.toast('Bitte Grenzwerte angeben')
   if (!opts.start || !opts.end) return host.toast('Bitte beide Uhrzeiten angeben')
   try {
     localStorage.setItem(storageKey, JSON.stringify(opts))
   } catch {
     host.toast('Nur für diese Sitzung gespeichert')
   }
-  initHut(host.m, host.hass.states, opts)
+  initHut(host.m, host.m.S.demo ? host.m.S.entities : host.hass.states, opts)
   host.close()
   host.sync(true)
 }
@@ -228,6 +311,7 @@ export function tapHut(host) {
   core.querySelector('haus-huettchen').jump()
   if (button.dataset.source) return host.action('info:' + button.dataset.source)
   if (core.dataset.mood === 'hinweis') {
+    if (host.m.hutWindows?.length) return host.show('hutWindows')
     const first = host.$('.attention-list h3 + *')
     const action = first?.dataset.hutAction || first?.querySelector('[data-action]')?.dataset.action
     if (action === 'welcome') return host.action('info:' + host.m.C.hall)

@@ -103,6 +103,79 @@ svg *{transform-box:fill-box;transform-origin:center}
 .drool{transform-origin:center top;animation:drool 3.6s infinite}
 @keyframes drool{0%{transform:scale(.3)}70%{transform:none;opacity:1}94%,100%{transform:translateY(9px);opacity:0}}
 
+.chill{transform-origin:50% 100%;animation:mcchill 4s ease-in-out infinite}
+@keyframes mcchill{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(-6deg) translateY(1px)}}
+.shine{animation:mcshine 3s infinite}
+@keyframes mcshine{0%,40%{opacity:0;transform:translateX(-4px)}55%{opacity:.85}70%,100%{opacity:0;transform:translateX(4px)}}
+.spark,.twk{transform-origin:center;animation:mcspark 1.6s ease-in-out infinite}
+@keyframes mcspark{0%,100%{transform:scale(.3);opacity:.3}50%{transform:scale(1);opacity:1}}
+.sunr{transform-origin:center;animation:spin 8s linear infinite}
+.shiver{animation:mcshiv .16s linear infinite}
+@keyframes mcshiv{0%,100%{transform:translateX(-1px)}50%{transform:translateX(1px)}}
+.snow{animation:mcsnow 3.2s linear infinite}
+@keyframes mcsnow{0%{opacity:0;transform:translateY(0)}10%{opacity:.9}100%{opacity:0;transform:translate(6px,120px)}}
+.smk2{transform-origin:center;animation:mcsmk 2.4s ease-out infinite}
+@keyframes mcsmk{0%{opacity:0;transform:translate(0,0) scale(.6)}30%{opacity:.85}100%{opacity:0;transform:translate(6px,-18px) scale(1.7)}}
+.scarf{animation:mcscarf 2s ease-in-out infinite}
+@keyframes mcscarf{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+.umb{animation:mcumb 4s ease-in-out infinite}
+@keyframes mcumb{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.rain{animation:mcrain 1s linear infinite}
+@keyframes mcrain{0%{opacity:0;transform:translateY(-10px)}10%{opacity:.85}100%{opacity:0;transform:translateY(86px)}}
+.boxdrop{animation:mcbox 4s ease-in infinite}
+@keyframes mcbox{0%{opacity:0;transform:translateY(-90px)}8%{opacity:1}32%{transform:translateY(0)}38%{transform:translateY(-7px)}44%,92%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.hopE{transform-origin:50% 100%;animation:mchop 4s ease-in-out infinite}
+@keyframes mchop{0%,44%{transform:translateY(0)}52%{transform:translateY(-9px)}60%,100%{transform:translateY(0)}}
+.cupl{animation:mccup 3s ease-in-out infinite}
+@keyframes mccup{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+.steam{animation:mcstm 2.4s ease-out infinite}
+@keyframes mcstm{0%{opacity:0;transform:translateY(0)}30%{opacity:.85}100%{opacity:0;transform:translateY(-10px)}}
+.point{animation:mcpt .8s ease-in-out infinite}
+@keyframes mcpt{0%,100%{transform:rotate(9deg)}50%{transform:rotate(-9deg)}}
+.sash{animation:mcsash 1.2s ease-in-out infinite alternate}
+@keyframes mcsash{0%{transform:scaleX(1)}100%{transform:scaleX(-.5)}}
+.knock{animation:mckn 1.6s ease-in-out infinite}
+@keyframes mckn{0%,30%,60%,100%{transform:scale(1)}15%,45%{transform:scale(1.35)}}
+.tock{animation:mctk 1.6s steps(1) infinite}
+@keyframes mctk{0%{opacity:0}15%{opacity:1}25%{opacity:0}45%{opacity:1}55%{opacity:0}}
+.ripple{transform-origin:center;animation:mcrip 1.6s ease-out infinite}
+@keyframes mcrip{0%,14%,44%{opacity:0;transform:scale(1)}16%,46%{opacity:.8;transform:scale(1)}40%,70%,100%{opacity:0;transform:scale(2.2)}}
+.cone{animation:mccone 2.4s ease-in-out infinite alternate}
+@keyframes mccone{0%{transform:rotate(-16deg)}100%{transform:rotate(16deg)}}
+.torchp{animation:mctp 2.4s ease-in-out infinite alternate}
+@keyframes mctp{0%{transform:translate(2.5px,-1px)}100%{transform:translate(4px,3.5px)}}
+.icy{animation:mcicy 3s ease-in-out infinite alternate}
+@keyframes mcicy{0%{transform:scaleY(.5)}100%{transform:scaleY(1)}}
+.blk{animation:mcblk 3s ease-in-out infinite}
+@keyframes mcblk{50%{transform:translateY(1.5px)}}
+.capt{animation:mccap 3s ease-in-out infinite}
+@keyframes mccap{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
+.shoot{animation:mcsh 4s ease-out infinite}
+@keyframes mcsh{0%{opacity:0;transform:translate(0,0)}4%{opacity:1}30%{opacity:0;transform:translate(110px,40px)}100%{opacity:0;transform:translate(110px,40px)}}
+.peek1{animation:mcpk 4s steps(1) infinite}
+@keyframes mcpk{0%{opacity:0}8%{opacity:1}36%{opacity:0}}
+.bigH{transform-origin:50% 100%;animation:mcbig .9s ease-in-out infinite}
+@keyframes mcbig{0%,100%{transform:translateY(0) scale(1.03,.97)}45%{transform:translateY(-10px) scale(.97,1.04)}}
+.waveL{animation:mcwl .45s ease-in-out infinite alternate}
+@keyframes mcwl{0%{transform:rotate(-13deg)}100%{transform:rotate(13deg)}}
+.waveR{animation:mcwrr .45s ease-in-out infinite alternate}
+@keyframes mcwrr{0%{transform:rotate(13deg)}100%{transform:rotate(-13deg)}}
+.hrt{animation:mcht 2s ease-out infinite}
+@keyframes mcht{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translateY(-24px)}}
+.zz{animation:rise 3s ease-out infinite}
+.twk{animation-duration:1.4s}
+.kalt .mouth,.eis .mouth{animation:chatter .16s infinite}
+@keyframes chatter{50%{transform:translateY(1px) scaleY(.72)}}
+.lampe .pupils{animation:mctp 2.4s ease-in-out infinite alternate}
+.lampe.stage,.stern.stage{clip-path:circle(51.42857% at center)}
+.fenster .pupils{transform:translate(-4px,-2px)}
+.paket .pupils{transform:translate(-3.5px,3px)}
+.decke .body,.muetze .body,.stern .body{animation:breathe 3s infinite}
+.starGaze{animation:trackStar 4s infinite}
+@keyframes trackStar{0%,8%{transform:translateX(-1px)}30%,100%{transform:translateX(6px)}}
+.layer{animation-fill-mode:both}
+@media(prefers-reduced-motion:reduce){.shoot{transform:translate(48px,16px)}.snow,.rain{transform:translateY(38px)}.steam,.hrt,.smk2,.zz{opacity:.8}.tock,.ripple{opacity:.65}}
+
 :host([motion=blink]) svg *:not(.eyes),:host([motion=off]) svg *{animation:none}
 :host([motion=blink]) .puff+.puff,:host([motion=off]) .puff+.puff{opacity:0}
 @media(prefers-reduced-motion:reduce){svg *{animation:none!important}.puff+.puff{opacity:0}}

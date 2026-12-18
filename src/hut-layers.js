@@ -16,6 +16,9 @@ export function composite(svg) {
       x = 60
       y = 113
     }
+    // The reference artwork specifies pivots in SVG user coordinates.
+    if (node.style.transformBox === 'view-box' && node.style.transformOrigin)
+      [x, y] = node.style.transformOrigin.split(' ').map(parseFloat)
     if (has('curl')) {
       x = has('left') ? 26 : 94
       y = 80
@@ -73,6 +76,8 @@ export function composite(svg) {
   }
   for (const node of layers.keys()) node.dataset.moving = ''
   split(svg, root, [])
+  // The stationary stage clips the rotating cone in screen coordinates.
+  root.querySelectorAll('[clip-path]').forEach((node) => node.removeAttribute('clip-path'))
   svg.replaceWith(root)
   return root
 }

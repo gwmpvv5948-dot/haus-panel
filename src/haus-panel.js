@@ -1,3 +1,4 @@
+import { eventScene } from './hut-context.js'
 import { registerHut } from './hut-figure.js'
 import { hutStyle, initHut, tapHut, saveHut } from './huettchen.js'
 import { libraryAction } from './music-library.js'
@@ -332,6 +333,10 @@ export class HausPanel extends HTMLElement {
           clearTimeout(this.scRefresh)
           this.scRefresh=setTimeout(()=>{if(this.detail?.[0]==='security') securityHistory(this)},1500)
         }
+        if (!reconnect && this.m.hut?.enabled && !document.hidden) {
+          const event = eventScene(this.m.hut, id, S.entities[id], next)
+          if (event) this.$('.hut haus-huettchen')?.enqueue(event)
+        }
         S.entities[id] = next
         if (id === this.m.C.attention?.meter) recordWater(this.m, next)
         changed = true
@@ -477,6 +482,7 @@ export class HausPanel extends HTMLElement {
       ).onfinish = () => copy.remove()
     }
     render(main, content, this.localize)
+    main.querySelector('haus-huettchen')?.updateGreeting()
     fitRoom(this)
     if (oldKey !== key) {
       main.dataset.key = key
@@ -524,7 +530,7 @@ export class HausPanel extends HTMLElement {
     if (this.detail && !this.lsDrag && !(this.detail[0] === 'media' && this.mpDrag)) {
       const dialog = this.$('dialog')
       const logOpen = dialog.querySelector('.gate-log')?.open
-      render(dialog, details(this, ...this.detail), this.localize)
+      if (this.detail[0] !== 'hutOptions') render(dialog, details(this, ...this.detail), this.localize)
       for (const el of dialog.querySelectorAll('[data-lsrange]')) el.value = el.defaultValue
       for (const el of dialog.querySelectorAll('[data-mp]')) if (!this.mpDrag) el.value = el.defaultValue
       if (S.mpTab === 'library' && S.library?.restoreScroll) {

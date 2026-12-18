@@ -55,6 +55,8 @@ test('paired radio is available when idle, starts the shortcut and preserves rel
     [speakers[0], 0],
     [speakers[1], 3],
   ])
+  assert.match(pulseView(m).puls(), /data-action="media:media_player.sonos_wohnzimmer"/)
+  m.entity("media_player.sonos_wohnzimmer").state = "paused"
   assert.match(pulseView(m).puls(), /Küche \+ Esszimmer/)
 })
 test('forecast merges by day, keeps first source and limits the horizon', () => {

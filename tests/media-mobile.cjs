@@ -46,6 +46,12 @@ const assert = require('node:assert/strict')
       assert.ok(box[0] <= 1)
       await p.screenshot({ path: 'Vorschau/' + name + '.png' })
     }
+    const card = p.locator('.mp-mini .track')
+    await card.waitFor()
+    assert.equal(await card.getAttribute('data-action'), 'media:media_player.sonos_wohnzimmer')
+    await card.dispatchEvent('pointerdown', { clientX: 240, clientY: 100 })
+    await card.dispatchEvent('pointerup', { clientX: 90, clientY: 100 })
+    await p.waitForTimeout(350)
     await tap('media:media_player.sonos_kueche')
     const volumeStyle = () => p.locator('.mp-vol').first().evaluate(el => [
       getComputedStyle(el).backgroundColor, getComputedStyle(el, '::before').backgroundImage,

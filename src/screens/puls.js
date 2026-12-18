@@ -47,6 +47,11 @@ export function pulseView(m) {
   } = m
   function risks(now=Date.now()) {
     const list = []
+    m.hutWindows = []
+    const noteWindow = (id) => {
+      if (id.startsWith('binary_sensor.') && ['window', 'opening'].includes(attr(id)?.device_class))
+        m.hutWindows.push(id)
+    }
     const add = (title, action, sub = '', slider = '', severity = '') =>
       list.push({ title, action, sub, slider, severity })
     const mode = state(C.homeStatus),
@@ -90,14 +95,19 @@ export function pulseView(m) {
         C.windows?.includes(id) &&
         !/^(türschloss|haustür|garagentor|garagentür)$/i.test(C.names[id])
       ) {
-        if (!home || rain()) openWindows.push(id)
+        if (!home || rain()) {
+          openWindows.push(id)
+          noteWindow(id)
+        }
         continue
       }
       if (known && !/^türschloss$/i.test(C.names[id])) {
+        noteWindow(id)
         otherDoors.push(id)
         continue
       }
-      if (known || !r || C.watched?.includes(id) || rain())
+      if (known || !r || C.watched?.includes(id) || rain()) {
+        noteWindow(id)
         add(
           name(id) + ' offen',
           r ? 'room:' + r.id : 'security',
@@ -105,6 +115,7 @@ export function pulseView(m) {
           '',
           priority,
         )
+      }
     }
     if (otherDoors.length)
       add(

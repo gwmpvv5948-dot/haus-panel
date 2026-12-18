@@ -1,3 +1,4 @@
+import { props } from './hut-props.js'
 export const standard = {
   fein: 'huepfen',
   hinweis: 'umschauen',
@@ -5,10 +6,21 @@ export const standard = {
   nacht: 'schnarchen',
 }
 export const scenes = {
-  fein: ['pfeifen', 'rauchringe', 'kraftsport', 'tanzen'],
-  hinweis: ['zeigen', 'lupe'],
-  alarm: ['sirene', 'verstecken'],
-  nacht: ['saegen', 'traeumen', 'wegnicken', 'sabbern'],
+  fein: [
+    'sonne',
+    'kalt',
+    'regen',
+    'paket',
+    'kaffee',
+    'willkommen',
+    'pfeifen',
+    'rauchringe',
+    'kraftsport',
+    'tanzen',
+  ],
+  hinweis: ['fenster', 'klopfen', 'zeigen', 'lupe'],
+  alarm: ['lampe', 'eis', 'sirene', 'verstecken'],
+  nacht: ['decke', 'muetze', 'stern', 'saegen', 'traeumen', 'wegnicken', 'sabbern'],
 }
 
 const line = (d, w = 3.3, color = '#24203A') =>
@@ -42,7 +54,9 @@ function arms() {
 }
 
 function face(s, happy, warning, night) {
-  const r = { sirene: 3.8, wegnicken: 5.2 }[s] ?? (warning ? 4.8 : happy ? 6.1 : 5.4)
+  const r =
+    { paket: 6.4, klopfen: 6.6, kalt: 5.6, eis: 5.6, lampe: 5, sirene: 3.8, wegnicken: 5.2 }[s] ??
+    (warning ? 4.8 : happy ? 6.1 : 5.4)
   let eyes = `<g class="eyes">${pair((x) => `<circle cx="${x}" cy="74" r="11" fill="white"/>`)}
  <g class="pupils">${pair((x) => `<circle cx="${x}" cy="74" r="${r}"/><circle cx="${x + r * 0.4}" cy="${74 - r * 0.4}" r="${r * 0.34}" fill="white"/>`)}</g></g>`
   let lids = '',
@@ -73,11 +87,10 @@ function face(s, happy, warning, night) {
       mouth =
         '<ellipse cx="60" cy="91" rx="10" ry="10.5" fill="#191830"/><path d="M53 98q7-8 14 0q-7 6-14 0" fill="#CC718B"/>'
   } else if (happy) {
-    if (s !== 'huepfen') eyes = line('M39 76q8-11 16 0M65 76q8-11 16 0')
-    mouth =
-      s === 'rauchringe'
-        ? line('M50 90q10 8 20 0')
-        : '<path d="M47 89Q60 109 73 89Z"/><ellipse cx="60" cy="96" rx="5" ry="2.6" fill="#FF7A8A"/>'
+    if (!['huepfen', 'paket', 'kalt'].includes(s)) eyes = line('M39 76q8-11 16 0M65 76q8-11 16 0')
+    mouth = ['rauchringe', 'sonne', 'kaffee', 'regen'].includes(s)
+      ? line('M50 90q10 8 20 0')
+      : '<path d="M47 89Q60 109 73 89Z"/><ellipse cx="60" cy="96" rx="5" ry="2.6" fill="#FF7A8A"/>'
   } else if (warning || s === 'sirene') {
     brows = line(
       s === 'lupe' || s === 'zeigen'
@@ -94,7 +107,14 @@ function face(s, happy, warning, night) {
     brows = line('M37 60L55 53M83 60L65 53')
     mouth = line('M48 94Q52 87 56 92Q60 87 64 92Q68 87 72 94')
   }
-  return `${happy && s !== 'kraftsport' ? '<g fill="#FF8FA8" opacity=".8"><circle cx="34" cy="88" r="5"/><circle cx="86" cy="88" r="5"/></g>' : ''}
+  if (s === 'lampe') mouth = line('M53 92H67', 3)
+  if (s === 'eis' || s === 'kalt') {
+    brows = line('M37 60L55 53M83 60L65 53')
+    mouth =
+      '<rect x="49" y="88" width="22" height="10" rx="4" fill="white" stroke="#24203A" stroke-width="2.6"/>' +
+      line('M50 93h20M56 89v8M64 89v8', 1.5)
+  }
+  return `${happy && !['kraftsport', 'kalt'].includes(s) ? '<g fill="#FF8FA8" opacity=".8"><circle cx="34" cy="88" r="5"/><circle cx="86" cy="88" r="5"/></g>' : ''}
  ${eyes}<g class="lids">${lids}</g><g class="brows">${brows}</g><g class="mouth">${mouth}</g>`
 }
 
@@ -156,7 +176,8 @@ function front(s) {
       return ''
   }
 }
-export function figure(mood, s) {
+export function figure(mood, s, rain = false) {
+  const extra = props[s] || {}
   const night = mood === 'nacht',
     warning = mood === 'hinweis',
     roof = night ? '#1D6253' : '#2F9E86'
@@ -167,16 +188,16 @@ export function figure(mood, s) {
         ? '<path fill="#FF5C6C" d="M24 60H96V67H24z"/><path class="band" fill="#E8455A" d="M96 63l12-5-3 6-9 1 10 5-6 1-4-6z"/>'
         : ''
   return `<svg class="${mood} ${s}" viewBox="-10 -10 140 140" role="img" fill="#24203A" stroke-linecap="round" stroke-linejoin="round">
- <defs><linearGradient id="body-${mood}" x2="0" y2="1"><stop stop-color="${night ? '#3F8D78' : '#66E4C2'}"/><stop offset=".72" stop-color="${night ? '#3A8370' : '#5ED3B4'}"/><stop offset="1" stop-color="${night ? '#2D6657' : '#49A58C'}"/></linearGradient></defs>
- <g class="outer"><g class="body">
+ <defs>${extra.defs || ''}<linearGradient id="body-${mood}" x2="0" y2="1"><stop stop-color="${night ? '#3F8D78' : '#66E4C2'}"/><stop offset=".72" stop-color="${night ? '#3A8370' : '#5ED3B4'}"/><stop offset="1" stop-color="${night ? '#2D6657' : '#49A58C'}"/></linearGradient></defs>
+ ${extra.behind || ''}<g class="outer ${extra.outer || ''}"><g class="body">${extra.chim || ''}
  ${s === 'rauchringe' ? '<circle class="ring" cx="82" cy="21" r="5" stroke="white" stroke-width="2.2" fill="none"/>'.repeat(3) : s === 'huepfen' ? '<circle class="puff" cx="82" cy="20" r="4.5" fill="white"/>'.repeat(2) : ''}
  <rect x="76" y="24" width="12" height="24" rx="3" fill="${roof}"/>
  <g fill="${night ? '#234F43' : '#387F6C'}"><ellipse cx="45" cy="108" rx="9" ry="5"/><ellipse cx="75" cy="108" rx="9" ry="5"/></g>
  <path d="M24 58H96V98Q96 106 88 106H32Q24 106 24 98Z" fill="url(#body-${mood})"/>
  <g class="roof"><path d="M14 60L60 22L106 60" fill="${roof}" stroke="${roof}" stroke-width="13"/>
- <path d="M26 54L60 27" stroke="white" opacity=".3" stroke-width="3"/>${hat}</g>
+ <path d="M26 54L60 27" stroke="white" opacity=".3" stroke-width="3"/>${hat}${extra.roof || ''}</g>
  ${face(s, mood === 'fein', warning, night)}${s === 'kraftsport' ? arms() : ''}
- <g class="front">${front(s)}</g></g></g>
- <g class="front">${warning ? '<g class="badge"><circle cx="104" cy="22" r="11" fill="#F5B544"/><path d="M104 16v6" stroke="white" stroke-width="3.5"/><circle cx="104" cy="28" r="2" fill="white"/></g>' : ''}
- ${night ? '<path transform="translate(17 -12)" d="M98 14a9 9 0 1 0 8 12A9 9 0 0 1 98 14" fill="#FFE08A"/>' : ''}</g></svg>`
+ <g class="front">${front(s)}${extra.face || ''}</g></g></g>
+ <g class="front">${extra.front || ''}${rain ? extra.rain || '' : ''}${warning ? '<g class="badge"><circle cx="104" cy="22" r="11" fill="#F5B544"/><path d="M104 16v6" stroke="white" stroke-width="3.5"/><circle cx="104" cy="28" r="2" fill="white"/></g>' : ''}
+ ${night && !extra.front ? '<path transform="translate(17 -12)" d="M98 14a9 9 0 1 0 8 12A9 9 0 0 1 98 14" fill="#FFE08A"/>' : ''}</g></svg>`
 }
