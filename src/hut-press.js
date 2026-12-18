@@ -106,6 +106,22 @@ export function bindPress(hut, signal) {
   const button = hut.closest('button')
   if (!button) return
   let stage, pointer, hold, release, finish, swiped = false
+  let stroke
+  button.addEventListener('pointerdown', e => {
+    if (e.isPrimary && e.button === 0 && button.closest('[data-life]')) stroke = e
+  }, { signal })
+  button.addEventListener('pointerup', e => {
+    if (!stroke || stroke.pointerId !== e.pointerId) return
+    const dx = Math.abs(stroke.clientX - e.clientX)
+    const dy = Math.abs(stroke.clientY - e.clientY)
+    stroke = null
+    if (dx >= 24 && dx > 1.5 * dy && button.closest('[data-life]')) {
+      swiped = true
+      hut.dispatchEvent(new CustomEvent('hut-pet', { bubbles: true, composed: true }))
+    }
+  }, { signal })
+  for (const type of ['pointercancel', 'pointerleave'])
+    button.addEventListener(type, () => { stroke = null }, { signal })
   function feedback(up) {
     if (hut.hasAttribute('vibration')) {
       if (navigator.vibrate) navigator.vibrate(up ? 5 : 8)

@@ -84,6 +84,7 @@ export function areasView(host) {
   return `<div class="ar"><header><h2 id="heading" tabindex="-1" autofocus>Weitere Bereiche</h2>${btn('close', icon('close'), 'Schließen', 'ar-close')}</header>
  <div class="ar-body">${btn('detail:security', `<i>${icon('shieldLock', 25)}</i><div><strong>Sicherheit</strong><small>${esc(s.title)}</small></div><b>${s.total ? s.secured + '/' + s.total : '–'}</b>${next}`, '', 'ar-safe ar-' + s.tone)}
  <div class="ar-grid">${cards.map(card).join('')}</div>
+ ${host.m.life && host.m.hut.life ? btn('detail:hutLife', icon('house',20) + 'Hüttchens Alltag · ' + esc(host.m.life.mood) + next, '', 'ar-menu') : ''}
  ${btn('hutOptions', icon('house',20) + 'Hüttchen · Puls-Figur' + next, '', 'ar-menu')}
  ${host.narrow ? btn('menu', icon('menu', 20) + 'Home Assistant-Menü' + next, '', 'ar-menu') : ''}
  <footer>Hüttchen · v${esc(pkg.version)}</footer>${demo}</div></div>`

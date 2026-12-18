@@ -12,6 +12,7 @@ from homeassistant.loader import async_get_integration
 
 from .ac import setup_memory
 from .sleep import setup_sleep
+from .life_api import setup_life
 from .const import DEFAULTS, DOMAIN, path_exists
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,6 +64,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if path_exists(hass, path):
         raise ConfigEntryError(f"Panel path /{path} already in use")
     await setup_sleep(hass)
+    if not options.get("demo"):
+        await setup_life(hass, entry, options)
     options["sleep_store"] = True
     await setup_memory(hass, entry, options)
     await panel_custom.async_register_panel(

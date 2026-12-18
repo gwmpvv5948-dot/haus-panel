@@ -1,3 +1,4 @@
+import { syncLife } from './hut-life.js'
 import { redOpsAlarm } from './alarms.js'
 import { demoCards } from './hut-demo.js'
 import { additions, conditions, contextScenes } from './hut-context.js'
@@ -46,6 +47,7 @@ const defaults = {
   frequency: 'normal',
   disabled: [],
   players: null,
+  life: true,
   enabled: true,
   motion: 'full',
   start: '22:30',
@@ -119,7 +121,8 @@ export function hutState(m, count, now = new Date()) {
   const active =
     mode &&
     (mode.startsWith('scene.') ? Date.parse(m.state(mode)) > cutoff : m.state(mode) === 'on')
-  return night || active
+  const asleep = m.hut.life && m.life && !m.S.demo ? m.life.activity === 'traeumen' : night
+  return asleep || active
     ? { mood: 'nacht', text: 'Gute Nacht' }
     : { mood: 'fein', text: 'Alles fein' }
 }
@@ -165,10 +168,13 @@ export function hutCore(m, count, fallback, now = new Date()) {
     now,
   )
   context.arrival = mood === 'hinweis' && count === 1 && m.S.arrival === 'welcome' && !!m.C.hall
+  const activity = m.hut.life && mood === 'fein' && !context.trigger && m.life?.activity
+  if (activity && m.hut.random && !context.weather && !context.coffee &&
+      ['pfeifen', 'kraftsport', 'tanzen'].includes(activity)) context.activity = activity
   const { trigger } = context
   const prefs = m.hut
   const label = m.esc(text.replace('Alarm · ', 'Alarm: '))
-  return `<div class="glass core hut" data-mood="${mood}" aria-live="polite">
+  return `<div class="glass core hut" ${activity ? 'data-life="' + m.esc(activity) + '"' : ''} data-mood="${mood}" aria-live="polite">
     <button data-action="hut" data-source="${alarm || ''}" aria-label="${label}">
     <haus-huettchen ${prefs.squish ? 'squish' : ''} ${prefs.vibration ? 'vibration' : ''} ${prefs.sound ? 'sound' : ''} strength="${prefs.strength}" context="${m.esc(JSON.stringify(context))}" mood="${mood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
     <strong>${alarm ? 'Alarm ·<small>' + m.esc(text.slice(8)) + '</small>' : text}</strong></button></div>`
@@ -224,7 +230,7 @@ export function hutOptions(host) {
           .filter(([id]) => pattern.test(id))
           .map(([id, e]) => [id, e.attributes?.friendly_name || id]),
       ],
-      p[key],
+      key === "temperature" ? host.m.life.plan.temperature : p[key],
     )}</select></label>`
   const group = (key, label, ids) =>
     `<details><summary>${label}</summary>${ids.map((id, i) => check(key + i, esc(host.hass.states[id]?.attributes?.friendly_name || host.m.attr(id)?.friendly_name || id), p[key].includes(id))).join('') || 'Keine passenden Entitäten'}</details>`
@@ -232,6 +238,8 @@ export function hutOptions(host) {
   <div class="ar-body hut-options"><small>Auf diesem Gerät</small>
   <details><summary>Szenenübersicht · Zufall, Wetter und Ereignisse</summary><div class="hut-demo">${demoCards()}</div></details>
   ${check('enabled', 'Figur anzeigen', p.enabled)}
+  ${check('life', 'Lebendiges Hüttchen', p.life)}
+  <small>Stimmung und Bedürfnisse findest du unter „Weitere Bereiche“ → „Hüttchens Alltag“.</small>
   <label>Animation<select name="motion">${options(
     [
       ['full', 'Voll'],
@@ -269,6 +277,11 @@ export function hutOptions(host) {
   ${group('people', 'Heimkommen', p.personIds)}
   ${check('showName', 'Vornamen zur Begrüßung anzeigen', p.showName)}
   <h3>Nachtruhe</h3>
+  ${host.m.life?.plan ? `<small>Für alle Geräte · Zeiten in der Zeitzone von Home Assistant. Die Raumtemperatur beeinflusst das Wohlbefinden.</small>
+  <label>Schlafbeginn<input type="time" name="lifeStart" value="${host.m.life.plan.start}"></label>
+  <label>Aufwachen<input type="time" name="lifeEnd" value="${host.m.life.plan.end}"></label>
+  ${select('temperature', 'Raumtemperatur (°C/°F)', /^sensor\./, 'Neutral')}` : ''}
+  ${host.m.life && !host.m.S.demo ? '<small>Auf diesem Gerät · Die folgenden Uhrzeiten gelten bei deaktivierter oder nicht verfügbarer Simulation.</small>' : ''}
   <label>Von<input type="time" name="start" value="${p.start}"></label>
   <label>Bis<input type="time" name="end" value="${p.end}"></label>
   <label>Nachtmodus<select name="mode">${options([['', 'Nur Uhrzeit'], ...modes.map(([id, e]) => [id, e.attributes.friendly_name || id])], p.mode)}</select></label>
@@ -280,7 +293,7 @@ export function hutOptions(host) {
   <button class="ar-menu" data-action="hutSave">Speichern</button></div></div>`
 }
 
-export function saveHut(host) {
+export async function saveHut(host) {
   const field = (key) => host.$('.hut-options [name="' + key + '"]')
   const p = host.m.hut
   const opts = {
@@ -303,6 +316,7 @@ export function saveHut(host) {
     players: host.m.hut.available.every((_, i) => field('player' + i).checked)
       ? null
       : host.m.hut.available.filter((_, i) => field('player' + i).checked),
+    life: field('life').checked,
     enabled: field('enabled').checked,
     motion: field('motion').value,
     start: field('start').value,
@@ -313,6 +327,11 @@ export function saveHut(host) {
   if (!Number.isFinite(opts.coldAt) || !Number.isFinite(opts.solarAt))
     return host.toast('Bitte Grenzwerte angeben')
   if (!opts.start || !opts.end) return host.toast('Bitte beide Uhrzeiten angeben')
+  if (field('temperature')) {
+    const plan = { start: field('lifeStart').value, end: field('lifeEnd').value, temperature: field('temperature').value }
+    if (!plan.start || !plan.end) return host.toast('Bitte beide Schlafzeiten angeben')
+    if (!await syncLife(host, { plan })) return
+  }
   try {
     localStorage.setItem(storageKey, JSON.stringify(opts))
   } catch {

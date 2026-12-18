@@ -1,3 +1,8 @@
+## v0.8.0
+
+- Hüttchens Alltag zeigt die gemeinsame Stimmung, Beschäftigung und Bedürfnisse aller Geräte. Waagerechtes Streicheln im ruhigen Puls erhöht die Zuneigung.
+- Home Assistant speichert den Zustand und berücksichtigt die gemeinsame Nachtruhe sowie optional die Raumtemperatur.
+
 ## v0.7.2
 
 - Frunk und Kofferraum zeigen bei schlafendem oder nicht erreichbarem Fahrzeug den zuletzt bestätigten Zustand. Offline-Daten erzeugen keine neuen Klappenwarnungen.

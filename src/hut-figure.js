@@ -289,7 +289,8 @@ export function registerHut() {
             next = 'stern'
             this.resetStar()
           } else if (now >= this.idleAt) {
-            next = randomScene(
+            next = c.activity && this.allowed(c.activity) && this.last !== c.activity
+              ? c.activity : randomScene(
               this.mood,
               c,
               this.last,

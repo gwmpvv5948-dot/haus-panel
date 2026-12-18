@@ -1,4 +1,5 @@
 import { albumAction } from './album-flip.js'
+import { syncLife, lifeStyle } from './hut-life.js'
 import { eventScene } from './hut-context.js'
 import { registerHut } from './hut-figure.js'
 import { hutStyle, initHut, tapHut, saveHut } from './huettchen.js'
@@ -59,7 +60,7 @@ registerHut()
 export class HausPanel extends HTMLElement {
   constructor() {
     super()
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}${hutStyle}</style><div class="app boot">
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}${hutStyle}${lifeStyle}</style><div class="app boot">
       <div class="sky"><i></i><i></i><i></i></div>${splash}
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
@@ -126,6 +127,7 @@ export class HausPanel extends HTMLElement {
     }, { capture: true, signal })
     this.shadowRoot.addEventListener('pointerdown', () => this.app.classList.remove('keyboard-nav'),
       { capture: true, signal })
+    this.shadowRoot.addEventListener('hut-pet', () => syncLife(this, { pet: true }), { signal })
     bindCar(this,signal)
     bindSecurity(this,signal)
     bindLights(this, signal)
@@ -179,6 +181,7 @@ export class HausPanel extends HTMLElement {
     )
     this.clock = setInterval(() => {
       if (!document.hidden) {
+        syncLife(this)
         this.presence()
         loadGateHistory(this)
         if (this.m?.C.live?.entry) updateReports(this.hass, this.m.C.live).then(() => this.queue())
@@ -262,6 +265,7 @@ export class HausPanel extends HTMLElement {
     for (const [key, value] of Object.entries(C.palette))
       if (typeof value === 'string') this.app.style.setProperty('--' + key, value)
     this.sync(true)
+    syncLife(this)
     m.S.room = firstRoom(m.roomOrder, m.S.first)
     this.routePage()
     // Paint Puls before starting nonessential history requests.
@@ -723,6 +727,7 @@ export class HausPanel extends HTMLElement {
     if (value.startsWith('mp:')) return mediaAction(this, ...value.split(':').slice(1))
     const [key, id] = value.split(':')
     switch (key) {
+      case 'hutPet': return syncLife(this, { pet: true })
       case 'hut': return tapHut(this)
       case 'hutSave': return saveHut(this)
       case 'waterDay':

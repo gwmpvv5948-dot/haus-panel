@@ -20,6 +20,16 @@ Ein eigenes Panel für Home Assistant ab **2025.1**. Haus-Puls zeigt offene Hinw
 
 **Updates** über HACS → Aktualisieren installieren und Home Assistant neu starten. Die Integration versieht das Frontend automatisch mit der installierten Versionsnummer.
 
+## Hüttchens Alltag
+
+Unter **Weitere Bereiche → Hüttchens Alltag** siehst du die Stimmung und kannst Hüttchen streicheln. Wenn der Puls keine Warnung zeigt und Hüttchen wach ist, kannst du auch waagerecht über die Figur streichen. Ein kurzer Tipp behält seine bisherige Funktion. Streicheln erhöht Zuneigung und Beschäftigung höchstens einmal in 15 Sekunden. Die Zufriedenheit ist der Mittelwert der vier Bedürfnisse.
+
+Unter **Weitere Bereiche → Hüttchen · Puls-Figur** schaltest du „Lebendiges Hüttchen“ auf diesem Gerät aus oder ein. Die gemeinsame Simulation läuft in Home Assistant weiter. Administratoren legen hier die Schlafzeiten in der HA-Zeitzone fest (anfangs 22:30 bis 06:00 Uhr) und können einen Raumtemperatursensor mit °C oder °F wählen. Der frühere lokale Zeitplan gilt bei deaktivierter oder nicht verfügbarer Simulation. Ein lokaler Nachtmodus wirkt weiter auf die Figur.
+
+Home Assistant aktualisiert den Zustand alle fünf Minuten und bei Interaktionen. Geöffnete Geräte fragen ihn alle 30 Sekunden ab. Der Speicher `haus_panel.huettchen` enthält den aktuellen Zustand und den gemeinsamen Zeitplan. Die Demo zeigt nur lokale Beispielwerte. Zusätzliche Helfer und Ollama sind nicht erforderlich.
+
+Für eine spätere Sprachintegration liefert `life_context()` ausschließlich Bedürfnisse, Stimmung, Beschäftigung und Lebenstag. Die Administratoreinstellungen ergänzt erst die WebSocket-Antwort. Die Simulation selbst benötigt keine Modellantwort.
+
 ## Als Web-App auf dem iPhone
 
 Bei Standardpfad `/haus` einmalig in Safari auf dem HA-Server `/haus_panel_files/home.html` aufrufen. Über **Teilen → Zu Home-Bildschirm hinzufügen** die Option **Als Web-App öffnen** aktivieren. Dann **Hüttchen** vom Home-Bildschirm starten und bei Bedarf erneut anmelden. Die Startseite enthält keine Zugangsdaten. Die App benötigt eine Verbindung zum HA-Server. Bei einem lokalen Server ist sie nur im Heimnetz oder über einen eingerichteten Fernzugang erreichbar.
