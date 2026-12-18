@@ -89,7 +89,7 @@ export function contextScenes(p, c, mood, trigger, windows, now) {
 export function randomScene(mood, context, last, allowed, hour, random = Math.random) {
   const choices =
     mood === 'fein'
-      ? ['pfeifen', 'rauchringe', 'kraftsport', ...(context.coffee ? ['kaffee'] : [])]
+      ? ['pfeifen', 'rauchringe', 'kraftsport', 'paket', 'willkommen', ...(context.coffee ? ['kaffee'] : [])]
       : mood === 'nacht'
         ? ['schnarchen', 'traeumen', 'saegen', ...(hour >= 2 ? ['sabbern'] : [])]
         : []

@@ -122,3 +122,12 @@ test('demo covers all thirteen scenes and idle choices honor weather weighting',
   assert.equal(choose('regen', 0.25), 'regen')
   assert.notEqual(choose('kraftsport', 0.95), 'kraftsport')
 })
+
+test('package and welcome can play at idle without events and respect exclusions', () => {
+  for (const scene of ['paket', 'willkommen']) {
+    const only = (s) => s === scene
+    assert.equal(randomScene('fein', {}, '', only, 12), scene)
+    assert.equal(randomScene('fein', {}, scene, only, 12), undefined)
+    assert.equal(randomScene('nacht', {}, '', only, 2), undefined)
+  }
+})
