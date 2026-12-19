@@ -129,6 +129,11 @@ export class HausPanel extends HTMLElement {
     this.abort = new AbortController()
     const { signal } = this.abort
     this.shadowRoot.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.target.matches('.sp-key') && !event.isComposing) {
+        event.preventDefault()
+        this.action('ml:spotify:key')
+        return
+      }
       if (event.key === 'Enter' && event.target.matches('.ml-input') && !event.isComposing) {
         event.preventDefault()
         event.target.blur()
@@ -169,6 +174,10 @@ export class HausPanel extends HTMLElement {
       { signal },
     )
     this.shadowRoot.addEventListener('input', (e) => {
+      if (e.target.matches('.sp-key') && e.inputType === 'insertFromPaste') {
+        this.action('ml:spotify:key')
+        return
+      }
       if (e.target.matches('input[data-trial]')) updateTrial(this, e.target.dataset.trial, e.target.value)
       if (e.target.matches('[data-volume]')) slideVolume(this, e.target, false)
     }, { signal })

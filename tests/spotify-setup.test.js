@@ -79,3 +79,53 @@ test('cancel aborts setup, rejects external non-Spotify links and prevents accou
   await run('start')
   assert.equal(calls.length,count)
 })
+
+test('HTTP setup uses protected paste input, rejects unrelated clipboard text and shows progress', async () => {
+  const {host,view,run,calls} = fixture()
+  view.step={flow_id:'flow',type:'form',step_id:'soloist_api_key'}
+  const html=setupView(host.m)
+  assert.match(html,/type="password"/)
+  assert.doesNotMatch(html,/ml:spotify:clipboard/)
+  assert.equal(html.match(/class="done"/g).length,2)
+  assert.match(html,/aria-current="step" aria-label="Schlüssel/)
+  const field={value:'https://developer.spotify.com/dashboard/soloist'}
+  host.$=()=>field
+  await run('key')
+  assert.equal(field.value,'')
+  assert.equal(calls.length,0)
+  assert.match(view.error,/vollständigen Schlüssel/)
+})
+
+test('clipboard requires an explicit tap, handles refusal and never reuses a key across users', async t => {
+  const {host,view,run,calls,replies}=fixture()
+  view.step={flow_id:'flow',type:'form',step_id:'soloist_api_key'}
+  const previous = Object.getOwnPropertyDescriptor(globalThis,'navigator')
+  let reads=0
+  Object.defineProperty(globalThis,'isSecureContext',{configurable:true,value:true})
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{
+    async readText(){ reads++; throw Error('denied') },
+  }}})
+  t.after(()=>{
+    delete globalThis.isSecureContext
+    if(previous) Object.defineProperty(globalThis,'navigator',previous)
+    else delete globalThis.navigator
+  })
+  assert.match(setupView(host.m),/ml:spotify:clipboard/)
+  assert.equal(reads,0)
+  await run('clipboard')
+  assert.equal(reads,1)
+  assert.match(setupView(host.m),/type="password"/)
+  assert.equal(calls.length,0)
+  view.manual=false
+  navigator.clipboard.readText=async()=>{host.hass.user.id='other';return 'not-a-real-soloist-key'}
+  await run('clipboard')
+  assert.equal(calls.length,0)
+  host.hass.user.id='ha1'
+  navigator.clipboard.readText=async()=>' not-a-real-soloist-key '
+  replies['config/flows/submit']={flow_id:'flow',type:'progress',step_id:'soloist_pairing'}
+  await run('clipboard')
+  assert.equal(calls.at(-1)[1].values.soloist_api_key,'not-a-real-soloist-key')
+  assert.equal(calls.filter(([cmd])=>cmd==='config/flows/submit').length,1)
+  assert.doesNotMatch(JSON.stringify(view),/not-a-real-soloist-key/)
+  assert.equal(setupView(host.m).match(/class="done"/g).length,3)
+})

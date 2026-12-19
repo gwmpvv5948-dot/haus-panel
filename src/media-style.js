@@ -26,10 +26,25 @@ dialog.glass:has(.mp.library){height:calc(100dvh - max(8px,env(safe-area-inset-t
 .mp.library .mp-body{overflow:hidden;min-height:0;justify-content:start}
 .mp .ml{display:flex;flex:1;flex-direction:column;min-height:0;gap:10px;text-align:left}
 .ml-find,.ml-tabs,.ml-row,.ml-name{display:flex;align-items:center;gap:8px;flex:none}
-.mp .ml.sp-setup{overflow-y:auto;text-align:center;align-items:center;padding:clamp(12px,6dvh,60px) 6px 24px;gap:15px;overscroll-behavior:contain}
+.mp .ml.sp-setup{overflow-y:auto;text-align:center;align-items:center;padding:clamp(6px,2dvh,18px) 4px 24px;gap:13px;overscroll-behavior:contain}
 .sp-setup>*{flex:none}
+.sp-progress{display:flex;width:100%;margin:0 0 9px;padding:0;list-style:none}
+.sp-progress li{position:relative;display:grid;justify-items:center;gap:7px;flex:1;font-size:12px;color:#ffffffaf}
+.sp-progress li:not(:first-child)::before{content:'';position:absolute;top:15px;right:calc(50% + 20px);width:calc(100% - 40px);height:2px;background:#ffffff30}
+.sp-progress li.done::before,.sp-progress li[aria-current]::before{background:#80e8b3}
+.sp-progress span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:650;background:#ffffff12;border:1px solid #fff3}
+.sp-progress .done span{background:#80e8b3;color:#123629;border-color:transparent}
+.sp-progress [aria-current] span{border-color:#80e8b3;box-shadow:0 0 0 4px #80e8b31e}
+.sp-progress li[aria-current],.sp-progress .done{color:#a7f6ce}
+.sp-progress svg{width:20px;height:20px}
+@media(prefers-reduced-motion:no-preference){.sp-progress svg{animation:q-appear .3s ease-out}}
+.sp-setup .sp-info{font-size:13px;line-height:1.4;color:#ffffffb8}
+.mp .sp-setup a.sp-go:has(~.sp-go){background:#ffffff14;border:1px solid #ffffff36;color:white}
+.mp .sp-setup button:not(.sp-go){min-height:44px;font-size:15px}
 .sp-setup h3,.sp-setup p{margin:0}
-.sp-setup h3{font-size:23px}
+.mp.library:has(.sp-setup)::before,.mp.library:has(.sp-setup)::after{opacity:.22}
+.mp .ml.sp-setup h3{font-size:23px;letter-spacing:-.02em;text-transform:none;opacity:1}
+.sp-key::placeholder{color:#ffffffae}
 .sp-setup small{color:#92edc5;font-size:14px}
 .sp-setup p[role=status]{font-size:16px;line-height:1.45;color:#ffffffdc;margin-bottom:8px}
 .sp-setup p[role=alert]{color:#ffb5ab}

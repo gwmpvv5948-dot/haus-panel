@@ -1,3 +1,26 @@
+## v0.9.0 · Persönliches Spotify und Hüttchens Alltag
+
+Unter **Meine Musik → Spotify verbinden** führt Hüttchen durch Anmeldung, Soloist, Schlüssel und Kopplung. Der Fortschritt bleibt sichtbar. Wer die Zwischenablage im Browser nicht nutzen kann, fügt den Schlüssel manuell ein.
+
+Die Einrichtung setzt Spotify Premium und ein mit Home Assistant verknüpftes persönliches Music-Assistant-Benutzerkonto voraus. Das Paket enthält keine persönlichen Kontozuordnungen oder Schlüssel.
+
+<p>
+<img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/v0.9.0/docs/v0.9.0/puls.jpg" width="31%" alt="Haus-Puls im Demomodus">
+<img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/v0.9.0/docs/v0.9.0/spotify.jpg" width="31%" alt="Persönliches Spotify verbinden">
+<img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/v0.9.0/docs/v0.9.0/soloist.jpg" width="31%" alt="Soloist-Schlüssel übernehmen oder manuell einfügen">
+</p>
+
+### Weitere Änderungen seit v0.8.1
+
+- Hüttchen führt ein gemeinsames Tagebuch und zeigt gemeinsame Hinweise im Haus-Puls.
+- Die Musiksteuerung unterstützt die Sonos-Warteschlange und die persönliche Bibliothek.
+- Bei ruhendem Fahrzeug zeigen Türen und Fenster den letzten bekannten Zustand mit Uhrzeit, sofern verfügbar.
+- Die Öffnungsdauer der Garage lässt sich im lokalen Profil festlegen.
+
+### Aktualisierung
+
+In HACS **Hüttchen** aktualisieren, Home Assistant Core neu starten und das Panel neu laden. Wer bisher ein Profil unter `/config/www/haus-panel-profile.json` verwendet, kann es nach `/config/haus-panel-private.json` verschieben. Die alte Datei unter `www` bleibt sonst öffentlich abrufbar. Die neue Datei separat mit Home Assistant sichern.
+
 ## v0.8.1
 
 - Lokaler Testmodus für Stimmungen, Bedürfnisse, Animationen und Zeitsprünge unter „Hüttchens Alltag“.

@@ -8,6 +8,18 @@ Ein eigenes Panel für Home Assistant ab **2025.1**. Haus-Puls zeigt offene Hinw
 <img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/energie.png" width="31%" alt="Energiefluss und Tagesertrag">
 </p>
 
+## Spotify einrichten
+
+Unter **Meine Musik → Spotify verbinden** führt Hüttchen durch Anmeldung, Soloist, Schlüssel und Kopplung. Der Fortschritt bleibt sichtbar. Wer die Zwischenablage im Browser nicht nutzen kann, fügt den Schlüssel manuell ein.
+
+Die Einrichtung setzt Spotify Premium und ein mit Home Assistant verknüpftes persönliches Music-Assistant-Benutzerkonto voraus. Das Paket enthält keine persönlichen Kontozuordnungen oder Schlüssel.
+
+<p>
+<img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/v0.9.0/puls.jpg" width="31%" alt="Haus-Puls im Demomodus">
+<img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/v0.9.0/spotify.jpg" width="31%" alt="Persönliches Spotify verbinden">
+<img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/v0.9.0/soloist.jpg" width="31%" alt="Soloist-Schlüssel übernehmen oder manuell einfügen">
+</p>
+
 ## Installation über HACS
 
 1. In HACS unter **⋮ → Benutzerdefinierte Repositories** die URL `https://github.com/gwmpvv5948-dot/haus-panel` mit Typ **Integration** eintragen.
