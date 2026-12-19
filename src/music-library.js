@@ -1,5 +1,6 @@
+import { setupAction, setupView, pendingSetup } from './spotify-setup.js'
 import { arrows, queueArt, swipeRow } from './queue-order.js'
-import { accountReady, asUser, personalItems, musicSetup } from './music-account.js'
+import { accountReady, asUser, personalItems } from './music-account.js'
 import { beats, libraryQueue, enqueueTrack, refreshQueue, nativeQueue, nativeHint, tick, checkmark } from './player-queue.js'
 import { btn, icon } from './ui.js'
 
@@ -59,6 +60,8 @@ export async function libraryAction(host, action, arg) {
   const target = m.C.players?.[id]?.music
   if (!target || !S.online || m.missing(id)) return
   if (m.C.personalMusic) {
+    const reopen = () => libraryAction(host,'open')
+    if (action === 'spotify') return setupAction(host,arg,reopen)
     const detail = host.detail
     if (action === 'open') {
       S.mpTab = 'library'
@@ -69,6 +72,7 @@ export async function libraryAction(host, action, arg) {
     if (host.m !== m || host.detail !== detail || S.mpTab !== 'library') return
     if (!ready) {
       S.library = { id, items:[], setup:true }
+      if (pendingSetup(m.C.musicUser)) return setupAction(host,'resume',reopen)
       return host.queue()
     }
   }
@@ -244,7 +248,7 @@ export async function libraryAction(host, action, arg) {
 export function libraryView(m) {
   const v = m.S.library,
     esc = m.esc
-  if (v.setup) return `<div class="ml"><p>Für dieses HA-Konto konnte kein eigenes privates Spotify-Konto bestätigt werden.</p><p>Öffne Music Assistant und wähle Einstellungen → Musik → Füge eine Musikquelle hinzu → Spotify. Stelle den Zugang auf „Nur ich“.</p><a class="chip" href="${musicSetup}" target="_blank" rel="noopener">Music Assistant öffnen</a>${btn('ml:open','Erneut prüfen','','chip')}</div>`
+  if (v.setup) return setupView(m)
   const tabs = {
     ...(m.C.likedPlaylist ? { liked: 'Lieblingssongs' } : {}),
     ...categories,

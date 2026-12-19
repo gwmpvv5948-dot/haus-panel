@@ -26,6 +26,18 @@ dialog.glass:has(.mp.library){height:calc(100dvh - max(8px,env(safe-area-inset-t
 .mp.library .mp-body{overflow:hidden;min-height:0;justify-content:start}
 .mp .ml{display:flex;flex:1;flex-direction:column;min-height:0;gap:10px;text-align:left}
 .ml-find,.ml-tabs,.ml-row,.ml-name{display:flex;align-items:center;gap:8px;flex:none}
+.mp .ml.sp-setup{overflow-y:auto;text-align:center;align-items:center;padding:clamp(12px,6dvh,60px) 6px 24px;gap:15px;overscroll-behavior:contain}
+.sp-setup>*{flex:none}
+.sp-setup h3,.sp-setup p{margin:0}
+.sp-setup h3{font-size:23px}
+.sp-setup small{color:#92edc5;font-size:14px}
+.sp-setup p[role=status]{font-size:16px;line-height:1.45;color:#ffffffdc;margin-bottom:8px}
+.sp-setup p[role=alert]{color:#ffb5ab}
+.sp-setup a{color:white;font-size:14px}
+.sp-emblem{display:grid;place-items:center;width:66px;height:66px;background:#ffffff16;border:1px solid #fff3;border-radius:22px;color:#84edb2}
+.mp .sp-setup .sp-go{display:flex;align-items:center;justify-content:center;text-decoration:none;background:#80e8b3;color:#0b3027;min-height:50px;width:100%;border-radius:24px;padding:8px 14px;font-size:16px;font-weight:650}
+.sp-key{width:100%;border-radius:18px;border:1px solid #fff5;background:#0002;color:white;padding:14px;font-size:16px;outline:none}
+.sp-key:focus{border-color:#80e8b3}
 .ml-find{padding:0 14px}
 .ml-find input{flex:1;min-width:0;background:none;border:none;color:white;font-size:16px}
 .ml-find input[type=search]{appearance:none;-webkit-appearance:none;outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}

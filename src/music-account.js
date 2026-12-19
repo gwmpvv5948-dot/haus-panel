@@ -2,10 +2,14 @@
 export const musicSlug = 'd5369777_music_assistant'
 export const musicSetup = '/app/' + musicSlug
 
+export function linkedUser(id, user, links) {
+  return !!(id && user?.enabled && user.username && user.user_id &&
+    links.some(l => l.provider_type === 'homeassistant' &&
+      l.provider_user_id === id && l.user_id === user.user_id))
+}
+
 export function selectAccount(id, user, links, sources) {
-  if (!id || !user?.enabled || !user.username || !user.user_id ||
-      !links.some(l => l.provider_type === 'homeassistant' &&
-        l.provider_user_id === id && l.user_id === user.user_id)) return null
+  if (!linkedUser(id,user,links)) return null
   const own = sources.filter(p => p.domain === 'spotify' && p.enabled &&
     p.access?.owner === user.user_id && p.access.sharing === 'private')
   if (own.length !== 1 || !own[0].instance_id) return null
