@@ -1,47 +1,4 @@
 import { btn, icon } from './ui.js'
-const aliases = {
-  'switch.wz_tisch': 'Tisch',
-  'switch.ez_tisch': 'Tisch',
-  'light.wz_fado': 'Fado',
-  'light.glide_hexa': 'Hexa',
-  'light.carla_fado': 'Fado',
-  'light.ku_deckenlicht': 'Decke',
-  'light.ku_spots': 'Spots',
-  'light.ku_schrank': 'Schrank',
-  'light.garten_stripe': 'Stripe',
-  'light.garten_spots': 'Spots',
-  'light.garten_fado': 'Fado',
-  'light.wz_sofa_stehlampe': 'Sofa',
-  'light.wz_fernsehr': 'TV-Stripe',
-  'light.tv_fado': 'Fado TV',
-  'light.sz_fado': 'Fado',
-  'light.gartenleucht': 'Leuchte',
-  'light.carla_stripe': 'Schrank',
-  'light.alwin_stripe': 'Schrank',
-  'light.goove_stipe': 'Strip',
-  'switch.tasmota_outdoor1': 'Steckdose 1',
-  'cover.wz_fenster': 'Fenster',
-  'cover.wz_terrasse': 'Terrasse',
-  'cover.ku_fenster': 'Rollo',
-}
-const order = ['Wohnzimmer', 'Esszimmer', 'Küche', 'Garten', 'Alwin', 'Carla', 'Schlafzimmer']
-const deviceOrder = [
-  'light.wz_sofa_stehlampe',
-  'switch.wz_tisch',
-  'light.wz_fernsehr',
-  'light.tv_fado',
-  'switch.ez_tisch',
-  'light.ku_deckenlicht',
-  'light.ku_spots',
-  'light.ku_schrank',
-  'light.garten_stripe',
-  'light.garten_spots',
-  'light.garten_fado',
-  'light.gartenleucht',
-  'light.alwin_stripe',
-  'light.goove_stipe',
-  'light.glide_hexa',
-]
 function rank(list, k) {
   const i = list.indexOf(k)
   return i < 0 ? 999 : i
@@ -67,6 +24,7 @@ const shade = (m, id) => {
   return a.color_temp_kelvin > 4800 ? '#d8ecff' : a.color_temp_kelvin > 3500 ? '#fff5d9' : '#ffd27a'
 }
 export function setupLights(c, registry, devices, areas, floors, states) {
+  const { order = [], deviceOrder = [] } = c.lighting || {}
   const byId = new Map(registry.map((e) => [e.entity_id, e]))
   const dev = new Map(devices.map((d) => [d.id, d]))
   const valid = (id) => {
@@ -189,7 +147,7 @@ export function openLights(host, id) {
   for (const r of rooms) {
     const ids = [...r.lights, ...r.covers]
     const full = ids.map((k) => m.attr(k).friendly_name || m.C.names?.[k] || k.split('.')[1])
-    const short = ids.map((k, i) => aliases[k] || shortLight(full[i], r.name))
+    const short = ids.map((k, i) => m.C.lighting?.aliases?.[k] || shortLight(full[i], r.name))
     ids.forEach(
       (k, i) =>
         (names[k] = short.indexOf(short[i]) === short.lastIndexOf(short[i]) ? short[i] : full[i]),

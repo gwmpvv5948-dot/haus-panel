@@ -14,16 +14,22 @@ export default `
 .mp-back>button span{font-size:27px}
 .mp-back [role=status]{font-size:14px}
 .mp-album-list{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.mp-album-row{display:flex}
+.mp-album-row button:first-child{min-width:0;flex:1}
+.mp-album-row button:last-child{width:44px;justify-content:center;color:#87e8fa}
 .mp-album-list button{border-top:1px solid #fff2;font-size:14px}
 .mp-album-list button b{font-weight:500;white-space:normal;overflow-wrap:anywhere}
 .mp-album-list [aria-current]{color:#87e8fa}
 
 .ml-open,.ml-find,.ml-tabs button{border-radius:24px;background:#ffffff1a;border:1px solid #fff3;min-height:42px}
+dialog.glass:has(.mp.library){height:calc(100dvh - max(8px,env(safe-area-inset-top)))}
 .mp.library .mp-body{overflow:hidden;min-height:0;justify-content:start}
 .mp .ml{display:flex;flex:1;flex-direction:column;min-height:0;gap:10px;text-align:left}
 .ml-find,.ml-tabs,.ml-row,.ml-name{display:flex;align-items:center;gap:8px;flex:none}
 .ml-find{padding:0 14px}
 .ml-find input{flex:1;min-width:0;background:none;border:none;color:white;font-size:16px}
+.ml-find input[type=search]{appearance:none;-webkit-appearance:none;outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
+.keyboard-nav .ml-find:focus-within{border-color:#ffffffa8;background:#ffffff24}
 .ml-find input::placeholder{color:#fffb}
 .ml-find button,.ml-row button{min-height:44px}
 .ml-tabs{overflow-x:auto;overscroll-behavior-x:contain}
@@ -31,7 +37,7 @@ export default `
 .ml-tabs [data-action="ml:category:liked"]{width:44px;padding:0}
 .ml-tabs button{flex:none;padding:0 13px;font-size:14px}
 .ml-tabs .current{background:white;color:#21182c}
-.ml-list{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:14px}
+.ml-list{flex:1;align-content:start;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:14px}
 .ml-row{gap:0;border-bottom:1px solid #fff2;padding:6px 0}
 .ml-row button:not(.ml-name){width:39px;font-size:23px}
 .ml-name{flex:1;min-width:0;text-align:left;justify-content:start}
@@ -121,10 +127,30 @@ dialog.glass:has(.mp){inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-wid
 .mp-fold{display:flex;justify-content:space-between;padding:0 16px;min-height:44px;background:#ffffff16;border:1px solid #fff3;border-radius:22px;font-size:14px;font-weight:600}
 .mp-fold[aria-expanded=true] svg{transform:rotate(180deg)}
 .mp .mp-body[data-key=queue]{justify-content:flex-start;gap:3px}
+.mp .q-check{width:24px;height:24px;fill:#78e7bb;animation:q-appear .32s ease-out}
+.q-check path{fill:none;stroke:#122b29;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;animation:q-stroke .3s ease-out}
+@keyframes q-appear{0%{transform:scale(.5);opacity:0}65%{transform:scale(1.13)}100%{transform:scale(1);opacity:1}}
+@keyframes q-stroke{from{stroke-dashoffset:20}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.mp .q-check,.q-check path{animation:none}.mp .q-swipe>*{transition:none}}
+.q-swipe{position:relative;overflow:hidden;flex:none;border-radius:16px;touch-action:pan-y}
+.q-swipe.revealed{--slide:-96px}
+.q-swipe .mp-song,.q-swipe .q-remove{transform:translateX(var(--slide,0px));transition:transform .19s ease-out}
+.q-swipe.sliding>*{transition:none}
+.q-swipe .q-remove{position:absolute;left:100%;height:100%;width:100%;background:#c63449;font-weight:600;font-size:14px;justify-content:start;padding-left:13px;border-radius:14px}
+.q-swipe:has(.q-remove:focus-visible){--slide:-96px}
 .mp-song{display:flex;align-items:center;text-align:left;gap:12px;padding:10px;border-radius:16px}
-.mp-song>span{width:3ch;text-align:right;opacity:.8}
+.mp-song{gap:9px;margin:0;padding:7px 4px;flex:none}
+.mp-song .q-title{flex:1;min-width:0}
+.mp-song .q-title button{display:block;width:100%;text-align:left}
+.mp-song .q-title b,.mp-song .q-title small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-song .q-title small{opacity:.73;font-size:13px;margin-top:3px}
+.mp-song .q-arrows{display:flex;gap:2px;flex:none}
+.mp-song .q-arrows button{width:44px;height:44px;min-height:44px;border-radius:14px;background:#ffffff14}
+.mp-song .q-arrows button:disabled{opacity:.22}
+.mp-song .queue-art,.ml-row .queue-art{width:42px;height:42px;border-radius:10px}
+.ml-row[aria-current]{padding:7px;gap:8px}
 .mp-song>div{min-width:0;overflow-wrap:anywhere}
-.mp-song[aria-current]{background:#ffffff24;box-shadow:inset 0 0 0 1px #fff3}
+.mp-song[aria-current],.ml-row[aria-current]{position:sticky;top:0;z-index:1;background:#35324a;border-radius:16px;box-shadow:inset 0 0 0 1px #fff3}
 .mp .mp-body:has(.mp-fold){gap:8px;justify-content:space-evenly}
 .mp.music .mp-body:has(.mp-fold)>.mp-art{width:clamp(128px,calc(86dvh - 510px),240px)}
 .mp.music .mp-body:has(.mp-fav)>.mp-art{width:clamp(120px,calc(86dvh - 596px),240px)}
@@ -137,9 +163,9 @@ dialog.glass:has(.mp){inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-wid
 .mp-foot button,.mp-group,.mp-tones>*{background:#ffffff20;border:1px solid #fff5;box-shadow:inset 0 1px 1px #fff3;border-radius:22px;font-size:13px;padding:7px;min-height:39px;flex:auto;font-weight:600;overflow-wrap:anywhere}
 .mp-group{flex:none;font-weight:400;min-height:30px}
 .mp-track{text-align:left;margin:0 5px}
-.mp-track i{float:right;display:flex;gap:3px;height:24px;align-items:end;margin:6px}
-.mp-track em{background:#ffd160;width:3px;border-radius:2px;height:80%;animation:beats .6s ease infinite alternate}
-.mp-track em:nth-child(2){animation-delay:-.4s}.mp-track em:nth-child(3){animation-delay:-.2s}
+.mp-track i,.mp-song i,.ml-row i{float:right;display:flex;gap:3px;height:24px;align-items:end;margin:6px}
+:is(.mp-track,.mp-song,.ml-row) em{background:#ffd160;width:3px;border-radius:2px;height:80%;animation:beats .6s ease infinite alternate}
+:is(.mp-track,.mp-song,.ml-row) em:nth-child(2){animation-delay:-.4s}:is(.mp-track,.mp-song,.ml-row) em:nth-child(3){animation-delay:-.2s}
 @keyframes beats{to{height:22%}}
 .mp-seek{display:grid;grid-template-columns:1fr 1fr;text-align:left}
 .mp-seek small:last-child{text-align:right}
@@ -182,5 +208,5 @@ dialog.glass:has(.mp){inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-wid
 .mp-dots{position:absolute;left:50%;bottom:5px;display:flex;gap:4px}
 .mp-dots i{width:5px;height:5px;border-radius:50%;background:#fff5}
 .mp-dots .active{background:white}
-@media(prefers-reduced-motion:reduce){.mp-track em,dialog.glass:has(.mp){animation:none}.mp:before,.mp:after{transition:none}}
+@media(prefers-reduced-motion:reduce){:is(.mp-track,.mp-song,.ml-row) em,dialog.glass:has(.mp){animation:none}.mp:before,.mp:after{transition:none}}
 `

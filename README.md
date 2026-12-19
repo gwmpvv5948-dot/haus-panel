@@ -153,12 +153,23 @@ Im Direktmodus aktiviert `sensor.haus_panel_gate_direct` mit der ID des Hauptkon
 Unter **Sicherheit** im Optionsdialog legt `night_hour` den Beginn der Nacht bis 6 Uhr fest. `aliases` ordnet Raumkürzeln Namen zu, `names` benennt Sensoren per ID um und `hidden` blendet Kontakte in der Übersicht aus. Beispiel
 
 ```json
-{"night_hour":22,"aliases":{"CA":"Carla"},"names":{"binary_sensor.terrasse":"Terrasse"},"hidden":[]}
+{"night_hour":22,"aliases":{"KZ":"Kinderzimmer"},"names":{"binary_sensor.terrasse":"Terrasse"},"hidden":[]}
 ```
 
 
 ### Lokales Profil
-Das Panel liest optional `/config/www/haus-panel-profile.json`. Dateien unter `/local/` sind ohne HA-Anmeldung abrufbar. Nur unvertrauliche Einstellungen verwenden. Keine Zugangsdaten, Koordinaten oder Benutzernamen eintragen.
+Die Integration liest beim Laden optional `/config/haus-panel-private.json` und liefert die Zuordnungen über die HA-Panelkonfiguration an angemeldete Benutzer. Keine Zugangsdaten eintragen. Das Profil separat im HA-Backup sichern. Nach Änderungen die Integration neu laden und das Panel aktualisieren. Ohne diese Datei bleibt der alte, öffentlich lesbare Pfad unter `www` als Rückfall erhalten. Nach der Migration die alte Datei aus `www` entfernen.
+
+```json
+{
+  "childRooms": {"beispiel": "climate.beispiel"},
+  "queuePlayers": ["media_player.beispiel"],
+  "roomAliases": {"BE": "Beispiel"},
+  "lighting": {"aliases": {}, "order": [], "deviceOrder": []}
+}
+```
+
+Die Reihenfolge in `queuePlayers` muss mit dem Sonos-Helfer übereinstimmen. Der aktualisierte Helfer liest dieselbe private Datei. Die Zimmeransicht ersetzt keine HA-Berechtigungen.
 
 `temperatures` ordnet Bereichs-IDs Temperatursensoren zu. `speakers` enthält die zwei Media-Player in der Reihenfolge Gruppenleitung und zweiter Player. `areas` bildet die beiden Entitäten auf Bereichs-IDs ab. Bei konfiguriertem HAUS-OPS-Radioschalter kann `favorite` eine lokale Sonos-Favoriten-ID für den direkten Gruppenstart mit 8 % angeben. Die Gruppenlautstärke verschiebt beide Pegel um denselben Betrag. Die Raumansicht startet bei Übereinstimmung des Vornamens mit dem Raumnamen im persönlichen Raum, ansonsten im Wohnzimmer.
 
@@ -174,7 +185,7 @@ Für die isolierte Demo lässt sich neben `demo: true` die Option `demoMode` auf
 
 ### Hauslüftung mit HAUS-OPS
 
-Im lokalen Profil `/config/www/haus-panel-profile.json` enthält `ventilation` die Stufenrückmeldung `voltage` (number), die fünf `buttons` (input_button für 0, 80, 150, 175 und 230 V in dieser Reihenfolge) und `timer` (Timer-Helfer). Optional sind `humidity`, `humidityName`, `co2`, `filter` und `plan`. Ohne CO₂-Zuordnung verwendet der Vorschlag den höchsten steigenden Raumwert. Sensoren, Schwelle und Dauer sind in den Optionen einstellbar.
+Im lokalen Profil `/config/haus-panel-private.json` enthält `ventilation` die Stufenrückmeldung `voltage` (number), die fünf `buttons` (input_button für 0, 80, 150, 175 und 230 V in dieser Reihenfolge) und `timer` (Timer-Helfer). Optional sind `humidity`, `humidityName`, `co2`, `filter` und `plan`. Ohne CO₂-Zuordnung verwendet der Vorschlag den höchsten steigenden Raumwert. Sensoren, Schwelle und Dauer sind in den Optionen einstellbar.
 
 Das Lüfterrad im Puls und „Weitere Bereiche → Lüftung“ öffnen die zentrale Steuerung. Max bleibt aktiv, Turbo nutzt die vorhandene HAUS-OPS-Automation für Stoßlüftung und Rückkehr zur Grundstufe. Nur einen Timer wählen, der diese Automation steuert. Für laufende Timer die Wiederherstellung beim Start von Home Assistant am Helfer aktivieren. Der Ring stellt die Dauer in Fünf-Minuten-Schritten ein. Die Mitte schaltet aus oder auf Normal. Separat vorhandene Raumventilatoren bleiben unabhängig.
 

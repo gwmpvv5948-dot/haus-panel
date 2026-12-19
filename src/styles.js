@@ -1,3 +1,4 @@
+import { touchControls, editable } from './touch-controls.js'
 export default `
 :host{display:block;height:100vh;height:100dvh;max-height:100%;min-height:0;overflow:clip;color-scheme:dark;--base:#0c0b19}
 :host,*{scrollbar-width:none!important;scrollbar-color:transparent transparent!important;scrollbar-gutter:auto!important}
@@ -11,7 +12,8 @@ button,input{font:inherit;color:inherit}
 button{border:none;background:none;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:pan-y}
 button:active{opacity:.82}
 button:disabled{cursor:default}
-button,svg,.slide{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+svg,${touchControls},${touchControls} *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+${editable},[contenteditable="true"] *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 :focus-visible{outline:3px solid var(--power);outline-offset:-3px}
 dialog [tabindex="-1"][autofocus]:focus,.app:not(.keyboard-nav) dialog button:focus,dialog:focus{outline:none}
 .keyboard-nav dialog button:focus{outline:2px solid #fff;outline-offset:-3px}
@@ -100,6 +102,31 @@ nav .selected{background:#ffffff35;opacity:1}
 .routine .badge,.routine .slide i{color:#ffe7ab;background:#ffffff24}
 .routine .slide i{background:#58439b}
 .routine[data-key=routine-morning] .slide i{background:#995021}
+.pulse-rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.pulse-rooms h3{grid-column:1/-1;margin-bottom:0}
+.pulse-rooms .room-link{min-width:0;display:grid;grid-template-columns:1fr auto;gap:8px 4px;justify-items:start;text-align:left;border-radius:20px;padding:13px 14px;align-content:start}
+.room-link>svg{opacity:.55;grid-area:1/2}
+.room-link .room-symbol{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ffffff16}
+.room-link.lit .room-symbol{color:#ffdc91;background:#ffbc4924}
+.room-link .room-copy{display:grid;gap:3px;grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+.room-link .room-copy small{font-size:13px;opacity:.78;font-variant-numeric:tabular-nums}
+.pulse-rooms .personal{grid-column:1/-1;grid-template-columns:auto 1fr auto;gap:12px;padding:15px}
+.personal-room{grid-column:1/-1;border-radius:20px}
+.personal-room .personal{width:100%;background:none;border:none;box-shadow:none}
+.room-heat{display:flex;align-items:center;margin:0 12px;padding:5px 0;border-top:1px solid #ffffff24;gap:4px;font-size:15px}
+.room-heat .heat-label{flex:1}
+.room-heat .valve-opening{font-size:13px;font-variant-numeric:tabular-nums;margin-right:4px}
+.room-heat .valve-opening i{font-size:16px}
+@media(max-width:374px){.room-heat:has(.valve-opening)>svg{display:none}.room-heat{margin:0 6px;gap:2px}}
+.room-heat>svg{color:#ffcb88}
+.room-heat button{min-width:44px;height:44px;background:#ffffff14;border-radius:22px;font-size:22px}
+.room-heat button:nth-of-type(2){font-size:16px;font-weight:600;min-width:72px;background:none}
+.pulse-rooms>.personal,.pulse-rooms>.personal-room{grid-column:1/-1;background:linear-gradient(115deg,#49e1bc38,#ffffff10);border:1px solid #80f5d960}
+.personal .room-symbol{width:44px;height:44px;background:#a6f5da;color:#114839}
+.personal .room-copy{grid-column:2}
+.personal .room-copy b{font-size:18px}
+.personal>svg{grid-column:3;opacity:.85}
+.room-link:active{transform:scale(.98)}
 .attention-list{display:grid;gap:12px;min-width:0}.attention-list:empty{display:none}
 .notice.red{background-color:#92163466;--signal:#ffaaa4}
 .notice.yellow{background-color:#a669143a;--signal:#ffda80}
@@ -143,6 +170,11 @@ nav .selected{background:#ffffff35;opacity:1}
 .gate-compact .gate-head b{font-size:15.5px;font-weight:600}
 .gate-compact .gate-head small{font-size:13px;line-height:1.13}
 .gate-compact .gate-slide{width:132px;height:50px;flex:none}
+@media(max-width:440px){
+  .pulse .gate-compact .gate-slide.open{width:max(150px,calc(100% - 148px))}
+  .pulse .gate-compact:has(.gate-slide.open) .gate-head{gap:5px}
+  .pulse .gate-compact:has(.gate-slide.open) .gate-head small{font-size:12px}
+}
 .pulse .gate-compact .gate-slide span{padding-inline:46px 4px;font-size:13px;white-space:nowrap}
 .pulse .gate-compact .gate-slide.close span{padding-inline:4px 46px}
 .gate-soon{display:grid;gap:12px}
@@ -383,6 +415,5 @@ dialog:has(.water-view) .detail-body{margin-top:8px}
 .water-bars .gap{background:repeating-linear-gradient(-45deg,#fff2 0 2px,transparent 2px 6px)}
 .water-bars [aria-pressed=true] i{outline:2px solid white;outline-offset:1px}
 .water-bars [aria-pressed=true] i:not(.gap){background:#79f2cc}
-.water-view a{padding:10px;color:#b8faff;text-decoration:none}
 @media(max-height:740px){.water-view{gap:6px}.water-view .glass{padding:9px}.water-bars{height:64px}.water-graph svg{max-height:100px}}
 `

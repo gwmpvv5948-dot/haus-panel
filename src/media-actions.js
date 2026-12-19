@@ -1,3 +1,6 @@
+import { movePair, loadQueueArt, removeSong, bindQueueSwipe } from './queue-order.js'
+import { refreshQueue, queueKey } from './player-queue.js'
+import { libraryAction } from './music-library.js'
 import {
   trackKey,
   group,
@@ -101,6 +104,12 @@ async function proxyCover(host, id) {
 }
 export function syncMedia(host) {
   const m = host.m
+  const player = host.detail?.[0] === 'media' && host.detail[1]
+  if (player && !m.S.demo && host.queueTrackKey !== queueKey(m, player)) {
+    void refreshQueue(host, player)
+    if (m.S.mpTab === 'library' && m.S.library?.category === 'queue' && !m.S.library.query)
+      void libraryAction(host, 'category', 'queue')
+  }
   for (const id of speakers(m)) {
     const a = m.attr(id)
     if (
@@ -177,6 +186,7 @@ export function openPlayer(host, id) {
   S.mpTab = ''
   S.mpFavOpen = false
   S.mpTone = null
+  S.mpQueueMA = S.mpQueueMore = false
   S.mpQueue = S.demo
     ? [
         { media_title: 'Golden Hour Drive', media_artist: 'Nordlicht Kollektiv' },
@@ -198,7 +208,7 @@ export function openPlayer(host, id) {
     S.sleep[id] = Number(localStorage.getItem('haus:sleep:' + id)) || 0
   } catch {}
   const prior = S.sleep[id]
-  if (C.sleep_store)
+  if (!C.child && C.sleep_store)
     hass
       .callWS({ type: 'haus_panel/sleep' })
       .then((data) => {
@@ -206,25 +216,9 @@ export function openPlayer(host, id) {
         host.queue()
       })
       .catch(() => {})
-  if (!C.media_options?.favorites?.length) void refreshFavorites(host, id)
-  if (hass.services?.sonos?.get_queue && host.m.attr(id).media_duration)
-    hass
-      .callWS({
-        type: 'call_service',
-        domain: 'sonos',
-        service: 'get_queue',
-        service_data: { entity_id: id },
-        return_response: true,
-      })
-      .then(({ response }) => {
-        const result = response?.[id] || response
-        const rows = result?.queue || result?.items || result
-        if (host.detail?.[1] === id && Array.isArray(rows)) {
-          S.mpQueue = rows
-          host.queue()
-        }
-      })
-      .catch(() => {})
+  if (!C.child && (C.personalMusic || !C.media_options?.favorites?.length)) void refreshFavorites(host, id)
+  queueMicrotask(() => refreshQueue(host, id))
+
 }
 export function setVolumes(host, rows, value) {
   const m = host.m
@@ -264,8 +258,47 @@ export async function mediaAction(host, action, arg) {
     S.mpFavOpen = !S.mpFavOpen
     return host.queue()
   }
+  if (['remove','raise','lower'].includes(action)) {
+    const removing = action === 'remove'
+    const library = S.mpTab === 'library' && S.library?.category === 'queue' && !S.library.query
+    if ((!library && S.mpTab !== 'queue') || S.moving) return
+    const rows = library ? S.library.items : S.mpQueue
+    const index = Number(arg), shift = action === 'raise' ? -1 : 1
+    const row = rows[index], neighbor = rows[index+shift]
+    if (!row?.order || (!removing && !neighbor?.order) || (!library && index <= (S.mpQueueMA ? 0 : Number(a.queue_position)-1))) return
+    const detail = host.detail, view = S.library, tab = S.mpTab
+    S.moving = true
+    host.queue()
+    let moved = false
+    try {
+      if (removing) await removeSong(host.hass,row)
+      else await movePair(host.hass,row,neighbor,shift)
+      moved = true
+    } catch {}
+    try {
+      if (host.m !== m || host.detail !== detail || tab !== S.mpTab || S.library !== view) return
+      if (library) {
+        await libraryAction(host,'refreshQueue')
+        void refreshQueue(host,id)
+      }
+      else await refreshQueue(host,id)
+      if (host.m !== m || host.detail !== detail || S.mpTab !== tab) return
+      const fresh = library ? S.library?.items : S.mpQueue
+      const after = fresh?.[index+shift]?.order
+      if (!moved || (removing ? !fresh || (row.order.item && fresh.some(r=>r.order?.item === row.order.item)) :
+          !after || (row.order.item && row.order.item !== after.item)))
+        host.toast('Titel bereits vorgeladen oder Liste geändert. Bitte erneut prüfen.')
+    } finally {
+      S.moving = false
+      if (host.m === m) host.queue()
+    }
+    return
+  }
+  if (action === 'moreQueue') return refreshQueue(host, id, true)
+
   if (['mix', 'queue', 'sleep', 'back'].includes(action)) {
     S.mpTab = action === 'back' ? '' : action
+    if (action === 'queue') void refreshQueue(host, id)
     S.mpTone = null
     return host.queue()
   }
@@ -382,6 +415,26 @@ export async function mediaAction(host, action, arg) {
   const all = speakers(m).filter((k) => C.players[k].sonos && !m.missing(k))
   if (action === 'join' && !all.includes(arg)) return
   const remove = action === 'solo' ? ids.filter((k) => k !== id) : ids.includes(arg) ? [arg] : []
+  const detail = host.detail
+  const handoff = action === 'join' && arg === ids[0] && ids.length > 1
+  const remaining = ids.slice(1)
+  function followGroup() {
+    if (host.m !== m || host.detail !== detail || S.mpTab !== 'mix') return true
+    const online = remaining.filter(k => !m.missing(k))
+    const next = online.find(k => {
+      const members = group(m, k)
+      return members[0] === k && !members.includes(arg) && online.every(n => members.includes(n))
+    })
+    if (!next) return false
+    host.mpRoom = null
+    host.detail = ['media', next]
+    openPlayer(host, next)
+    S.mpTab = 'mix'
+    S.mpId = next
+    host.queue()
+    return true
+  }
+  if (handoff && host.mpPending?.has(arg + 'unjoin')) return
   const add =
     action === 'all'
       ? all.filter((k) => !ids.includes(k))
@@ -396,19 +449,35 @@ export async function mediaAction(host, action, arg) {
         : remove.includes(k)
           ? [k]
           : group(m, k).filter((n) => !add.includes(n))
+    if (handoff) {
+      for (const k of remaining) {
+        m.entity(k).state = m.state(arg)
+        for (const [key, value] of Object.entries(m.attr(arg)))
+          if (key.startsWith('media_') || key === 'entity_picture') m.attr(k)[key] = value
+      }
+      m.entity(arg).state = 'idle'
+      followGroup()
+    }
     return host.queue()
   }
   if (add.length)
     return run('join', { group_members: add }, () => add.every((k) => group(m, id).includes(k)))
+  // Sonos transfers the queue itself. Wait for HA to report the new coordinator.
+  if (handoff)
+    return send(host, arg, 'unjoin', {}, () => group(m, arg).length === 1 && followGroup())
   for (const k of remove) await send(host, k, 'unjoin', {}, () => group(m, k).length === 1)
 }
 export function bindPlayer(host, signal) {
   const root = host.shadowRoot
   const on = (key, fn, capture = false) => root.addEventListener(key, fn, { signal, capture })
+  on('scroll', e => {
+    if (e.target.matches?.('.ml-list,.mp-body[data-key=queue]')) loadQueueArt(host)
+  }, true)
+  bindQueueSwipe(host,on)
   let start, drag
   on('pointerdown', (e) => {
     const target = e.target.closest('.mp-mini,.mp')
-    if (!target || e.target.closest('input,.mp-fav,.mp-faders,.ml,.mp-back')) return
+    if (!target || e.target.closest('input,.mp-fav,.mp-faders,.ml,.mp-back,.q-swipe')) return
     start = { target, x: e.clientX, y: e.clientY }
   })
   on('pointerup', (e) => {
@@ -428,7 +497,7 @@ export function bindPlayer(host, signal) {
   on(
     'click',
     (e) => {
-      if (Date.now() - host.mpSwipe < 300 && e.target.closest('.mp,.mp-mini'))
+      if (Date.now() - host.mpSwipe < 300 && e.target.closest('.mp,.mp-mini') && !e.target.closest('.q-remove'))
         e.stopImmediatePropagation()
     },
     true,

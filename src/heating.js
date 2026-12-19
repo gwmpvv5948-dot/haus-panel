@@ -16,12 +16,11 @@ const ok = (s) =>
 const roomIcons = {
   wohnzimmer: 'sofa-outline',
   arbeitszimmer: 'desktop-classic',
-  alwin: 'human-child',
-  carla: 'human-child',
   schlafzimmer: 'bed-outline',
   flur: 'door',
 }
-const roomIcon = (r) =>
+const roomIcon = (r, childRooms) =>
+  (Object.hasOwn(childRooms || {}, r.roomId) && 'human-child') ||
   roomIcons[String(r.roomId || '').toLowerCase()] ||
   roomIcons[String(r.name || '').toLowerCase()] ||
   'home-outline'
@@ -121,20 +120,7 @@ export function roomOverview(states, now = Date.now()) {
         [c.radiators, c.heat_pump].filter(Boolean).some((id) => !ok(states[id]))
       const roomRadiators = devices.filter((d) => d.kind === 'radiator')
       const valve = states[c.radiators]?.attributes?.valve_open_percent
-      const openings = roomRadiators.flatMap((d) => {
-        const opening =
-          d.valveClosing === null
-            ? roomRadiators.length === 1 && ok(states[c.radiators])
-              ? valve
-              : null
-            : 100 - d.valveClosing
-        return d.available &&
-          Number.isFinite(opening) &&
-          opening >= 0 &&
-          opening <= 100
-          ? [{ name: d.name, value: opening }]
-          : []
-      })
+      const openings = radiatorOpenings(roomRadiators, states[c.radiators], valve)
       const powerState = states[c.power_sensor]
       const watts = ok(powerState) ? powerWatts(powerState) : null
       const pumpRunning =
@@ -278,6 +264,35 @@ function climateGauge(watts) {
   const angle = (Math.min(1500, Math.max(0, watts)) / 1500) * 180
   return `<svg class="room-climate-gauge" viewBox="0 0 16 12" aria-hidden="true"><path d="M2 9a6 6 0 0 1 12 0" fill="none" stroke="currentColor" stroke-opacity=".45"/><path d="M8 9H3" transform="rotate(${angle} 8 9)" stroke="currentColor" stroke-linecap="round"/></svg>${num(watts, 0)} W`
 }
+function radiatorOpenings(roomRadiators, controller, valve = controller?.attributes?.valve_open_percent) {
+  return roomRadiators.flatMap((d) => {
+    const opening =
+      d.valveClosing === null
+        ? roomRadiators.length === 1 && ok(controller)
+          ? valve
+          : null
+        : 100 - d.valveClosing
+    return d.available &&
+      Number.isFinite(opening) &&
+      opening >= 0 &&
+      opening <= 100
+      ? [{ name: d.name, value: opening }]
+      : []
+  })
+}
+
+export function monitorValves(monitored, controller) {
+  for (const id of underlying(controller)) {
+    monitored.add(id)
+    monitored.add(`number.${id.slice('climate.'.length)}_valve_closing_degree`)
+  }
+}
+
+export function roomValves(states, radiators) {
+  const devices = equipmentStatus(states, { radiators }).filter(d => d.kind === 'radiator')
+  return valveIndicators(radiatorOpenings(devices, states[radiators]))
+}
+
 function valveIndicators(openings) {
   return openings
     .map(
@@ -333,13 +348,16 @@ export function heatingHTML(host, now = Date.now()) {
   if (host.m.S.demo || !host.hass?.states) return ''
   const rooms = roomOverview(host.hass.states, now)
   if (!rooms.length) return ''
+  const child = host.m.C?.child
+  const own = child && host.m.C.rooms.find(r => r.id === child.own)
+  if (child) rooms.sort((a,b) => Number(b.roomId === child.own) - Number(a.roomId === child.own))
   const zone = host.hass.config?.time_zone || 'Europe/Berlin'
   const quick = (host.heating ??= {
     drafts: new Map(),
     busy: new Set(),
     errors: new Map(),
   })
-  quick.enabled = host.hass.user?.is_admin && host.m.S.online !== false
+  quick.enabled = !child && host.hass.user?.is_admin && host.m.S.online !== false
   return `<div class="heat-grid">${rooms
     .map((r) => {
       const draft = quick.drafts?.get(r.id)
@@ -348,7 +366,7 @@ export function heatingHTML(host, now = Date.now()) {
         r.rank !== 0 &&
         Number.isFinite(r.target) &&
         (r.config.heat_pump || r.config.radiators)
-      const controls = canEdit
+      let controls = canEdit
         ? quickControls(
             r,
             draft,
@@ -358,14 +376,23 @@ export function heatingHTML(host, now = Date.now()) {
             quick.errors?.get(r.id),
           )
         : null
+      if (own?.climate && r.roomId === own.id && r.config.radiators === own.climate &&
+          child.allowed.has(own.climate) && host.m.S.online && r.rank !== 0 && !host.m.missing(own.climate)) {
+        const id = own.climate
+        const target = host.m.attr(id).temperature
+        if (Number.isFinite(target)) controls = {
+          target: `<div class="room-quick-target"><span>Soll</span><button data-action="minus:${id}" aria-label="Temperatur senken">−</button><b>${num(target)}°</b><button data-action="plus:${id}" aria-label="Temperatur erhöhen">+</button></div>`,
+          details: '',
+        }
+      }
       const manual = r.override?.until * 1000 > now
-      return `<article class="room-tile ${draft && controls ? 'quick-editing' : ''} ${r.rank === 0 ? 'offline' : r.rank === 1 ? 'warning' : r.status === 'Heizt' ? 'heating' : r.status === 'Absenkung' ? 'eco' : ''}" data-key="${esc(r.id)}" data-quick-room="${esc(r.id)}" data-quick-target="${esc(r.target)}"><header><h2><ha-icon class="room-name-icon" icon="mdi:${roomIcon(r)}" aria-hidden="true"></ha-icon>${esc(r.name)}</h2><span class="room-chip${manual ? ' manual' : r.status === 'Hält' ? ' holding' : ''}"><ha-icon icon="mdi:${r.rank === 0 ? 'alert-circle-outline' : r.rank === 1 ? 'window-open-variant' : r.status === 'Heizt' ? 'radiator' : 'thermometer'}"></ha-icon>${manual ? 'Manuell' : r.status}</span></header><div class="room-temp"><strong>${num(r.temp)}°</strong>${controls?.target ?? (r.mode === 'Temperaturanzeige' ? '<small>Nur Anzeige</small>' : Number.isFinite(r.target) ? `<span>Ziel ${num(r.target)}°</span>` : '')}</div>${spark(r, now)}${controls?.details ?? ''}<p>${esc(r.context)}</p><small class="room-equipment">${r.hasClimate ? `<span class="room-climate">Klima${climateGauge(r.watts)}</span>` : ''}${r.hasClimate && r.radiatorCount ? ' · ' : ''}${r.radiatorCount ? `<span>${r.radiatorCount} Heizkörper</span>` : ''}${valveIndicators(r.openings)}</small>${r.wallHeater ? `<small>Wandheizung · ${r.wallHeater.mode}${Number.isFinite(r.wallHeater.watts) ? ` · ${num(r.wallHeater.watts, 0)} W` : ''}</small>` : ''}</article>`
+      return `<article class="room-tile ${draft && controls ? 'quick-editing' : ''} ${r.rank === 0 ? 'offline' : r.rank === 1 ? 'warning' : r.status === 'Heizt' ? 'heating' : r.status === 'Absenkung' ? 'eco' : ''}" data-key="${esc(r.id)}" data-quick-room="${esc(r.id)}" data-quick-target="${esc(r.target)}"><header><h2><ha-icon class="room-name-icon" icon="mdi:${roomIcon(r, host.m.C?.childRooms)}" aria-hidden="true"></ha-icon>${esc(r.name)}</h2><span class="room-chip${manual ? ' manual' : r.status === 'Hält' ? ' holding' : ''}"><ha-icon icon="mdi:${r.rank === 0 ? 'alert-circle-outline' : r.rank === 1 ? 'window-open-variant' : r.status === 'Heizt' ? 'radiator' : 'thermometer'}"></ha-icon>${manual ? 'Manuell' : r.status}</span></header><div class="room-temp"><strong>${num(r.temp)}°</strong>${controls?.target ?? (r.mode === 'Temperaturanzeige' ? '<small>Nur Anzeige</small>' : Number.isFinite(r.target) ? `<span>Ziel ${num(r.target)}°</span>` : '')}</div>${spark(r, now)}${controls?.details ?? ''}<p>${esc(r.context)}</p><small class="room-equipment">${r.hasClimate ? `<span class="room-climate">Klima${climateGauge(r.watts)}</span>` : ''}${r.hasClimate && r.radiatorCount ? ' · ' : ''}${r.radiatorCount ? `<span>${r.radiatorCount} Heizkörper</span>` : ''}${valveIndicators(r.openings)}</small>${r.wallHeater ? `<small>Wandheizung · ${r.wallHeater.mode}${Number.isFinite(r.wallHeater.watts) ? ` · ${num(r.wallHeater.watts, 0)} W` : ''}</small>` : ''}</article>`
     })
     .join('')}</div>`
 }
 export async function changeRoomTarget(host, button) {
   const quick = host.heating
-  if (!quick?.enabled || !host.hass.user?.is_admin || button.disabled) return
+  if (host.m?.C?.child || !quick?.enabled || !host.hass.user?.is_admin || button.disabled) return
   const tile = button.closest('[data-quick-room]')
   const entry = tile.dataset.quickRoom,
     action = button.dataset.quick

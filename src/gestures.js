@@ -1,3 +1,4 @@
+import { protectControls } from './touch-controls.js'
 import { dismissHabit } from './gate-history.js'
 import { gateCommand } from './garage.js'
 export function bindGestures(root, host, signal) {
@@ -170,9 +171,7 @@ export function bindGestures(root, host, signal) {
       )
         cancel()
     })
-  listen('contextmenu', (e) => {
-    if (e.target.closest('[data-id]')) e.preventDefault()
-  })
+  protectControls(root, signal)
   listen('keydown', (e) => {
     const el = e.target,
       id = el.dataset.id || el.dataset.dial

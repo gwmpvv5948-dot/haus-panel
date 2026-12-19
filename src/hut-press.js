@@ -1,3 +1,7 @@
+import { figure } from './hut-scenes.js'
+import { mountRig } from './hut-rig.js'
+import { neutral } from './hut-motion.js'
+import { flick } from './hut-toss.js'
 // SVG artwork stays static. Its full-size HTML planes carry the animation.
 const plane = (name, art) => `<div class="reaction ${name}"><svg aria-hidden="true" viewBox="-10 -10 140 140" fill="#24203A" stroke-linecap="round" stroke-linejoin="round">${art}</svg></div>`
 const line = (d, width = 3.8) => `<path d="${d}" fill="none" stroke="#24203A" stroke-width="${width}"/>`
@@ -106,22 +110,146 @@ export function bindPress(hut, signal) {
   const button = hut.closest('button')
   if (!button) return
   let stage, pointer, hold, release, finish, swiped = false
-  let stroke
-  button.addEventListener('pointerdown', e => {
-    if (e.isPrimary && e.button === 0 && button.closest('[data-life]')) stroke = e
-  }, { signal })
-  button.addEventListener('pointerup', e => {
-    if (!stroke || stroke.pointerId !== e.pointerId) return
-    const dx = Math.abs(stroke.clientX - e.clientX)
-    const dy = Math.abs(stroke.clientY - e.clientY)
-    stroke = null
-    if (dx >= 24 && dx > 1.5 * dy && button.closest('[data-life]')) {
-      swiped = true
-      hut.dispatchEvent(new CustomEvent('hut-pet', { bubbles: true, composed: true }))
+  let stroke, decision, grabTimer, grabbed, frame
+  function grab() {
+    if (!stroke || grabbed || stroke.distance>=12 || Number.isFinite(stroke.lastPet) ||
+        !button.closest('[data-touch]') || !hut.closest('.hut') || !hut.full ||
+        hut.paused || hut.mood==='alarm' || hut.mood==='nacht') return
+    hut.endFall?.()
+    hut.endThought?.()
+    hut.endWelcome?.()
+    grabbed=document.createElement('div')
+    grabbed.className='fallen grabbed'
+    grabbed.setAttribute('aria-hidden','true')
+    grabbed.innerHTML=figure('fein','huepfen')
+    hut.shadowRoot.append(grabbed)
+    const draw=mountRig(grabbed)
+    const at=performance.now()
+    function kick(now) {
+      if (!hut.full || hut.paused || !button.closest('[data-touch]') ||
+          hut.mood==='alarm' || hut.mood==='nacht') return cancelStroke()
+      const t=(now-at)/1000
+      const wave=Math.sin(23*t+.45*Math.sin(9*t))
+      const feet=Math.cos(29*t)
+      draw({...neutral,pupil:54,gazeY:-64,gazeX:36*Math.sin(11*t),
+        leftBrow:100,rightBrow:100,smile:0,width:43,open:94+6*feet,
+        leftArm:93+53*wave,rightArm:93-53*wave,
+        leftElbow:27+21*feet,rightElbow:27-21*feet,
+        leftHand:45*feet,rightHand:-45*feet,feet:6*feet,
+        tilt:5*wave,roof:-4*wave,lift:4+2*feet,stretch:3+2*wave})
+      frame=requestAnimationFrame(kick)
     }
+    kick(at)
+  }
+  function cancelStroke() {
+    if(stroke?.drag) hut.style.removeProperty('translate')
+    clearTimeout(grabTimer)
+    if(grabbed) cancelAnimationFrame(frame)
+    grabbed?.remove()
+    grabbed=null
+    clearTimeout(decision)
+    stroke = null
+  }
+  function react(action, gesture) {
+    if (!button.closest('[data-touch]')) return cancelStroke()
+    swiped = true
+    hut.dispatchEvent(new CustomEvent('hut-pet', { detail: {action,gesture}, bubbles: true, composed: true }))
+  }
+  function petAlongPath() {
+    if (!stroke || stroke.drag || stroke.distance < 20) return
+    const now = performance.now()
+    if (now - stroke.lastFeedback < 1450) return
+    stroke.distance = 0
+    stroke.lastFeedback = now
+    if (now - stroke.lastPet >= 15000) {
+      stroke.lastPet = now
+      react('hutPet')
+    } else if (button.closest('[data-touch]')) {
+      hut.dispatchEvent(new CustomEvent('hut-stroking', { bubbles:true, composed:true }))
+    }
+  }
+  button.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || !button.closest('[data-touch]')) return
+    cancelStroke()
+    stroke = {start:e, last:e, distance:0, lastPet:-Infinity, lastFeedback:-Infinity}
+    if (button.hasPointerCapture?.(e.pointerId) === false && e.isTrusted)
+      button.setPointerCapture(e.pointerId)
+    // Reserve the first instant for a quick flick, then respond without waiting for lift.
+    decision = setTimeout(petAlongPath, 240)
+    grabTimer=setTimeout(grab,400)
   }, { signal })
-  for (const type of ['pointercancel', 'pointerleave'])
-    button.addEventListener(type, () => { stroke = null }, { signal })
+  function track(e) {
+    if (!stroke || stroke.start.pointerId !== e.pointerId) return
+    if (!button.closest('[data-touch]')) return cancelStroke()
+    const {last,start} = stroke
+    const elapsed=e.timeStamp-start.timeStamp
+    const dx=e.clientX-start.clientX, dy=e.clientY-start.clientY
+    if(!stroke.drag && elapsed>=400 && stroke.distance<12 && Math.hypot(dx,dy)>=12 &&
+        hut.full && hut.closest('.hut') && hut.mood!=='alarm' && hut.mood!=='nacht'){
+      grab()
+      if(!grabbed) return cancelStroke()
+      const box=hut.closest('.hut').getBoundingClientRect()
+      const rect=hut.getBoundingClientRect()
+      const r=box.width/2
+      if(r) stroke.drag={r,limit:r-Math.min(.78*r,rect.width*.48),cy:rect.top+rect.height/2-box.top-box.height/2,
+        samples:[{clientX:last.clientX,clientY:last.clientY,timeStamp:Math.max(last.timeStamp,e.timeStamp-65)}]}
+    }
+    if(stroke.drag){
+      swiped=true
+      const d=stroke.drag
+      const k=Math.min(1,d.limit/Math.hypot(dx,dy+d.cy))
+      d.x=dx*k
+      d.y=(dy+d.cy)*k-d.cy
+      hut.style.translate=d.x+'px '+d.y+'px'
+      const samples=d.samples
+      samples.push(e)
+      while(samples.length>2 && e.timeStamp-samples[0].timeStamp>110) samples.shift()
+      stroke.last=e
+      return
+    }
+    if(grabbed) return
+    const step = Math.hypot(e.clientX-last.clientX, e.clientY-last.clientY)
+    if (step >= 3) {
+      stroke.distance += step
+      stroke.last = e
+    }
+    if (stroke.distance >= 20) swiped = true
+    if (e.timeStamp - start.timeStamp >= 230) petAlongPath()
+  }
+  button.addEventListener('pointermove', track, { signal })
+  button.addEventListener('pointerup', e => {
+    if (!stroke || stroke.start.pointerId !== e.pointerId) return
+    track(e)
+    if (!stroke) return
+    if(stroke.drag){
+      const {x,y,r,samples}=stroke.drag
+      const first=samples[0]
+      const dx=e.clientX-first.clientX, dy=e.clientY-first.clientY
+      const len=Math.hypot(dx,dy)
+      const speed=len/Math.max(32,e.timeStamp-first.timeStamp)
+      cancelStroke()
+      if(speed>=.22 && len>=9){
+        react('hutPush',{x:dx/len,y:dy/len,power:Math.min(1,speed/1.6),fromX:x/r,fromY:y/r})
+      }else hut.animate([{translate:x+'px '+y+'px'},{translate:'0px 0px'}],{duration:240,easing:'ease-out'})
+      return
+    }
+    const {start,distance,lastPet} = stroke
+    const dx = e.clientX - start.clientX
+    const dy = e.clientY - start.clientY
+    const ms = e.timeStamp - start.timeStamp
+    if(grabbed) swiped=true
+    cancelStroke()
+    if (Number.isFinite(lastPet)) return
+    const gesture = flick(dx,dy,ms,distance)
+    if (gesture) react('hutPush',gesture)
+    else if (distance >= 20) react('hutPet')
+    else if (ms >= 1000 && distance < 12) react('hutPress')
+  }, { signal })
+  for (const type of ['pointercancel', 'pointerleave', 'lostpointercapture'])
+    button.addEventListener(type, e => {
+      if (stroke?.start.pointerId === e.pointerId) cancelStroke()
+    }, { signal })
+  signal.addEventListener('abort',cancelStroke,{once:true})
   function feedback(up) {
     if (hut.hasAttribute('vibration')) {
       if (navigator.vibrate) navigator.vibrate(up ? 5 : 8)
@@ -197,8 +325,8 @@ export function bindPress(hut, signal) {
     }
   }, { signal, capture: true })
   button.addEventListener('contextmenu', e => {
-    if (hut.hasAttribute('squish')) e.preventDefault()
+    if (hut.hasAttribute('squish') || button.hasAttribute('data-touch')) e.preventDefault()
   }, { signal })
   signal.addEventListener('abort', reset, { once: true })
-  return reset
+  return () => { cancelStroke(); reset() }
 }

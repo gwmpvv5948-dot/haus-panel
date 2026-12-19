@@ -14,6 +14,7 @@ const volume = (m, id, liters = false) => {
   if (['m³', 'm3'].includes(unit)) return liters ? n * 1000 : n
   return NaN
 }
+export const waterToday = m => volume(m, today, true)
 export function daysFor(date) {
   return Array.from({ length: 14 }, (_, i) =>
     new Date(Date.parse(date + 'T12:00Z') + (i - 13) * 86400000).toISOString().slice(0, 10),
@@ -25,7 +26,7 @@ export function waterData(m, zone, now = Date.now()) {
   const a = m.attr(today),
     f = m.attr(forecast)
   const stamp = Date.parse(a.last_meter_at)
-  const liters = volume(m, today, true)
+  const liters = waterToday(m)
   const meter = value(a.last_meter_m3)
   const points = (Array.isArray(a.today_points) ? a.today_points : [])
     .filter(
@@ -108,6 +109,5 @@ export function waterHTML(host) {
  <div class="glass water-graph"><div class="row"><b>Letzte 14 Tage</b><small aria-live="polite">${date(index)} · ${Number.isFinite(d.daily[index]) ? fmt(d.daily[index], 0, 'L') : 'Kein Wert'}</small></div>
  <div class="water-bars">${d.daily.map((n, i) => `<button data-action="waterDay:${i}" aria-pressed="${index === i}" aria-label="${date(i)} ${Number.isFinite(n) ? fmt(n, 0, 'L') : 'kein Wert'}"><i class="${Number.isFinite(n) ? '' : 'gap'}" style="height:${Number.isFinite(n) ? Math.max(2, (n / peak) * 100) : 100}%"></i></button>`).join('')}</div>
  <div class="row"><small>${date(0)}</small><small>${d.daily.every(Number.isFinite) ? 'Liter pro Tag' : 'Schraffiert · kein Wert'}</small><small>Heute</small></div></div>
- ${S.demo ? '' : '<a href="/wassermanager">Wassermanager öffnen ›</a>'}
  </section>`
 }

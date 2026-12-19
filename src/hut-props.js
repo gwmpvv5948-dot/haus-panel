@@ -37,8 +37,67 @@ const CLIP = function (id) {
 }
 const GLASSES =
   '<rect x="33" y="66" width="26" height="15" rx="6" fill="#1E1B2E"/><rect x="61" y="66" width="26" height="15" rx="6" fill="#1E1B2E"/><path d="M59 71h2M33 70L25 66M87 70L95 66" stroke="#1E1B2E" stroke-width="2.4" stroke-linecap="round"/><path class="shine" d="M39 78L46 69M67 78L74 69" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>'
-const PANEL =
-  '<g style="transform-origin:center" transform="rotate(-40)"><rect x="27" y="36" width="18" height="7" rx="1.5" fill="#3A4C8C"/><path d="M33 36v7M39 36v7" stroke="#6C82D0" stroke-width="1"/></g><path class="spark" d="M24 22l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" fill="#FFF3B0"/>'
+// Each row follows the roof projection independently of its bounce.
+export function tileTransform(row,profile) {
+  const side=Math.abs(profile)
+  const width=9*(row+1)
+  const scale=1+side*((19+3*row)/width-1)
+  return `matrix(${scale} 0 0 ${1-.25*side} ${60-3*profile} ${23+8*row+side*(3-2*row)})`
+}
+// Wrap the texture around the roof. Each quarter turn carries the visible
+// curls halfway across their row. Taper the cells at the silhouette.
+export function curlProjection(row,index,yaw) {
+  const count=row+1
+  const offset=index-row/2+yaw*count/2
+  const cycle=2*count
+  const x=offset-cycle*Math.floor(offset/cycle+.5)
+  const width=Math.max(0,Math.min(1,(count+1)/2-Math.abs(x)))
+  const center=Math.sign(x)*Math.min(Math.abs(x),(count-width)/2)
+  return [18*center,width]
+}
+const lockPath='M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5'
+export const roofTiles = `<g class="roof-tiles" opacity=".42" fill="none">${[0,1,2,3].map(row=>{
+  const locks=Array.from({length:row+1},(_,i)=>{
+    const x=18*i-9*row
+    const direction=(i+row)%2 ? 1 : -1
+    return `<g style="transform-box:view-box;transform-origin:0 0" transform="translate(${x} 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-${direction>0?'right':'left'},none)">
+        <g class="wind-lock" style="--lag:-${row*107+i*83}ms">
+        <path d="${lockPath}" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="${lockPath}" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g>`
+  })
+  return `<g style="transform-box:view-box;transform-origin:0 0" transform="${tileTransform(row,0)}">
+    <g class="curl-row" style="transform-box:view-box;transform-origin:0 0">${locks.join('')}</g>
+  </g>`
+}).reverse().join('')}</g>`
+
+// Keep the panel inside the roof group so it inherits every roof motion.
+// The long axis always points from eave to ridge, straight up in profile.
+// Keep the offset of the side roof separate from its slope.
+export function solarTransform(facing, profile) {
+  const near=Math.max(0,profile)
+  const far=Math.max(0,-profile)
+  const visible=Math.max(0,1-3*far)
+  if(!visible) return 'scale(0)'
+  const sign=Math.sign(facing)
+  const run=46*facing+sign*11*far-3*near
+  const rise=38-11*Math.abs(profile)
+  const x=60-46*facing-sign*33*far+25*run/60
+  const y=60-5*Math.abs(profile)-(25+5*near)*rise/60
+  const angle=Math.atan2(-rise,run+3*near)
+  const scale=1-.06*near
+  const a=scale*Math.cos(angle), b=scale*Math.sin(angle)
+  return `matrix(${a} ${b} ${-b*visible} ${a*visible} ${x} ${y})`
+}
+export const solarPanel = `<g class="hut-solar" style="transform-box:view-box;transform-origin:0 0" transform="${solarTransform(1,0)}">
+  <rect x="-15" y="-6" width="30" height="13" rx="2" fill="#204866"/>
+  <rect x="-15" y="-7" width="30" height="12" rx="1.8" fill="#284685" stroke="#C1E8FF" stroke-width="1.3"/>
+  <path d="M-14 -1H14M-7.5 -6V4M0 -6V4M7.5 -6V4" stroke="#8AC7FA" stroke-width=".95" fill="none"/>
+
+</g>`
+const SPARK =
+  '<path class="spark" d="M24 22l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" fill="#FFF3B0"/>'
 const SUN =
   '<g class="sunr"><path d="M104 -6v-5M104 18v5M92 6h-5M116 6h5M95.5 -2.5l-3.5-3.5M112.5 14.5l3.5 3.5M95.5 14.5l-3.5 3.5M112.5 -2.5l3.5-3.5" stroke="#FFC94A" stroke-width="2.4" stroke-linecap="round"/></g><circle cx="104" cy="6" r="7" fill="#FFC94A"/>'
 const SMOKE3 =
@@ -160,7 +219,7 @@ const HEARTS = [
   })
   .join('')
 export const props = {
-  sonne: { outer: 'chill', roof: PANEL, face: GLASSES, front: SUN },
+  sonne: { outer: 'chill', roof: SPARK, face: GLASSES, front: SUN },
   kalt: { outer: 'shiver', chim: SMOKE3, roof: BEANIE, face: SCARF, front: SNOW },
   regen: { behind: UMB, front: RAIN },
   paket: { outer: 'hopE', front: BOX },

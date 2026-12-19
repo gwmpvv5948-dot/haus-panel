@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { content, position, average, shift, palette, players, group, limit } from '../src/media.js'
-import { mediaAction, openPlayer } from '../src/media-actions.js'
+import { mediaAction, openPlayer, syncMedia } from '../src/media-actions.js'
 import { mediaView, mini } from '../src/media-view.js'
 import { model } from '../src/model.js'
 import { demo } from '../src/demo.js'
@@ -231,4 +231,84 @@ test('Puls shows playing groups first and preserves swipes until playback change
   m.entity(kitchen).state = m.entity(dining).state = 'paused'
   m.entity(living).state = 'playing'
   assert.ok(mini(m).includes('data-action="media:' + living + '"'))
+})
+test('speaker mixer remains open across room grouping, removal and temporary unavailability', async () => {
+  const { host, m, ids: [leader, member, third] } = fixture()
+  host.mpRoom = leader
+  await mediaAction(host, 'mix')
+  await mediaAction(host, 'join', third)
+  assert.match(mediaView(host, leader), /mp-faders/)
+  await mediaAction(host, 'join', member)
+  const html = mediaView(host, leader)
+  assert.match(html, /mp-faders/)
+  assert.doesNotMatch(html, /mp:detach/)
+  assert.deepEqual(group(m, leader), [leader, third])
+  await mediaAction(host, 'join', third)
+  assert.deepEqual(group(m, leader), [leader])
+  assert.match(mediaView(host, leader), /mp-faders/)
+  m.entity(leader).state = 'unavailable'
+  assert.match(mediaView(host, leader), /mp-faders/)
+  assert.equal(m.S.mpTab, 'mix')
+})
+test('removing the coordinator keeps playback and the mixer on the remaining speaker', async () => {
+  const { host, m, ids: [leader, member] } = fixture()
+  m.entity(leader).state = 'playing'
+  host.mpRoom = leader
+  await mediaAction(host, 'mix')
+  await mediaAction(host, 'join', leader)
+  assert.deepEqual(host.detail, ['media', member])
+  assert.equal(host.mpRoom, null)
+  assert.equal(m.state(member), 'playing')
+  assert.equal(m.state(leader), 'idle')
+  assert.match(mediaView(host, member), /mp-faders/)
+  assert.ok(mini(m).includes('data-action="media:' + member + '"'))
+})
+test('waits for the Sonos elected coordinator after delayed group updates', async () => {
+  const { host, m, ids: [leader, member, third] } = fixture()
+  await mediaAction(host, 'mix')
+  await mediaAction(host, 'join', third)
+  m.S.demo = false
+  const calls = []
+  host.hass = {
+    async callService(...args) { calls.push(args) },
+    async callWS() { return {} },
+  }
+  await mediaAction(host, 'join', leader)
+  m.attr(leader).group_members = [leader]
+  syncMedia(host)
+  assert.equal(host.detail[1], leader)
+  m.attr(third).group_members = m.attr(member).group_members = [third, member]
+  syncMedia(host)
+  assert.equal(host.detail[1], third)
+  assert.equal(m.S.mpTab, 'mix')
+  assert.deepEqual(calls, [['media_player', 'unjoin', { entity_id: leader }]])
+  assert.equal(host.mpPending.size, 0)
+})
+
+test('album back adds just the selected song next and stays open', async () => {
+  const { albumAction, flipCover } = await import('../src/album-flip.js')
+  const { host, m, ids: [id] } = fixture()
+  m.C.players[id].music = { entity: 'media_player.ma' }
+  m.attr(id).media_album_name = 'Album'
+  m.S.albumFlip = { id, key: 'Album', open: true, album: {uri: 'album/1'},
+    tracks: [{title: 'Song', media_content_id: 'track/1'}] }
+  const calls = []
+  host.hass = { async callService(...args) { calls.push(args) } }
+  assert.match(flipCover(m, id, 'cover'), /album:next:0/)
+  await albumAction(host, 'next', '0')
+  assert.deepEqual(calls, [['music_assistant', 'play_media', {
+    entity_id: 'media_player.ma', media_id: 'track/1', enqueue: 'next',
+  }]])
+  assert.equal(m.S.albumFlip.open, true)
+  assert.match(flipCover(m, id, 'cover'), /Spielt als Nächstes/)
+})
+test('player queue hides played tracks and animates the active song', async () => {
+  const { host, m, ids: [id] } = fixture()
+  m.entity(id).state = 'playing'
+  Object.assign(m.attr(id), {media_title: 'Jetzt', queue_position: 2})
+  m.S.mpQueue = ['Vorbei', 'Jetzt', 'Danach']
+  await mediaAction(host, 'queue')
+  const html = mediaView(host, id)
+  assert.match(html, /aria-current="true".*Jetzt.*<em>.*Danach/s)
+  assert.doesNotMatch(html, /Vorbei/)
 })

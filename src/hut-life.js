@@ -1,6 +1,7 @@
+import { temper } from './hut-temper.js'
 const activities = {
   pfeifen: 'Pfeift ein Lied', kraftsport: 'Macht Sport', tanzen: 'Tanzt',
-  ruhen: 'Ruht sich aus', kuscheln: 'Genießt die Streicheleinheiten', traeumen: 'Träumt',
+  ruhen: 'Ruht sich aus', traeumen: 'Träumt',
 }
 const needs = {
   joy: 'Zufriedenheit', energy: 'Energie', comfort: 'Wohlbefinden',
@@ -10,8 +11,8 @@ const needs = {
 export async function syncLife(host, action = {}) {
   const m = host.m
   if (!m || (!m.S.demo && !host.options.life_store)) return
-  if (m.lifeSaving && !action.pet && !action.plan) return
-  m.lifeSaving = !!(action.pet || action.plan)
+  if (m.lifeSaving && !action.interaction && !action.pet && !action.shove && !action.plan) return
+  m.lifeSaving = !!(action.interaction || action.pet || action.shove || action.plan)
   const request = m.lifeRequest = (m.lifeRequest || 0) + 1
   try {
     let life
@@ -24,15 +25,44 @@ export async function syncLife(host, action = {}) {
         life.mood = 'Glücklich'
       }
     } else {
-      life = await host.hass.callWS({ type: 'haus_panel/life', ...action })
+      const journal = host.detail?.[0] === 'journal' && m.life?.traits
+      life = await host.hass.callWS({ type: 'haus_panel/life', ...(journal ? {journal:true} : {}), ...action })
     }
     if (host.m !== m || !host.isConnected || request !== m.lifeRequest) return
     m.life = life
+    if(life.shared && !m.S.demo){
+      const shared=life.shared
+      m.temperState={upset:Date.now()+shared.angry_ms}
+      clearTimeout(host.sharedTimer)
+      if(shared.angry_ms) host.sharedTimer=setTimeout(()=>{
+        if(host.isConnected && host.m===m) host.queue()
+      },shared.angry_ms+20)
+      if(!host.moodSubscribed && host.hass.connection?.subscribeEvents && host.abort){
+        const {signal}=host.abort
+        host.moodSubscribed=true
+        let timer
+        const follow=host.hass.connection.subscribeEvents(()=>{
+          clearTimeout(timer)
+          timer=setTimeout(()=>{
+            if(!signal.aborted && !document.hidden) syncLife(host)
+          },150)
+        },'haus_panel_mood_changed').catch(()=>null)
+        signal.addEventListener('abort',()=>{
+          host.moodSubscribed=false
+          clearTimeout(timer)
+          clearTimeout(host.sharedTimer)
+          follow.then(stop=>stop?.())
+        },{once:true})
+      }
+      if(!m.visited && !document.hidden && m.hut?.life){
+        m.visited=true
+        if(!action.interaction) return syncLife(host,{interaction:'visit'})
+      }
+    }
     host.queue()
-    if (action.pet) host.toast('♥ ' + activities.kuscheln)
     return true
   } catch {
-    if (host.m === m && (action.pet || action.plan)) host.toast('Hüttchen ist gerade nicht erreichbar')
+    if (host.m === m && (action.interaction || action.pet || action.plan)) host.toast('Hüttchen ist gerade nicht erreichbar')
     return false
   } finally {
     if (request === m.lifeRequest) m.lifeSaving = false
@@ -42,6 +72,7 @@ export async function syncLife(host, action = {}) {
 export function lifeSheet(m) {
   const l = m.life
   if (!l) return ''
+  const feeling = temper(m)
   const scene = ['pfeifen', 'kraftsport', 'tanzen', 'traeumen'].includes(l.activity) ? l.activity : ''
   return `<div class="ar"><header><h2 id="heading">Hüttchens Alltag</h2>
     <button class="ar-close" data-action="close" aria-label="Schließen">×</button></header>
@@ -49,12 +80,19 @@ export function lifeSheet(m) {
     <haus-huettchen preview mood="${l.activity === 'traeumen' ? 'nacht' : 'fein'}"
       scene="${scene}" motion="${m.hut.motion}" idle="off" disabled-scenes="${m.esc(m.hut.disabled.join(' '))}"
       label="${m.esc(l.mood)}"></haus-huettchen><small>${m.S.demo ? 'Demo · ' : ''}Tag ${l.days}</small>
-    <h3>${m.esc(l.mood)}</h3>${activities[l.activity] || ''}</section>
+    <h3>${feeling.mood}</h3>${activities[l.activity] || ''}</section>
     ${Object.entries(needs).map(([key, title]) =>
       `<label>${title}<progress max="100" value="${l[key]}"></progress><span>${l[key]} %</span></label>`).join('')}
+    ${l.traits ? '<button class="ar-menu" data-action="book:days">Tagebuch &amp; Charakter</button>' : ''}
+    <h3>Laune · ${feeling.mood} · ${feeling.score}/10</h3>
+    <meter aria-label="Laune" min="1" max="10" value="${feeling.score}" style="width:100%"></meter>
+    <small>Basis 6${Object.entries(feeling.factors).filter(([,n])=>n).map(([k,n])=>' · '+k+' '+(n>0?'+':'')+n).join('')}</small>
     <button class="ar-menu" data-action="hutPet">♥ Streicheln</button>
-    <small>Du kannst auf dem Puls auch waagerecht über Hüttchen streichen, wenn alles ruhig ist.</small>
+    <button class="ar-menu" data-action="hutPush">Schubsen</button>
+    <button class="ar-menu" data-action="hutPress">Fest drücken</button>
+    <small>Wenn die Laune sichtbar ist, lass den Finger auf mir und streiche in beliebiger Richtung hin und her. Ein leichter Schubs kostet einen Launepunkt, ein kräftiger Schubs oder Wurf zwei. Halte mich eine Sekunde fest, um mich zu drücken. Alle 30 Minuten klingt ein Punkt der Berührungen ab.</small>
     <button class="ar-menu" data-action="trial:start">Testmodus öffnen</button>
+    <button class="ar-menu" data-action="studio">Animationsstudio</button>
     <button class="ar-menu" data-action="hutOptions">Hüttchen einstellen</button></div></div>`
 }
 
@@ -71,7 +109,8 @@ export const lifeStyle = `
 .hut[data-life] button{touch-action:none}
 .hut[data-life=kuscheln] button:after{content:'♥';position:absolute;top:10%;right:19%;color:#ffa5bf;font-size:16cqw}
 @media(prefers-reduced-motion:no-preference){
-.hut-life section[data-life=kuscheln]:has([motion=full]):after,.hut[data-life=kuscheln]:has([motion=full]) button:after{animation:hutLove 1.4s ease-out 3}
+.hut-test section[data-life=kuscheln]:has([motion=full]):after{animation:hutLove 1.4s ease-out 3}
+.hut-life:not(.hut-test) section[data-life=kuscheln]:has([motion=full]):after,.hut[data-life=kuscheln]:has([motion=full]) button:after{display:none}
 [data-life=ruhen] haus-huettchen[motion=full]{animation:hutRest 5s ease-in-out infinite;transform-origin:50% 85%}
 }
 @keyframes hutLove{from{transform:translateY(35%) scale(.6)}to{transform:translateY(-45%);opacity:.2}}

@@ -63,6 +63,13 @@ test('OPS thresholds, grouped areas, no diagnostic sensor, selected indoor index
 })
 test('demo, recommendation and missing PM10', () => {
   const m = example()
+  m.S.entities['sensor.demo_arbeitszimmer_co2'].state='2499'
+  assert.equal(airNow(m).advice,'')
+  pulseView(m).puls()
+  assert.ok(!m.ambience.reminders.includes('luft'))
+  m.S.entities['sensor.demo_arbeitszimmer_co2'].state='2500'
+  pulseView(m).puls()
+  assert.ok(m.ambience.reminders.includes('luft'))
   const q = airNow(m)
   assert.equal(q.rooms[0].name, 'Arbeitszimmer')
   assert.equal(q.lead.key, 'co2')
@@ -204,4 +211,44 @@ test('overview compares raw readings per pollutant and names tied rooms', () => 
   assert.deepEqual([...html.matchAll(/class="aq-source">([^<]+)/g)].map((x) => x[1]), [
     'Nord', 'Süd', 'Süd · West',
   ])
+})
+
+test('CO₂ critical from 3000 ppm inclusive, other OPS limits remain exclusive',()=>{
+  const c={rooms:[]}
+  configureAir(c,{rooms:[]})
+  const level=(key,v)=>c.air.stage(c.air.score(key,v))
+  assert.deepEqual([2000,2499,2500,2999,2999.9,3000,3001].map(n=>level('co2',n)),[2,2,3,3,3,4,4])
+  assert.equal(level('pm25',100),3)
+  assert.equal(level('voc',450),3)
+})
+
+test('Mia uses the house index until a room sensor is assigned', () => {
+  const m = example()
+  const house = airNow(m)
+  for (const own of ['ben','mia']) {
+    m.C.child = {own}
+    const q = airNow(m, own)
+    assert.equal(q.rooms.length,1)
+    assert.equal(q.rooms[0].id,own)
+    assert.equal(q.index, own === 'ben' ? m.C.air.score('co2',1205) : undefined)
+    const html = pulseView(m).puls()
+    assert.ok(html.includes(own === 'ben' ? 'Luft '+Math.round(q.index) : 'Haus '+Math.round(house.index)))
+    airAction({m,show(){}},'luft')
+    assert.equal(m.S.aqRoom,own === 'mia' ? null : own)
+    assert.ok(airView(m).includes(own === 'ben' ? 'Ben' : 'Gesamtes Haus'))
+    m.S.aqTab=1
+    assert.equal(airView(m).match(/data-action="aqRoom:([^"]+)/)[1],own)
+    m.S.aqTab=2
+    assert.equal(airView(m).match(/data-action="aqRoom:([^"]+)/)[1],own)
+    assert.equal(airNow(m).index,house.index)
+  }
+  const mia = m.C.air.rooms.find(r => r.id === 'mia')
+  mia.co2 = 'sensor.test_mia'
+  m.S.entities[mia.co2] = {state:'800',attributes:{}}
+  assert.match(pulseView(m).puls(), /Luft 50/)
+  airAction({m,show(){}},'luft')
+  assert.equal(m.S.aqRoom,'mia')
+  assert.match(airView(m), /Mia · Index/)
+  m.S.entities[mia.co2].state='unavailable'
+  assert.match(pulseView(m).puls(), /Luft –/)
 })

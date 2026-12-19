@@ -4,14 +4,15 @@ export const names = { co2: 'CO₂', pm25: 'PM2.5', pm10: 'PM10', voc: 'VOC-Inde
 export const units = { co2: 'ppm', pm25: 'µg/m³', pm10: 'µg/m³', voc: '' }
 export const keys = Object.keys(names)
 // HAUS-OPS includes each limit in the lower stage. Local values also cover a missing config file.
+export const co2Warning = 2500
 const opsDefaults = {
-  co2: [400, 800, 1000, 1400, 2000, 2500],
+  co2: [400, 800, 1000, co2Warning, 3000, 5000],
   pm25: [0, 25, 50, 75, 100, 120],
   pm10: [0, 20, 40, 50, 100, 150],
   voc: [0, 150, 250, 350, 450, 500],
 }
 const defaults = {
-  co2: [400, 800, 1000, 1400, 2000, 5000],
+  co2: [400, 800, 1000, co2Warning, 3000, 5000],
   pm25: [0, 10, 25, 50, 75, 150],
   pm10: [0, 20, 45, 90, 150, 300],
   voc: [0, 100, 150, 250, 400, 500],
@@ -24,6 +25,9 @@ export function scale(o = {}) {
   const limits =
     valid(o.levels, 4) && o.levels[0] > 0 && o.levels[3] < 250 ? o.levels : [50, 100, 150, 200]
   const points = Object.fromEntries(keys.map((k) => [k, valid(o[k], 6) ? o[k] : defaults[k]]))
+  // Hüttchen uses its own CO₂ warning boundary even with an older OPS profile.
+  points.co2 = points.co2[2] < co2Warning && points.co2[5] > 3000
+    ? [...points.co2.slice(0, 3), co2Warning, 3000, points.co2[5]] : defaults.co2
   return {
     limits,
     points,
@@ -31,6 +35,10 @@ export function scale(o = {}) {
     score(k, v) {
       const a = points[k],
         b = [0, ...limits, 250]
+      // OPS reserves index 200 for noncritical readings of other pollutants.
+      if (o.ops && k === 'co2' && v >= a[4])
+        return Math.max(limits[3] + 1, Math.min(250, limits[3] + (v-a[4])/(a[5]-a[4])*(250-limits[3])))
+      if (o.ops && k === 'co2' && v >= co2Warning) b[3] += Math.min(1, (b[4]-b[3])/2)
       if (v <= a[0]) return 0
       const i = a.findIndex((x) => x > v)
       return i < 0 ? 250 : b[i - 1] + ((v - a[i - 1]) / (a[i] - a[i - 1])) * (b[i] - b[i - 1])
@@ -44,7 +52,7 @@ const norm = (v) =>
     .replace(/ü/g, 'ue')
     .replace(/ö/g, 'oe')
     .replace(/[^a-z0-9]/g, '')
-export function configureAir(c, ops = {}, local = {}, registry = [], states = {}) {
+export function configureAir(c, ops = {}, local = {}, registry = [], states = {}, own) {
   const opts = { ...local?.air, ...c.air_options }
   const blocked = new Set(
     registry
@@ -167,6 +175,12 @@ export function configureAir(c, ops = {}, local = {}, registry = [], states = {}
           .filter(Boolean),
       ),
     ]
+  if (own && !air.rooms.some(r => r.id === own)) {
+    const room = inventory.get(own)
+    if (room) add(room.name, [room], ops.roomSensors?.[room.name])
+    if (!air.rooms.some(r => r.id === own))
+      air.rooms.push({id:own, name:room?.name || own, aliases:[own], contacts:[]})
+  }
   air.ids = [
     air.index,
     air.outside,
@@ -192,17 +206,19 @@ export function quality(air, read) {
   const lead = rooms[0]?.lead,
     provided = air.index ? read(air.index) : null
   const index = Number.isFinite(provided) && provided >= 0 ? provided : lead?.index
+  // A shared index may still use the old CO₂ scale. Use measured ppm for the warning.
+  const level = air.stage(lead?.key === 'co2' ? lead.index : index)
   const outside = air.outside ? read(air.outside) : NaN
   const rating = outdoorRating(outside, air.outdoorScale)
   const advice =
     air.recommend && Number.isFinite(index) && Number.isFinite(outside) && outside >= 0
       ? rating.level >= 2 || (outside >= 50 && outside > index)
         ? 'close'
-        : index >= air.limits[1] && outside < 50 && rating.level <= 1
+        : (lead?.key === 'co2' ? level >= 3 : index >= air.limits[1]) && outside < 50 && rating.level <= 1
           ? 'open'
           : ''
       : ''
-  return { rooms, index, lead, outside, advice, rating }
+  return { rooms, index, level, lead, outside, advice, rating }
 }
 export function outdoorRating(value, scale = 'us') {
   const eu = scale === 'eu'
@@ -213,20 +229,29 @@ export function outdoorRating(value, scale = 'us') {
   const level = limits.filter((n) => (eu ? value : Math.round(value)) > n).length
   return { level, label: levels[level] }
 }
-export function airNow(m) {
-  return quality(m.C.air, (id) => (m.missing(id) || m.state(id) === '' ? NaN : m.num(id)))
+export function airRoomScope(c) {
+  const own = c.child?.own
+  if (own && !c.air?.rooms.some(r => r.id === own && keys.some(k => r[k])))
+    return undefined
+  return own
+}
+
+export function airNow(m, roomId) {
+  const air = m.C.air
+  const scope = roomId ? {...air, rooms: air.rooms.filter(r => r.id === roomId), index: null} : air
+  return quality(scope, (id) => (m.missing(id) || m.state(id) === '' ? NaN : m.num(id)))
 }
 export function demoAir(c, put) {
   const rooms = [
     ['Arbeitszimmer', 1583, 21.7, 35, 127],
     ['Wohn- & Esszimmer', 1298, 21.2, 53],
     ['Küche', 1298, 22.3, 58],
-    ['Alwin', 1205, 19.8, 58],
+    ['Ben', 1205, 19.8, 58],
     ['Schlafzimmer', 1103, 20.8, 54],
     ['Bad', null, 19.8, 56, 100],
-    ['Carla', null, 21.8],
+    ['Mia', null, 21.8],
   ].map(([name, co2, temp, humidity, voc], i) => {
-    const id = ['arbeitszimmer', 'wohnzimmer', 'kueche', 'alwin', 'schlafzimmer', 'bad', 'carla'][i]
+    const id = ['arbeitszimmer', 'wohnzimmer', 'kueche', 'ben', 'schlafzimmer', 'bad', 'mia'][i]
     const room = { name, id, aliases: i === 1 ? [id, 'esszimmer'] : [id], contacts: [] }
     for (const [k, v] of Object.entries({ co2, temp, humidity, voc, pm25: i === 0 ? 4 : null }))
       if (v != null) put((room[k] = 'sensor.demo_' + id + '_' + k), v)

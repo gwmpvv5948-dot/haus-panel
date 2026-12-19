@@ -1,4 +1,4 @@
-import { props } from './hut-props.js'
+import { props, roofTiles, solarPanel } from './hut-props.js'
 export const standard = {
   fein: 'huepfen',
   hinweis: 'umschauen',
@@ -114,7 +114,10 @@ function face(s, happy, warning, night) {
       '<rect x="49" y="88" width="22" height="10" rx="4" fill="white" stroke="#24203A" stroke-width="2.6"/>' +
       line('M50 93h20M56 89v8M64 89v8', 1.5)
   }
-  return `${happy && !['kraftsport', 'kalt'].includes(s) ? '<g fill="#FF8FA8" opacity=".8"><circle cx="34" cy="88" r="5"/><circle cx="86" cy="88" r="5"/></g>' : ''}
+  const subdued = happy && s!=='tanzen' && s!=='kalt'
+    ? '<g class="subdued">'+line('M38 61L54 57M66 57L82 61',2.4)+
+      (s==='pfeifen' ? '' : line('M49 98Q60 87 71 98',3))+'</g>' : ''
+  return `${subdued}${happy && !['kraftsport', 'kalt'].includes(s) ? '<g fill="#FF8FA8" opacity=".8"><circle cx="34" cy="88" r="5"/><circle cx="86" cy="88" r="5"/></g>' : ''}
  ${eyes}<g class="lids">${lids}</g><g class="brows">${brows}</g><g class="mouth">${mouth}</g>`
 }
 
@@ -197,7 +200,7 @@ export function figure(mood, s, rain = false) {
  <g fill="${night ? '#234F43' : '#387F6C'}"><ellipse cx="45" cy="108" rx="9" ry="5"/><ellipse cx="75" cy="108" rx="9" ry="5"/></g>
  <path d="M24 58H96V98Q96 106 88 106H32Q24 106 24 98Z" fill="url(#body-${mood})"/>
  <g class="roof"><path d="M14 60L60 22L106 60" fill="${roof}" stroke="${roof}" stroke-width="13"/>
- <path d="M26 54L60 27" stroke="white" opacity=".3" stroke-width="3"/>${hat}${extra.roof || ''}</g>
+ ${roofTiles}${solarPanel}${hat}${extra.roof || ''}</g>
  <g data-plane="restFace">${face(s, mood === 'fein', warning, night)}${s === 'stern' ? extra.face : ''}</g>${s === 'kraftsport' ? arms() : ''}
  <g class="front">${s === 'lupe' ? front(s) : ''}${s === 'stern' ? '' : extra.face || ''}</g></g></g></g>
  <g class="front">${s === 'lupe' ? '' : front(s)}</g>

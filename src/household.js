@@ -10,6 +10,14 @@ export async function household() {
   return {}
 }
 export function configureHousehold(c, local) {
+  c.childRooms = local?.childRooms || {}
+  c.roomAliases = local?.roomAliases
+  c.lighting = local?.lighting
+  // Preserve indexes. Both clients and the HA queue helper use this exact order.
+  c.queuePlayers = Array.isArray(local?.queuePlayers) &&
+    local.queuePlayers.every(id => /^media_player\.[a-z0-9_]+$/.test(id)) ? local.queuePlayers : []
+  const seconds = local?.gateOpenSeconds
+  if (c.gate && Number.isFinite(seconds) && seconds >= 3 && seconds <= 60) c.gate.openSeconds = seconds
   const valid = (id, domain) =>
     typeof id === 'string' && id.startsWith(domain + '.') && /^[a-z_]+\.[a-z0-9_]+$/.test(id)
   for (const [id, area] of Object.entries(local?.areas || {})) {

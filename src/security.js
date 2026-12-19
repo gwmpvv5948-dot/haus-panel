@@ -15,13 +15,11 @@ function glyph(k, size = 21, closed = 1) {
   return `<svg width="${size}" height="${size}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/>${k === 'garage' ? '<path style="transform-origin:50% 40%;transform:scaleY(' + closed + ');transition:transform .25s" d="M5 10h14M5 13h14M5 16h14M5 19h14"/>' : ''}</svg>`
 }
 const aliases = {
-  CA: 'Carla',
   KU: 'Küche',
   AZ: 'Arbeitszimmer',
   WZ: 'Wohnzimmer',
   EZ: 'Esszimmer',
   SZ: 'Schlafzimmer',
-  AL: 'Alwin',
   FL: 'Flur',
 }
 export function securePeriod(m, now = Date.now()) {
@@ -53,7 +51,7 @@ export function sensorInfo(m, id) {
   let name = raw.replace(/^(fenster|tür)\s+|\s+(fenster|tür)$/gi, '').trim()
   if (kind === 'bolt' && /haustür|türschloss/i.test(raw)) name = 'Haustür'
   const code = name.toUpperCase()
-  return { id, kind, name: opts.names?.[id] || opts.aliases?.[code] || aliases[code] || name }
+  return { id, kind, name: opts.names?.[id] || opts.aliases?.[code] || C.roomAliases?.[code] || aliases[code] || name }
 }
 export function securityState(m, v = gateView(m), now = Date.now()) {
   const { C, S, attr } = m
@@ -170,6 +168,7 @@ function garage(host, v) {
             ? v.progress
             : 1 - v.progress
           : 0.5
+  if (C.child) return `<article class="sc-card sc-gate ${v.state === 'closed' ? '' : v.state === 'jammed' ? 'red' : 'amber'}"><div class="sc-row"><i class="sc-icon">${glyph('garage',26,closed)}</i><div><b>Garagentor</b><small>${status}</small></div></div></article>`
   let controls = ''
   if (run) {
     const stop = v.impulse ? v.impulse.stop : can(g, v, 'stop')
@@ -309,7 +308,7 @@ export function securityView(host) {
         (door ? 'Tür ist ' + (door.open ? 'offen' : 'zu') + ' · ' : '') +
         (when ? 'unverriegelt seit ' + when : 'unverriegelt')
       const motor = x.kind === 'motor'
-      return `<article class="sc-card red"><div class="sc-row"><i class="sc-icon">${glyph('open')}</i><div><b>${esc(x.name)} nicht abgeschlossen</b><small>${hint}</small></div></div>${motor ? (x.s === 'unlocked' ? `<div class="slide" role="slider" tabindex="0" data-slide="${x.id}" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Zum Verriegeln schieben"><span>Zum Verriegeln schieben ›</span><i>${icon('lock')}</i></div>` : '<p>Schloss prüfen</p>') : '<p>Bitte von Hand abschließen</p>'}</article>`
+      return `<article class="sc-card red"><div class="sc-row"><i class="sc-icon">${glyph('open')}</i><div><b>${esc(x.name)} nicht abgeschlossen</b><small>${hint}</small></div></div>${C.child ? '' : motor ? (x.s === 'unlocked' ? `<div class="slide" role="slider" tabindex="0" data-slide="${x.id}" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Zum Verriegeln schieben"><span>Zum Verriegeln schieben ›</span><i>${icon('lock')}</i></div>` : '<p>Schloss prüfen</p>') : '<p>Bitte von Hand abschließen</p>'}</article>`
     })
     .join('')
   const tiles = rows
@@ -318,6 +317,7 @@ export function securityView(host) {
     .map((x) => {
       const lock = ['motor', 'bolt'].includes(x.kind)
       const state = x.offline ? 'kein Signal' : x.open ? 'offen' : lock ? 'verriegelt' : 'zu'
+      if (C.child) return `<div class="sc-card sc-tile ${x.offline ? 'offline' : x.red ? 'red' : x.open ? 'amber' : ''}"><span>${glyph(lock ? 'lock' : x.kind, 17)}<em>${state}</em></span><b>${esc(x.name)}</b></div>`
       return btn(
         'sc:sensor:' + x.id,
         `<span>${glyph(lock ? 'lock' : x.kind, 17)}<em>${x.open || x.offline ? state : glyph('check', 15)}</em></span><b>${esc(x.name)}</b>`,

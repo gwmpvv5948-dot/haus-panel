@@ -1,3 +1,4 @@
+import { co2Warning } from './air.js'
 import { icon, btn } from './ui.js'
 import { localTime } from './gate-history.js'
 export const stages = [
@@ -134,6 +135,9 @@ export function ventState(m, now = Date.now()) {
   return { base, level, minutes, end, locked: raw.locked }
 }
 export function staleAir(m, now = Date.now()) {
+  return staleAirHint(m, now)?.html || ''
+}
+export function staleAirHint(m, now = Date.now()) {
   const v = m.C.vent
   if (
     !v?.suggest ||
@@ -142,13 +146,13 @@ export function staleAir(m, now = Date.now()) {
     rawState(m, now).minutes ||
     rawState(m, now).base === 4
   )
-    return ''
+    return null
   const id = sources(m)
-    .filter((id) => m.num(id) > v.threshold && v.trends?.[id] >= 20)
+    .filter((id) => m.num(id) >= co2Warning && m.num(id) > v.threshold && v.trends?.[id] >= 20)
     .sort((a, b) => m.num(b) - m.num(a))[0]
-  if (!id) return ''
+  if (!id) return null
   const room = m.C.airSources?.[id] || m.C.rooms.find((r) => r.co2 === id)?.name
-  return `<div class="vent-hint" data-vent-hint><div data-action="luft" role="link" tabindex="0"><b>Luft verbraucht</b><small>${room ? m.esc(room) + ' · ' : ''}CO₂ ${m.fmt(m.num(id), 0, 'ppm')} · steigt seit ${v.trends[id]} min</small></div>${btn('vent:boost', 'Turbo ' + v.turbo + ' min')}${btn('vent:dismiss', '×', 'Vorschlag ausblenden')}</div>`
+  return { room, html: `<div class="vent-hint" data-vent-hint><div data-action="luft" role="link" tabindex="0"><b>Luft verbraucht</b><small>${room ? m.esc(room) + ' · ' : ''}CO₂ ${m.fmt(m.num(id), 0, 'ppm')} · steigt seit ${v.trends[id]} min</small></div>${btn('vent:boost', 'Turbo ' + v.turbo + ' min')}${btn('vent:dismiss', '×', 'Vorschlag ausblenden')}</div>` }
 }
 export function syncVent(host) {
   const m = host.m,
@@ -342,7 +346,7 @@ export function ventilation(host) {
      ? `<div class="vent-chips">${v.reload && host.hass.user?.is_admin && S.online ? btn('vent:reload', 'Gerät neu verbinden') : ''}${btn('info:' + v.voltage, 'Details')}</div>`
      : `
  ${v.plan && next > Date.now() && m.state(v.plan) !== 'off' ? btn('info:' + v.plan, clock(next) + ' · ' + esc(m.name(v.plan)) + ' · Plan ›', '', 'vent-plan') : ''}
- <div class="vent-chips">${chip('CO₂', co2, 'ppm', (n) => (n < 1000 ? '#64edaf' : n < 1400 ? 'orange' : '#ff6262'))}${chip('Feuchte', humidity, '%', (n) => (n >= 40 && n <= 60 ? '#64edaf' : 'orange'))}${chip('Filter', v.filter, esc(m.attr(v.filter).unit_of_measurement || '%'), (n) => (n > 20 ? '#64edaf' : 'orange'))}</div>
+ <div class="vent-chips">${chip('CO₂', co2, 'ppm', (n) => (n < 1000 ? '#64edaf' : n < co2Warning ? 'orange' : '#ff6262'))}${chip('Feuchte', humidity, '%', (n) => (n >= 40 && n <= 60 ? '#64edaf' : 'orange'))}${chip('Filter', v.filter, esc(m.attr(v.filter).unit_of_measurement || '%'), (n) => (n > 20 ? '#64edaf' : 'orange'))}</div>
  <small class="vent-source">${room ? 'CO₂ · ' + esc(room) : ''}${humidity && Number.isFinite(m.num(humidity)) ? '　Feuchte · ' + esc(v.humidityName || C.airSources?.[humidity] || room) : ''}</small>`
  }
  ${v.error ? '<div role="alert" class="vent-alert vent-fail">Lüftung hat nicht reagiert</div>' : ''}</section>`

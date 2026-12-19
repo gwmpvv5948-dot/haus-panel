@@ -10,6 +10,7 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
 
+from .private_profile import load_profile
 from .ac import setup_memory
 from .sleep import setup_sleep
 from .life_api import setup_life
@@ -65,12 +66,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryError(f"Panel path /{path} already in use")
     await setup_sleep(hass)
     if not options.get("demo"):
+        profile = await hass.async_add_executor_job(
+            load_profile, Path(hass.config.path("haus-panel-private.json"))
+        )
+        if profile is not None:
+            options["household"] = profile
         await setup_life(hass, entry, options)
     options["sleep_store"] = True
     await setup_memory(hass, entry, options)
     await panel_custom.async_register_panel(
         hass, webcomponent_name="haus-panel", frontend_url_path=path,
-        module_url=f"/haus_panel_files/haus-panel.js?v={version}",
+        module_url=f"/haus_panel_files/haus-panel.js?v={version}&profile=1",
         sidebar_title=options["title"], sidebar_icon=options["icon"],
         require_admin=options["require_admin"], embed_iframe=False, config=options,
     )

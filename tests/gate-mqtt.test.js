@@ -56,3 +56,15 @@ test('HA history bridges API gaps, preserves joint outages and real MQTT transit
   assert.deepEqual(m.S.gateEvents.map(e => e.state), ['closed','unavailable','closed','open'])
   assert.equal(m.S.gateEvents.at(-1).mqtt, true)
 })
+
+test('configured opening time overrides learned time only for opening', () => {
+  const m=setup()
+  m.C.gate={...gate,openSeconds:18,learn:true}
+  m.S.gateStats={seconds:8}
+  m.S.entities[gate.contact].state='on'
+  m.S.travel={command:'open',start:now,direct:true}
+  assert.equal(gateView(m,now+9000).remaining,9)
+  assert.equal(gateView(m,now+18000).state,'open')
+  m.S.travel={command:'close',start:now,direct:true}
+  assert.equal(gateView(m,now+2000).remaining,6)
+})

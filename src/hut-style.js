@@ -2,12 +2,25 @@
 export const style = `
 :host{display:block;position:relative;aspect-ratio:1;pointer-events:none}
 :host([freeze]) *{animation-play-state:paused!important}
+.pet-hearts{position:absolute;inset:0;pointer-events:none;z-index:3;filter:drop-shadow(0 1px 2px #72204688)}
+:is(svg,.stage,.fallen):not(.tumble):has(~ .tumble),.tumble ~ :is(svg,.stage,.fallen){visibility:hidden!important}
+.tumble{transform-origin:center;will-change:transform}
+.fallen{position:absolute;inset:0}
+.fallen [data-plane=sq]>ellipse{display:none}
+.visit-window{inset:5% 7% 9%;border:3px solid #ffe4c3;border-radius:45% 45% 10% 10%;background:linear-gradient(#315480,#9dcbd9);overflow:hidden;box-shadow:inset 0 0 0 4px #624c50,0 4px 0 #b28368}
+.visit-window::before,.visit-window::after{content:"";position:absolute;inset:0 auto 0 0;width:17%;background:repeating-linear-gradient(90deg,#ae505c,#fa9988 8px);clip-path:polygon(0 0,100% 0,35% 65%,85% 100%,0 100%)}
+.visit-window::after{left:auto;right:0;transform:scaleX(-1)}
+.fallen *{animation:none!important}
+:is(svg,.stage):has(~ .fallen),.fallen ~ :is(svg,.stage),.fallen:not(.tumble):has(~ .fallen){visibility:hidden!important}
 .stage,.layer{position:absolute;inset:0}
 .stage svg *{animation:none!important}
 svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 svg *{transform-box:fill-box;transform-origin:center}
+.dizzy .swirl,.dizzy .halo path{transform-box:view-box;transform-origin:0 0}
 .outer,.body{transform-origin:center bottom}
 .huepfen .body{animation:hop 2.2s ease-in-out infinite}
+.huepfen.alive .layer.body{animation:hutBreath 3.6s ease-in-out infinite}
+@keyframes hutBreath{50%{transform:scale(.992,1.018)}}
 .huepfen .eyes,:host([motion=blink]) .eyes{animation:blink 4.4s infinite}
 .puff,.zzz{animation:rise 3s ease-out infinite}
 .puff+.puff,.zzz+.zzz{animation-delay:-1.5s}
@@ -15,6 +28,26 @@ svg *{transform-box:fill-box;transform-origin:center}
 @keyframes hop{20%{transform:scale(1.04,.95)}45%{transform:translateY(-6px) scale(.98,1.03)}70%{transform:none}}
 @keyframes rise{0%,100%{opacity:0}18%{opacity:.8}100%{transform:translateY(-16px)}}
 
+.subdued{display:none}
+.low-mood .roof-tiles{
+  --curl-left:translateY(-2px) rotate(-17deg);
+  --curl-right:translateY(-1px) rotate(15deg);
+  opacity:.54
+}
+:host([bad-hair]) .roof-tiles{
+  --curl-left:translate(-1px,-3px) rotate(-35deg);
+  --curl-right:translate(1px,-1px) rotate(29deg);
+  opacity:.59
+}
+:host([bad-hair]) .curl-row>g:nth-child(3n+1){
+  --curl-left:translate(1px,1px) rotate(23deg);
+  --curl-right:translate(-1px,-4px) rotate(-44deg)
+}
+.wind-lock{transform-box:fill-box;transform-origin:center top}
+.low-mood .subdued{display:inline}
+.low-mood:not(.pfeifen,.kalt) .mouth,.low-mood.pfeifen .brows{display:none}
+.low-mood [fill="#FF8FA8"]{opacity:.15}
+.low-mood .eyes{transform:scaleY(.84)}
 .pfeifen .lips{animation:whistle .8s ease-in-out infinite}
 @keyframes whistle{0%,100%{transform:translateX(2px) scale(.9,.86)}32%,45%{transform:translateX(-3.5px) scale(1.12,1.02)}}
 .pfeifen .body{animation:sway 1.6s infinite}
@@ -40,6 +73,7 @@ svg *{transform-box:fill-box;transform-origin:center}
 @keyframes curl{40%,55%{transform:rotate(var(--turn))}95%{transform:none}}
 @keyframes wave{50%{transform:rotate(14deg)}}
 .tanzen .body{animation:dance 1s infinite}
+.tanzen.studio-dance .body{animation:none!important}
 .tanzen .note{animation-name:beat;animation-duration:1s}
 @keyframes dance{0%,100%{transform:rotate(-5deg)}25%,75%{transform:translateY(-7px)}50%{transform:rotate(5deg)}}
 @keyframes beat{0%,100%{opacity:0}50%{opacity:1;transform:translateY(-9px) rotate(15deg)}}

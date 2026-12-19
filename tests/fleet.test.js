@@ -195,3 +195,55 @@ test('Restored and disconnected states do not overwrite stored readings across p
   m.S.gateUser = 'two'
   assert.match(carView(m), /Kofferraum –/)
 })
+
+test('offline door and window reports are historical only, including after app launch', () => {
+  const {m,calls} = fixture()
+  const {ids} = m.C.fleet[0]
+  const e = m.S.entities
+  Object.assign(e[ids.online], {state:'off',last_changed:new Date().toISOString()})
+  e[ids.door1].state='on'
+  e[ids.windows].state='open'
+  e[ids.doors].state='unlocked'
+  const html=carView(m)
+  assert.match(html,/Beifahrertür vorne zuletzt offen · \d\d:\d\d Uhr/)
+  assert.match(html,/Fenster zuletzt offen · \d\d:\d\d Uhr/)
+  assert.doesNotMatch(html,/Fenster schließen|Türen offen|Fenster offen|data-gesture="doors"/)
+  assert.doesNotMatch(lidNotices(m),/Fenster|Türen|Nicht verriegelt/)
+  assert.deepEqual(calls,[])
+})
+
+test('offline changes cannot overwrite contacts and wake requires fresh readings', () => {
+  const {m}=fixture()
+  const {raw}=readCar(m)
+  raw('online').state='off'
+  raw('door0').state='on'
+  raw('windows').state='open'
+  assert.match(carView(m),/Türen zuletzt zu/)
+  assert.match(carView(m),/Fenster zuletzt zu/)
+  raw('online').state='on'
+  raw('online').last_changed=new Date().toISOString()
+  assert.doesNotMatch(lidNotices(m),/Fenster/)
+  raw('windows').last_updated=raw('door0').last_updated=raw('online').last_changed
+  assert.match(carView(m),/Türen offen/)
+  assert.match(lidNotices(m),/Fenster offen/)
+  m.S.online=false
+  assert.doesNotMatch(lidNotices(m),/Fenster/)
+})
+
+test('offline contacts list each reported position once, most recent first', () => {
+  const {m}=fixture()
+  const {ids}=m.C.fleet[0]
+  const e=m.S.entities
+  for (const i of [1,2]) {
+    ids['win'+i]='binary_sensor.win'+i
+    e[ids['win'+i]]={state:'on', last_updated:new Date(Date.now()-i*60000).toISOString()}
+  }
+  e[ids.windows].state='open'
+  e[ids.door3].state='on'
+  readCar(m)
+  e[ids.online].state='off'
+  const html=carView(m)
+  assert.match(html,/Tür hinten rechts zuletzt offen/)
+  assert.match(html,/Beifahrerfenster vorne zuletzt offen.*Fenster hinten links zuletzt offen/s)
+  assert.doesNotMatch(html,/Fenster zuletzt offen/)
+})

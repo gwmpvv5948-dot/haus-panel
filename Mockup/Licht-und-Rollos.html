@@ -28,8 +28,8 @@ const rooms=[
 ['Esszimmer',0,'21,6','54',[S('Tisch'),L('Fado',100,'#ffa05e')]],
 ['Küche',0,'22,3','58',[L('Decke'),L('Spots'),S('Schrank',100),B('Rollo',100)]],
 ['Garten',0,'','',[L('Stripe',45,'#78dbba'),L('Spots'),L('Fado',0,'#ff9275'),L('Leuchte'),S('Steckdose 1')]],
-['Alwin',1,'19,8','58',[L('Schrank',0,'#7ecbff'),L('Strip',20,'#ffc677'),L('Hexa',0,'#ad89ff')]],
-['Carla',1,'21,8','51',[L('Fado',65,'#ff918a'),L('Schrank',0,'#92cbff')]],
+['Ben',1,'19,8','58',[L('Schrank',0,'#7ecbff'),L('Strip',20,'#ffc677'),L('Hexa',0,'#ad89ff')]],
+['Mia',1,'21,8','51',[L('Fado',65,'#ff918a'),L('Schrank',0,'#92cbff')]],
 ['Schlafzimmer',2,'20,8','54',[L('Fado',25)]]
 ]
 const floors=['EG','OG','DG'],lamp=x=>x.type!=='cover',lit=x=>lamp(x)&&x.v>0,all=rooms.flatMap(r=>r[4]),count=r=>r[4].filter(lit).length

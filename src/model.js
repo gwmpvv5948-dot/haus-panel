@@ -5,6 +5,7 @@ export function model(C) {
   const priority = ['wohnzimmer', 'esszimmer', 'küche']
   const label = (r) => r.name.trim().toLowerCase()
   const rank = (r) => {
+    if (C.child && r.id === C.child.own) return -1
     const index = priority.indexOf(label(r))
     return index < 0 ? priority.length : index
   }

@@ -114,7 +114,9 @@ const assert = require('node:assert/strict')
     await tap('ml:browse:0')
     await p.locator('.ml-list:not(.ml-grid) [data-action="ml:add:0"]').waitFor()
     await tap('ml:add:0')
-    await p.getByText('Zur Warteschlange hinzugefügt').waitFor()
+    await p.getByText('Am Ende der Warteschlange hinzugefügt').waitFor()
+    await tap('ml:next:0')
+    await p.getByText('Spielt als Nächstes').waitFor()
     await tap('ml:play:0')
     assert.deepEqual(await p.evaluate(() => window.result.data), {
       entity_id: 'media_player.sonos_kueche',

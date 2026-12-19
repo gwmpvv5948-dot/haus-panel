@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs'
 const bindings = JSON.parse(readFileSync(0,'utf8'))
 if (!Array.isArray(bindings) || !bindings.length) throw Error('Keine Sensoren zugeordnet')
-const entries = bindings.map(({ sensors, limit }) => {
+const entries = bindings.map(({ sensors, limit, key }) => {
   if (!Array.isArray(sensors) || !sensors.length ||
       !sensors.every(id => /^sensor\.[a-z0-9_]+$/.test(id)) ||
       !Number.isFinite(limit)) throw Error('Ungültige Sensorzuordnung')
-  return JSON.stringify([sensors,limit])
+  return JSON.stringify([sensors,limit,key === 'co2' ? 1 : 0])
 })
 console.log(`template:
   - binary_sensor:
@@ -15,12 +15,12 @@ console.log(`template:
         delay_on: "00:30:00"
         state: >-
           {% set result = namespace(critical=false, valid=false) %}
-          {% for ids, limit in [${entries.join(', ')}] %}
+          {% for ids, limit, inclusive in [${entries.join(', ')}] %}
             {% for id in ids %}
               {% set value = states(id) %}
               {% if is_number(value) %}
                 {% set result.valid = true %}
-                {% set result.critical = result.critical or value | float > limit %}
+                {% set result.critical = result.critical or value | float > limit or (inclusive == 1 and value | float == limit) %}
                 {% break %}
               {% endif %}
             {% endfor %}

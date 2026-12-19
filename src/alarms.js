@@ -201,7 +201,7 @@ export function alarmMonitor(m, host) {
       const id = binding.sensors.find((k) => Number.isFinite(Number(live[k]?.state)))
       if (!id) continue
       const score = (Number(live[id].state) - binding.limit) / (binding.max - binding.limit)
-      if (score > peak) {
+      if (score > peak || (!source && binding.key === 'co2' && score === 0)) {
         peak = score
         source = { id, room: binding.room }
       }

@@ -1,3 +1,5 @@
+import { journalSheet } from './hut-journal.js'
+import { outcome } from './hut-test.js'
 import { testSheet } from './hut-test.js'
 import { lifeSheet } from './hut-life.js'
 import { hutOptions } from './huettchen.js'
@@ -21,6 +23,12 @@ export function details(host, key, id) {
 }
 function detailContent(host, key, id) {
   if (key === 'hutWindows') return `<div class="ar"><header><h2 id="heading">Offene Fenster</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header><div class="ar-body">${host.m.hutWindows.map(id=>btn('info:'+id,host.m.name(id),'','ar-menu')).join('')||'Alle Fenster geschlossen'}</div></div>`
+  if (key === 'journal') return journalSheet(host.m,id)
+  if (key === 'hutStudio') {
+    const {energy,interest,mood} = id ? {...id,...outcome(id)} : host.m.life
+    const life = host.m.esc(JSON.stringify({energy,interest,mood,traits:host.m.life.traits}))
+    return `<div class="ar" data-key="studio"><header><button class="ar-close" data-action="studioBack" aria-label="Zurück">‹</button><h2 id="heading">Animationsstudio</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header><hut-studio life="${life}"></hut-studio></div>`
+  }
   if (key === 'hutTest') return testSheet(id)
   if (key === 'hutLife') return lifeSheet(host.m)
   if (key === 'hutOptions') return hutOptions(host)
@@ -171,7 +179,7 @@ function detailContent(host, key, id) {
         body += `<button class="wheel" aria-label="Farbkreis"></button><label>Farbton<input type="range" min="0" max="359" value="${Number(a.hs_color?.[0] || 0)}" data-hue></label>`
       if (modes.includes('color_temp'))
         body += `<label>Weißtemperatur<input type="range" min="${Number(a.min_color_temp_kelvin || 2000)}" max="${Number(a.max_color_temp_kelvin || 6500)}" step="50" value="${Number(a.color_temp_kelvin || 3000)}" data-kelvin></label>`
-      body += btn('info:' + id, 'Details', '', 'chip')
+      if (!C.child) body += btn('info:' + id, 'Details', '', 'chip')
       break
     }
   }

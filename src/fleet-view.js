@@ -106,15 +106,26 @@ function vehicle(v, esc) {
   const { has, state, opened, bad, tires, attr } = v
   const warning = bad.some(Boolean)
   const body = `<img class="fmodel" src="/haus_panel_files/vehicle-xray.png" width="1600" height="620" draggable="false" alt="Tesla Model 3 in der X-Ray-Ansicht von HAUS-OPS">`
-  const closed = (k) => {
-    if (k === 'doors') return wheels.every((_, i) => state('door' + i) === 'off')
-    if (k === 'windows') return state(k) === 'closed' || wheels.every((_, i) => state('win' + i) === 'off')
-    return state(k) === 'closed'
+  const contactLabel = (label, reading) => {
+    if (!reading) return ''
+    if (!reading.live) return reading.time ? '' : '<span>' + label + ' –</span>'
+    return '<span class="' + (reading.open ? 'fwarn' : '') + '">' + label + (reading.open ? ' offen' : ' zu') + '</span>'
   }
-  const status = (k, label, open = opened(k), show = has(k)) =>
-    show
-      ? `<span class="${open ? 'fwarn' : ''}">${label} ${open ? 'offen' : closed(k) ? 'zu' : '–'}</span>`
-      : ''
+  const lastContact = (label, reading) => {
+    if (!reading?.time || reading.live) return ''
+    if (reading.open && Array.isArray(reading.positions) && reading.positions.length) {
+      const names = label === 'Türen'
+        ? ['Fahrertür vorne', 'Beifahrertür vorne', 'Tür hinten links', 'Tür hinten rechts']
+        : ['Fahrerfenster vorne', 'Beifahrerfenster vorne', 'Fenster hinten links', 'Fenster hinten rechts']
+      const lines = reading.positions.filter(p => Number.isInteger(p?.index) && names[p.index] && Number.isFinite(p.time))
+        .sort((a, b) => b.time - a.time)
+        .map(p => lastContact(names[p.index], { open: true, time: p.time })).join('')
+      if (lines) return lines
+    }
+    const date = new Date(reading.time)
+    const day = date.toDateString() === new Date().toDateString() ? '' : date.toLocaleDateString('de-DE') + ' · '
+    return small(label + ' zuletzt ' + (reading.open ? 'offen' : 'zu') + ' · ' + day + clock(date) + ' Uhr')
+  }
   const locked = state('doors') === 'locked'
   const sw = attr('software'),
     update = state('software') === 'on'
@@ -127,19 +138,15 @@ function vehicle(v, esc) {
   }
   const holds = ['frunk', 'trunk'].filter((k) => v.lids[k]?.live && state(k) === 'closed')
   return `${body}<div class="fplan">
- <div class="flabel">${status(
-   'doors',
-   'Türen',
-   wheels.some((_, i) => opened('door' + i)),
-   wheels.some((_, i) => has('door' + i)),
- )}${status('windows', 'Fenster', v.windows, has('windows') || wheels.some((_, i) => has('win' + i)))}</div>
+ <div class="flabel">${contactLabel('Türen', v.contacts.doors)}${contactLabel('Fenster', v.contacts.windows)}</div>
  <div class="flabel right">${lidStatus('frunk', 'Frunk')}${lidStatus('trunk', 'Kofferraum')}</div>
  ${wheels.map((k, i) => (has(k) ? `<div class="ftire ${i % 2 ? 'right' : ''} ${bad[i] ? 'fwarn' : ''}" style="top:${i < 2 ? 48 : 92}px"><b>${fmt(tires[i], 1)}</b> bar${small('Reifen ' + ['VL', 'VR', 'HL', 'HR'][i])}</div>` : '')).join('')}
- <div class="flabel bottom">${status('port', 'Ladeklappe')}</div></div>
+ <div class="flabel bottom">${has('port') ? '<span class="' + (opened('port') ? 'fwarn' : '') + '">Ladeklappe ' + (opened('port') ? 'offen' : state('port') === 'closed' ? 'zu' : '–') + '</span>' : ''}</div></div>
+ ${lastContact('Türen', v.contacts.doors)}${lastContact('Fenster', v.contacts.windows)}
  ${warning ? '<b class="fwarn">Reifendruck prüfen</b>' : ''}
  ${v.moving ? small(join([esc(state('gear')), has('speed') && fmt(v.num('speed')) + ' ' + esc(v.unit('speed') || 'km/h')])) : ''}
  ${v.c.opts.home_only && !v.home ? small('Öffnen nur zu Hause möglich') : ''}
- ${['locked', 'unlocked'].includes(state('doors')) ? `<div class="flock ${locked ? 'secured' : ''}" data-gesture="doors"><i>${icon(locked ? 'open' : 'lock')}</i>${locked ? 'Verriegelt · Öffnen ›' : 'Offen · Verriegeln ›'}</div>` : ''}
+ ${v.contacts.awake && ['locked', 'unlocked'].includes(state('doors')) ? `<div class="flock ${locked ? 'secured' : ''}" data-gesture="doors"><i>${icon(locked ? 'open' : 'lock')}</i>${locked ? 'Verriegelt · Öffnen ›' : 'Offen · Verriegeln ›'}</div>` : ''}
  <div class="factions">${holds.map((k) => `<button data-gesture="${k}">${icon('vehicle')}${k === 'frunk' ? 'Frunk' : 'Kofferraum'}</button>`).join('')}${has('blink') ? action('blink', icon('bulb') + 'Blinken') : ''}${has('horn') ? action('horn', icon('speaker') + 'Hupen') : ''}</div>
  ${line(small(holds.length ? holds.map((k) => (k === 'frunk' ? 'Frunk' : 'Kofferraum')).join('/') + ' · 1 s halten' : ''), small(join([has('odo') && fmt(v.distance('odo')) + ' km', has('software') && (update || sw.installed_version) ? action('software', update ? 'Update ' + esc(sw.latest_version) + ' ›' : 'SW ' + esc(sw.installed_version) + (state('software') === 'off' ? ' ✓' : '')) : esc(state('version'))])))}
  ${toggle(v, 'sentry', 'Wächter-Modus')}${v.windows && has('windows') ? action('windows', 'Fenster schließen', 'fmain') : ''}`
@@ -180,7 +187,7 @@ export function carView(m) {
   const age = stamp && Math.max(0, Math.floor((Date.now() - stamp) / 60000))
   const online = has('online')
     ? sleep
-      ? 'schläft' + (since ? ' seit ' + clock(since) : '')
+      ? (state('online') === 'off' ? 'offline' : 'schläft') + (since ? ' seit ' + clock(since) : '')
       : ['online', 'on'].includes(state('online'))
         ? '<span class="fgreen">online</span>'
         : 'offline'

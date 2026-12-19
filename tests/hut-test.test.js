@@ -40,3 +40,20 @@ test('Every registered scene can be previewed in the correct group', () => {
     }
   }
 })
+
+import { roofWind, windMotion } from '../src/hut-wind.js'
+test('Wind direction, gusts and strength affect only the test figure',()=>{
+  const t=trial({energy:80,comfort:80,affection:80,interest:80})
+  changeTrial(t,'scene','tanzen')
+  changeTrial(t,'wind',55)
+  changeTrial(t,'bearing',90)
+  changeTrial(t,'gust',90)
+  assert.match(testSheet(t),/Bad Hair Day · Wind aus O ←/)
+  assert.equal(t.scene,'tanzen')
+  const motion=(degrees,speed=50)=>windMotion(roofWind('cloudy',{wind_speed_unit:'km/h',wind_speed:speed,wind_bearing:degrees}))
+  assert.match(motion(270)['--blow'],/translate\([1-9]/)
+  assert.match(motion(90)['--blow'],/translate\(-[1-9]/)
+  assert.match(motion(180)['--blow'],/px,-[1-9]/)
+  assert.match(motion(0)['--blow'],/px,[1-9]/)
+  assert.ok(parseInt(motion(0,100)['--wind-period'])<parseInt(motion(0)['--wind-period']))
+})

@@ -22,7 +22,7 @@ function mock() {
     $() {
       return { value: 'Lied' }
     },
-    m: { C: { players }, S: { online: true }, missing: () => false, esc: String },
+    m: { C: { players }, S: { online: true }, attr: () => ({}), state: () => 'playing', missing: () => false, esc: String },
     hass: {
       async callWS(q) {
         calls.push(q)
@@ -42,6 +42,7 @@ test('library, album contents, queue and playback use the mapped player', async 
   const { host, calls } = mock()
   await libraryAction(host, 'open')
   assert.equal(calls[0].service_data.config_entry_id, 'ma')
+  assert.equal(calls[0].service_data.limit, 60)
   await libraryAction(host, 'category', 'album')
   assert.match(libraryView(host.m), /Beispiel/)
   await libraryAction(host, 'browse', '0')
@@ -53,7 +54,7 @@ test('library, album contents, queue and playback use the mapped player', async 
     ['play', 'replace'],
   ]) {
     await libraryAction(host, action, '0')
-    assert.deepEqual(calls.at(-1), [
+    assert.deepEqual(calls.findLast(Array.isArray), [
       'music_assistant',
       'play_media',
       action === 'play'
@@ -120,14 +121,14 @@ test('liked songs start the ordered playlist at the selected track after paging'
   await libraryAction(host, 'more')
   for (const action of ['add', 'next']) {
     await libraryAction(host, action, '33')
-    assert.deepEqual(calls.at(-1)[2], {
+    assert.deepEqual(calls.findLast(Array.isArray)[2], {
       entity_id: entity,
       media_id: 'spotify://track/33',
       enqueue: action,
     })
   }
   await libraryAction(host, 'play', '33')
-  assert.deepEqual(calls.at(-1)[2], {
+  assert.deepEqual(calls.findLast(Array.isArray)[2], {
     entity_id: entity,
     media_id: 'library://playlist/9',
     enqueue: 'replace',
@@ -152,10 +153,64 @@ for (const type of ['album', 'playlist']) {
     await libraryAction(host, 'browse', '0')
     await libraryAction(host, 'play', '1')
     const all = { entity_id: entity, media_id: uri, shuffle: false, enqueue: 'replace' }
-    assert.deepEqual(calls.at(-1)[2], { ...all, start_item: 'spotify://track/2' })
+    assert.deepEqual(calls.findLast(Array.isArray)[2], { ...all, start_item: 'spotify://track/2' })
     await libraryAction(host, 'open')
     await libraryAction(host, 'browse', '0')
     await libraryAction(host, 'play', 'collection')
-    assert.deepEqual(calls.at(-1)[2], all)
+    assert.deepEqual(calls.findLast(Array.isArray)[2], all)
   })
 }
+
+test('queue starts at the active track, skipping history even on long playlists', async () => {
+  const { host } = mock()
+  const offsets = []
+  host.hass.callWS = async ({service_data: {offset}}) => {
+    offsets.push(offset)
+    return { response: { [entity]: {
+      active: true, current_index: 151, items: 155,
+      current_item: { media_item: {name: 'Jetzt'} },
+      queue_items: offset ? [{media_item: {name: 'Eingereiht'}}, {name: 'Danach'}] : [],
+    } } }
+  }
+  host.m.S.mpTab = 'library'
+  host.m.S.library = { id, items: [] }
+  await libraryAction(host, 'category', 'queue')
+  assert.deepEqual(offsets, [undefined, 152])
+  assert.match(libraryView(host.m), /aria-current="true".*<em>.*Jetzt.*Eingereiht.*Danach/s)
+  host.m.state = () => 'paused'
+  assert.doesNotMatch(libraryView(host.m), /<em>/)
+  await libraryAction(host, 'more')
+  assert.equal(offsets.at(-1), 154)
+})
+
+test('Liked Songs target the live Sonos Spotify queue when MA is only monitoring', async () => {
+  const { host, calls } = mock()
+  const track = '1vov3QUnYHaO7qqj76MUFW'
+  host.m.C.likedPlaylist = 'library://playlist/9'
+  host.m.attr = key => key === id ? { queue_position: 2, media_duration: 200 } : {active_queue: null}
+  host.hass.services = { sonos: { get_queue: {} } }
+  const rows = [{media_title:'Vorbei'}, {media_title:'Jetzt'}, {media_title:'Später'}]
+  host.hass.callWS = async q => {
+    if (q.type === 'media_player/browse_media')
+      return {children:[{title:'Doves',media_content_id:'spotify--abc123://track/' + track}]}
+    assert.equal(q.domain, 'sonos')
+    return {response:{[id]:rows}}
+  }
+  host.hass.callService = async (...args) => {
+    calls.push(args)
+    rows.splice(args[2].enqueue === 'add' ? rows.length : 2, 0, {media_title:'Doves'})
+  }
+  await libraryAction(host, 'open')
+  await libraryAction(host, 'next', '0')
+  assert.deepEqual(calls, [['media_player','play_media',{
+    entity_id:id, media_content_type:'music', media_content_id:'https://open.spotify.com/track/' + track,
+    enqueue:'next', extra:{title:'Doves'},
+  }]])
+  await libraryAction(host, 'add', '0')
+  assert.equal(calls[1][2].enqueue, 'add')
+  assert.match(libraryView(host.m), /Am Ende der Warteschlange hinzugefügt/)
+  await libraryAction(host, 'category', 'queue')
+  assert.match(libraryView(host.m), /Jetzt.*Doves.*Später.*Doves/s)
+  assert.doesNotMatch(libraryView(host.m), /Vorbei/)
+  assert.equal(host.m.S.mpQueue[2].media_title, 'Doves')
+})

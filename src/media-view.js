@@ -1,3 +1,5 @@
+import { arrows, queueArt, swipeRow } from './queue-order.js'
+import { beats } from './player-queue.js'
 import { flipCover } from './album-flip.js'
 import { libraryView } from './music-library.js'
 import { btn, icon } from './ui.js'
@@ -87,20 +89,28 @@ export function mini(m) {
         .map((k) => group(m, k)[0]),
     ),
   ]
+  if (m.C.child) {
+    const allowed = m.C.child.speakers || []
+    const rooms = allowed.filter(k => !m.missing(k) && group(m, k)[0] === k)
+    ids.splice(0, ids.length, ...rooms)
+  }
   if (!ids.length && m.C.radioGroup?.length) ids.push(m.C.radioGroup[0])
   const playing = ids.filter(k => m.state(k) === 'playing')
   const active = playing.join(',')
   // Keep a deliberate swipe until playback moves to another speaker.
-  if (!ids.includes(m.S.mpId) || (playing.length && active !== m.S.mpActive)) m.S.mpId = null
+  if (!ids.includes(m.S.mpId) || (playing.length && active !== m.S.mpActive && !playing.includes(m.S.mpId))) m.S.mpId = null
   m.S.mpActive = active
   ids.sort((a, b) => Number(m.state(b) === 'playing') - Number(m.state(a) === 'playing'))
   if (!ids.length) return ''
   const id = m.S.mpId || ids[0]
   m.S.mpIds = ids
   const x = info(m, id)
-  return `<div class="glass row player mp-mini" style="${x.style}"><button class="row track" data-action="media:${id}">${x.art}<span>${scrollText('b', x.kind === 'idle' ? 'Radioeins' : x.title)}<small>${x.name}</small></span></button>${x.kind === 'idle' ? btn('radio', icon('play'), 'Radioeins starten', 'play') : x.kind === 'tv' ? '' : x.play}${ids.length > 1 ? '<div class="mp-dots">' + ids.map((k) => `<i class="${id === k ? 'active' : ''}"></i>`).join('') + '</div>' : ''}</div>`
+  return `<div class="glass row player mp-mini" style="${x.style}"><button class="row track" data-action="media:${id}">${x.art}<span>${scrollText('b', x.kind === 'idle' ? m.C.child ? 'Meine Musik' : 'Radioeins' : x.title)}<small>${x.name}</small></span></button>${x.kind === 'idle' && !m.C.child ? btn('radio', icon('play'), 'Radioeins starten', 'play') : x.kind === 'tv' ? '' : x.play}${ids.length > 1 ? '<div class="mp-dots">' + ids.map((k) => `<i class="${id === k ? 'active' : ''}"></i>`).join('') + '</div>' : ''}</div>`
 }
 export function favorites(m, id) {
+  // Native Spotify favorites are tied to the account registered on Sonos.
+  if (m.C.personalMusic) return (m.S.favorites?.[id] || []).filter(t =>
+    t.media_class === 'genre' || (m.C.stationFavorite && t.media_content_id === m.C.stationFavorite))
   const own = m.C.media_options?.favorites
   if (Array.isArray(own) && own.length)
     return own.filter((t) => t?.title && (t.source || (t.media_content_type && t.media_content_id)))
@@ -165,7 +175,7 @@ function queueText(...values) {
 function queueTrack(item) {
   return {
     title: queueText(item?.media_title, item?.title, item?.name, item) || 'Unbekannter Titel',
-    artist: queueText(item?.media_artist, item?.artist, item?.creator),
+    artist: queueText(item?.media_artist, item?.artist, item?.creator, item?.artists?.map(a => a.name).join(', ')),
   }
 }
 export function mediaView(host, id) {
@@ -175,7 +185,7 @@ export function mediaView(host, id) {
     { a, ids, kind, playing, style, art, name, play, title, station } = x
   const f = a.supported_features || 0,
     sonos = C.players?.[id]?.sonos
-  if (host.mpRoom === id && sonos && ids.length > 1) {
+  if (S.mpTab !== 'mix' && host.mpRoom === id && sonos && ids.length > 1) {
     const target = esc(room(m, id))
     return `<section class="mp mix"><header><div><h2 id="heading">${target}</h2><small>Sonos-Gruppe</small></div>${btn('close', icon('close'), 'Schließen', 'glass')}</header>
       <div class="mp-body"><div class="mp-group">${name}</div>
@@ -186,7 +196,7 @@ export function mediaView(host, id) {
   const live = kind === 'radio',
     music = kind === 'music',
     offline = m.missing(id) || !S.online
-  const tab = offline ? '' : S.mpTab
+  const tab = offline && S.mpTab !== 'mix' ? '' : S.mpTab
   const date = Date.parse(m.entity(id).last_changed)
   const since = Number.isFinite(date)
     ? ' · seit ' + new Date(date).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
@@ -209,7 +219,7 @@ export function mediaView(host, id) {
         ? ids.length + ' Lautsprecher · Sonos'
         : status + (source ? ' · ' + esc(source) : '')
   const remaining = Math.max(0, Math.ceil(((S.sleep?.[id] || 0) - Date.now()) / 60000))
-  const timer = sonos && (S.demo || host.hass.services?.sonos?.set_sleep_timer)
+  const timer = !C.child && sonos && (S.demo || host.hass.services?.sonos?.set_sleep_timer)
   const mute =
     f & 8
       ? control(
@@ -221,12 +231,12 @@ export function mediaView(host, id) {
       : ''
   const vol = levels(m, ids).length ? volume(m, ids) : ''
   const queue = S.mpQueue || []
-  const current =
+  const current = S.mpQueueMA ? 0 :
     Number(a.queue_position) > 0
       ? Number(a.queue_position) - 1
       : queue.findIndex((item) => queueTrack(item).title === a.media_title)
   const isSonos = sonos || C.radioGroup?.includes(id)
-  const fav = favorites(m, id).filter(
+  const fav = C.child ? [] : favorites(m, id).filter(
     (t) =>
       (isSonos && (t.source || t.media_content_type === 'favorite_item_id')) ||
       (t.source ? f & 2048 : f & 512),
@@ -255,7 +265,7 @@ export function mediaView(host, id) {
             })
             .join('') +
           '</div>')
-    : isSonos
+    : isSonos && !C.child
       ? '<h3>Favoriten</h3>' +
         btn(
           'mp:reloadFavorites',
@@ -266,17 +276,25 @@ export function mediaView(host, id) {
       : ''
   const old = esc(S.mpLast?.[id] || a.media_title || '')
   let body = ''
-  if (offline)
+  if (offline && tab !== 'mix')
     body = `<p class="mp-error">Lautsprecher nicht erreichbar${since}</p><div style="filter:grayscale(1)">${art}<b>${old}</b></div>`
   else if (tab === 'library') body = libraryView(m)
   else if (tab === 'mix') body = mixer(m, id, x)
-  else if (tab === 'queue')
-    body = queue
-      .map((item, i) => {
+  else if (tab === 'queue') {
+    const now = S.mpQueueMA ? queue[0] : a.media_title ? {...a,order:queue[current]?.order} : queue[current]
+    const rows = queue.slice(current + 1)
+    if (now) rows.unshift(now)
+    const upcoming = queue.slice(current+1)
+    body = rows.map((item, i) => {
         const track = queueTrack(item)
-        return `<div class="mp-song" ${i === current ? 'aria-current="true"' : ''}><span>${i + 1}</span><div><b>${esc(track.title)}</b>${track.artist ? '<small>' + esc(track.artist) + '</small>' : ''}</div></div>`
-      })
-      .join('')
+        const active = now && i === 0
+        const index = i - (now ? 1 : 0)
+        const controls = active ? playing ? beats : icon('pause', 17) :
+          arrows(m, upcoming, index, esc(track.title), current+1)
+        const html = `<div class="mp-song" ${active ? 'aria-current="true"' : ''}>${queueArt(m,item,active && (a.entity_picture_local || a.entity_picture))}<div class="q-title"><b>${esc(track.title)}</b>${track.artist ? '<small>' + esc(track.artist) + '</small>' : ''}</div>${controls}</div>`
+        return active ? html : swipeRow(m,item,current+1+index,esc(track.title),html)
+      }).join('') + (S.mpQueueMore ? btn('mp:moreQueue', 'Mehr laden', '', 'chip') : '')
+  }
   else if (tab === 'sleep')
     body = `<div class="mp-ring"><b>${remaining ? remaining + ' min' : 'Aus'}</b>${steps(m)
       .map((v, i, list) =>
@@ -298,7 +316,7 @@ export function mediaView(host, id) {
       const p = position(a, playing)
       body =
         flipCover(m,id,art) +
-        `<div class="mp-track">${playing ? '<i><em></em><em></em><em></em><em></em></i>' : ''}${scrollText('h2', title)}${scrollText('small', esc([a.media_artist, a.media_album_name].filter(Boolean).join(' · ')))}</div>` +
+        `<div class="mp-track">${playing ? beats : ''}${scrollText('h2', title)}${scrollText('small', esc([a.media_artist, a.media_album_name].filter(Boolean).join(' · ')))}</div>` +
         (a.media_duration > 0
           ? `<div class="mp-seek"><input type="range" data-mp="seek" style="--pos:${(p / a.media_duration) * 100}%" aria-label="Position" max="${+a.media_duration}" value="${p}" ${f & 2 ? '' : 'disabled'}><small>${time(p)}</small><small>-${time(Math.floor(a.media_duration - p))}</small></div>`
           : '') +
@@ -319,8 +337,8 @@ export function mediaView(host, id) {
         vol +
         tiles
     } else body = (old && play ? btn('mp:play:' + id, 'Weiterhören · ' + old, '', 'chip') : play) + tiles
-    const next = queue[current < 0 ? 1 : current + 1]
-    body += `<div class="mp-foot">${next ? btn('mp:queue', 'Als Nächstes: ' + esc(queueTrack(next).title)) : queue.length ? btn('mp:queue', 'Warteschlange') : ''}${btn('mp:mix', icon('speaker', 16) + (ids.length > 1 ? name.replaceAll(' + ', ' · ') + ' ›' : '+ Räume'))}${timer && (!next || remaining) ? btn('mp:sleep', icon('moon', 15) + (remaining ? 'Aus in ' + remaining + ' min' : 'Timer')) : ''}</div>`
+    const next = queue[current + 1]
+    body += `<div class="mp-foot">${next ? btn('mp:queue', 'Als Nächstes: ' + esc(queueTrack(next).title)) : queue.length || (music && C.players?.[id]?.music) ? btn('mp:queue', 'Warteschlange') : ''}${C.child ? '' : btn('mp:mix', icon('speaker', 16) + (ids.length > 1 ? name.replaceAll(' + ', ' · ') + ' ›' : '+ Räume'))}${timer && (!next || remaining) ? btn('mp:sleep', icon('moon', 15) + (remaining ? 'Aus in ' + remaining + ' min' : 'Timer')) : ''}</div>`
   }
   if (!tab && !offline && C.players?.[id]?.music)
     body = btn('ml:open', icon('music', 18) + ' Meine Musik · Suche  ›', 'Meine Musik öffnen', 'ml-open') + body

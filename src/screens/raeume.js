@@ -89,10 +89,10 @@ export function roomView({
     const open = r.contacts.filter((id) => state(id) === 'on')
     return `<section class="page stack">
  <article class="glass room" data-key="${r.id}">
- <header>${roomOrder.length > 1 ? btn('prevRoom', '‹', 'Vorheriger Raum') : ''}<div><h2>${esc(r.name)}</h2><button class="open-air" data-action="roomClimate"><small>${summary || 'Luftqualität'} ›</small></button></div>${roomOrder.length > 1 ? btn('nextRoom', '›', 'Nächster Raum') : ''}${btn('plan', icon('plan', 20), 'Grundriss')}</header>
+ <header>${roomOrder.length > 1 ? btn('prevRoom', '‹', 'Vorheriger Raum') : ''}<div><h2>${esc(r.name)}</h2><button class="open-air" data-action="roomClimate"><small>${summary || 'Luftqualität'} ›</small></button></div>${roomOrder.length > 1 ? btn('nextRoom', '›', 'Nächster Raum') : ''}${C.child ? '' : btn('plan', icon('plan', 20), 'Grundriss')}</header>
  <div class="grid">${devices(r).map(tile).join('') || '<small>Keine Geräte</small>'}</div>
  ${btn('expandRoom', '', '', 'expand-room')}
- ${open.length ? '<div class="contacts">' + open.map((id) => btn('info:' + id, name(id) + ' offen', '', 'contact')).join('') + '</div>' : ''}
+ ${open.length ? '<div class="contacts">' + open.map((id) => C.child ? '<span>' + name(id) + ' offen</span>' : btn('info:' + id, name(id) + ' offen', '', 'contact')).join('') + '</div>' : ''}
  </article></section>`
   }
   return { tile, rooms }

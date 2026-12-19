@@ -1,11 +1,14 @@
+import { waterToday } from '../water.js'
+import { roomValves } from '../heating.js'
+import { cardSnapshot } from '../hut-attention.js'
 import { hutCore } from '../huettchen.js'
 import {carCard} from '../fleet-view.js'
 import {carNotices} from '../fleet.js'
 import {securityState,securePeriod,sensorInfo} from '../security.js'
 import { mini } from '../media-view.js'
-import { airNow, labels } from '../air.js'
+import { airNow, airRoomScope, labels } from '../air.js'
 import { badge } from '../air-view.js'
-import { staleAir } from '../ventilation.js'
+import { staleAirHint } from '../ventilation.js'
 import { extraNotices } from '../attention.js'
 import { modes, quietBolt } from '../home-status.js'
 import { garageCard, gateView } from '../garage.js'
@@ -52,8 +55,8 @@ export function pulseView(m) {
       if (C.windows?.includes(id) || ['window', 'opening'].includes(attr(id)?.device_class))
         m.hutWindows.push(id)
     }
-    const add = (title, action, sub = '', slider = '', severity = '') =>
-      list.push({ title, action, sub, slider, severity })
+    const add = (title, action, sub = '', slider = '', severity = '', attentionId = '', reminder = '') =>
+      list.push({ title, action, sub, slider, severity, attentionId, reminder })
     const mode = state(C.homeStatus),
       known = modes.includes(mode),
       home = mode === 'Zuhause',
@@ -62,11 +65,12 @@ export function pulseView(m) {
     const openWindows = [],
       otherDoors = []
 
-    if (state(C.alarm) === 'triggered') add('Alarm ausgelöst', 'security', '', '', 'red')
+    if (state(C.alarm) === 'triggered') add('Alarm ausgelöst', 'security', '', '', 'red', 'central')
     if (S.arrival === 'welcome' && C.hall)
       add('Willkommen – Flur an?', 'welcome', 'Zum Einschalten tippen')
     if (S.arrival === 'leave' && (C.locks.length || lights.length))
       add('Haus sichern', 'security', 'Türen verriegeln · Licht aus', 'leave')
+    const lockTopic = id => /haustür/i.test(sensorInfo(m,id).name) ? 'front' : 'lock'
     for (const id of C.locks) {
       if (
         ['unlocked', 'jammed'].includes(S.entities[id]?.state) &&
@@ -78,15 +82,18 @@ export function pulseView(m) {
           'security',
           contacts.every((k) => state(k) === 'off') ? 'Alle Kontakte geschlossen' : 'Kontakte prüfen',
           id,
-          priority,
+          priority, '', state(id)==='jammed' ? 'jammed' : lockTopic(id),
         )
     }
     for (const id of contacts.filter((k) => state(k) === 'on')) {
       if (id === C.gate?.contact) continue
       if(C.security_options?.hidden?.includes(id))continue
       if(quietBolt(C,S,id)||sensorInfo(m,id).kind==='bolt'){
-        if(securePeriod(m,now).critical) add(name(id)+' offen','security','Bitte von Hand abschließen','','red')
-        else if(!known) add(name(id)+' offen','security','Bitte von Hand abschließen')
+        if (securePeriod(m,now).critical) {
+          list.push({title:name(id)+' offen', action:'security', sub:'Bitte von Hand abschließen',
+            severity:'red', manualLockReminder:true, reminder:lockTopic(id)})
+        }
+        else if(!known) add(name(id)+' offen','security','Bitte von Hand abschließen','','','',lockTopic(id))
         continue
       }
       const r = m.roomOrder.find((r) => r.contacts.includes(id))
@@ -123,7 +130,7 @@ export function pulseView(m) {
         'security',
         otherDoors.length > 1 ? otherDoors.map(name).join(' · ') : 'Bitte prüfen',
         '',
-        priority,
+        priority, 'doors',
       )
     if (openWindows.length)
       add(
@@ -134,7 +141,7 @@ export function pulseView(m) {
         (rain() ? 'Regen · ' : '') +
           (openWindows.length > 1 ? openWindows.map(name).join(' · ') : 'Bitte prüfen'),
         '',
-        away ? 'red' : 'yellow',
+        away ? 'red' : 'yellow', 'windows',
       )
     list.push(...extraNotices(m))
     carNotices(m,add)
@@ -153,6 +160,8 @@ export function pulseView(m) {
     return list
   }
   function notice({ title, action, sub, slider, severity, key, label }) {
+    if (C.child) return `<article class="glass notice ${severity || ''}">
+      <div class="row"><span class="badge">${icon('alert')}</span><span><b>${title}</b><small>${sub || ''}</small></span></div></article>`
     return `<article class="glass notice ${severity || ''}" data-key="${key || title}">
   ${btn(action, `<span class="badge">${icon(slider ? 'open' : 'alert')}</span><span><b>${title}</b><small>${sub}</small></span>`, '', 'row')}
   ${label ? `<button class="resolve" data-action="resolve:${key}" ${!S.online || S.resolving || S.runningRoutine ? 'disabled' : ''}>${S.resolving === key ? 'Wird ausgeführt …' : label}</button>` : ''}
@@ -175,6 +184,33 @@ export function pulseView(m) {
     })
     return `<div class="glass row auto">${icon('moon')}<span><b>${clock} ${esc(C.automation.title)}</b><small>${esc(C.automation.description)}</small></span><small>in ${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}</small></div>`
   }
+  function roomTemperature(r) {
+    return r?.temp && Number.isFinite(num(r.temp)) ? num(r.temp) : attr(r?.climate).current_temperature
+  }
+  function roomShortcut(r) {
+    const own = r.id === C.child.own
+    const symbol = own ? 'bedroom' : ({
+      wohnzimmer: 'couch', garten: 'garden', esszimmer: 'dining', kuche: 'cooking',
+      gastebad: 'drop', licht_eg: 'bulb',
+    })[r.id] || 'rooms'
+    const on = r.lights.filter(id => state(id) === 'on').length
+    const actual = roomTemperature(r)
+    const temperature = Number.isFinite(actual) ? fmt(actual, 1, '°C') : ''
+    const lighting = on ? (on === 1 ? '1 Licht an' : on + ' Lichter an')
+      : r.lights.length && r.lights.every(id => state(id) === 'off') ? 'Licht aus' : ''
+    const status = [temperature, lighting].filter(Boolean).join(' · ')
+    const link = btn('room:' + r.id, `
+      <span class="room-symbol">${icon(symbol, 21)}</span>
+      <span class="room-copy"><b>${esc(r.name)}</b>${status ? '<small>' + status + '</small>' : ''}</span>
+      ${icon('next',16)}`, '', 'glass room-link' + (own ? ' personal' : '') + (on ? ' lit' : ''))
+    if (!own || !r.climate || missing(r.climate) || !Number.isFinite(attr(r.climate).temperature)) return link
+    const target = fmt(attr(r.climate).temperature, 1, '°C')
+    return `<div class="glass personal-room">${link}
+      <div class="room-heat">${icon('radiator',19)}<span class="heat-label">Heizung</span>${roomValves(S.entities, r.climate)}
+      ${btn('minus:' + r.climate,'−','Temperatur senken')}
+      ${btn('dial:' + r.climate,target,'Solltemperatur ' + target)}
+      ${btn('plus:' + r.climate,'+','Temperatur erhöhen')}</div></div>`
+  }
   function puls() {
     const hr = new Date().getHours(),
       evening = state(C.sun) === 'below_horizon'
@@ -182,12 +218,19 @@ export function pulseView(m) {
     const gate = gateView(m),
       garage = garageCard(m, false, gate)
     const card = gate?.notice || gate?.state === 'stopped' ? garage : ''
-    const hint = staleAir(m)
+    const ventHint = staleAirHint(m)
+    const hint = ventHint?.html || ''
     const q = C.air && airNow(m)
-    const level = q && C.air.stage(q.index)
-    const airOrb = q ? btn('luft', Number.isFinite(q.index)
-      ? 'Luft ' + Math.round(q.index) + badge(level)
-      : icon('breeze') + 'Luft', 'Luftqualität' + (Number.isFinite(q.index) ? ' · ' + Math.round(q.index) + ' · ' + labels[level] : ''), 'glass orb aq-orb') : ''
+    const level = q?.level
+    const scope = airRoomScope(C)
+    const house = C.child && !scope
+    const display = q && scope ? airNow(m, scope) : q
+    const hasIndex = Number.isFinite(display?.index)
+    const airOrb = display ? btn('luft', hasIndex
+      ? (house ? 'Haus ' : 'Luft ') + Math.round(display.index) + badge(display.level)
+      : house ? 'Haus –' : C.child ? 'Luft –' : icon('breeze') + 'Luft',
+      'Luftqualität' + (house ? ' · Gesamtes Haus' : C.child ? ' · Mein Zimmer' : '') +
+      (hasIndex ? ' · ' + Math.round(display.index) + ' · ' + labels[display.level] : ''), 'glass orb aq-orb') : ''
     const list = risks(), rows = alarms?.list() || []
     // HAUS-OPS can warn about individual windows even in dry weather at home.
     const windowAlerts = rows.filter((row) =>
@@ -197,9 +240,28 @@ export function pulseView(m) {
     if (windowAlerts.length) m.hutWindows = windowAlerts.map((row) => row.id)
     if (S.online && q?.advice === 'open' && level >= 3 && C.air.notify && !hint && !rows.some(x=>x.id==='air'))
       list.push({title:'Lüften lohnt sich',sub:esc(q.rooms[0]?.name) + ' · ' + labels[level],action:'luft'})
+    if (!C.child) m.reportCards?.(cardSnapshot(list, rows, card && gate, hint))
     const count = list.length + rows.length + Number(!!card) + Number(!!hint)
     const combined = [...rows, ...list, ...(card ? [gate] : [])]
+    m.ambience = {air: !hint && Number.isFinite(q?.index) ? level : null,
+      alarms: combined.filter(row => row.severity === 'red' || row.severity === 'yellow').length}
     const alarm = combined.some((row) => row.severity === 'red')
+    // A manual bolt reminder stays red, but is not an active alarm.
+    const critical = combined.some(row => row.severity === 'red' && !row.manualLockReminder)
+    const reminders = new Set()
+    for (const row of list) {
+      if (row.reminder) reminders.add(row.reminder)
+      else if (['doors','windows'].includes(row.attentionId)) reminders.add(row.attentionId)
+      else if (['water','luft'].includes(row.action)) reminders.add(row.action)
+      else if (['eg','garden','music','tv'].includes(row.key) && row.ids?.length) reminders.add(row.key)
+    }
+    // The rising CO₂ warning may refer to a different room than the overall air index.
+    const airRoom = ventHint ? ventHint.room :
+      level >= 3 && q?.lead && C.air.stage(q.lead.index) >= 3 ? q.rooms[0]?.name : ''
+    if (ventHint || (airRoom && C.air.notify)) reminders.add('luft')
+    Object.assign(m.ambience, {critical,count,reminders:[...reminders],
+      airRoom, personalRoom: Object.hasOwn(C.childRooms || {}, airRoom?.toLowerCase()) ||
+        (S.demo && C.rooms.some(r => r.name === airRoom && r.id === 'ben')), canVent: q?.advice === 'open'})
     const yellow = combined.some((row) => row.severity === 'yellow')
     const quiet =
       rows.length &&
@@ -224,15 +286,28 @@ export function pulseView(m) {
       'Licht und Rollos',
     )
     const heat = orb('heat', 'temp', fmt(avg, 1, '°C'), 'Heizung')
-    return `<section class="page pulse">
-    <header><div><small>${hr < 5 ? 'Gute Nacht' : hr < 11 ? 'Guten Morgen' : hr < 18 ? 'Guten Tag' : 'Guten Abend'}${S.first ? ', ' + esc(S.first) : ''}</small><h1>${C.homeStatus ? btn('homeStatus', esc(missing(C.homeStatus) ? 'Status –' : state(C.homeStatus)) + ' <span>⌄</span>', 'Home-Status · ' + esc(state(C.homeStatus)), 'mode-title') : 'Zuhause'}</h1></div>
+    const start = `<section class="page pulse">
+    <header><div><small>${hr < 5 ? 'Gute Nacht' : hr < 11 ? 'Guten Morgen' : hr < 18 ? 'Guten Tag' : 'Guten Abend'}${S.first ? ', ' + esc(S.first) : ''}</small><h1>${C.homeStatus && !C.child ? btn('homeStatus', esc(missing(C.homeStatus) ? 'Status –' : state(C.homeStatus)) + ' <span>⌄</span>', 'Home-Status · ' + esc(state(C.homeStatus)), 'mode-title') : 'Zuhause'}</h1></div>
     ${C.vent ? btn('ventSheet', icon('breeze',21), 'Lüftung', 'glass vent-entry') : ''}
     ${Object.keys(C.ac || {}).length ? btn('ac', icon('snow',21), 'Klimaanlage', 'glass ac-pill') : ''}
     ${btn('weather', icon(state(C.weather) === 'sunny' ? 'sun' : 'cloud', 17) + fmt(attr(C.weather).temperature, 1, '°C'), weather(), 'glass pill weather')}
     </header>
-    <div class="orbit">${hutCore(m, count, `<div class="glass core ${alarm ? 'tint alarm' : yellow ? 'tint yellow' : ''} ${quiet ? 'quiet' : ''}" aria-live="polite"><strong>${!S.online && !Object.keys(S.entities).length ? 'Verbinden …' : status}</strong>
+    <div class="orbit${C.child ? ' child-orbit' : ''}">${hutCore(m, count, `<div class="glass core ${alarm ? 'tint alarm' : yellow ? 'tint yellow' : ''} ${quiet ? 'quiet' : ''}" aria-live="polite"><strong>${!S.online && !Object.keys(S.entities).length ? 'Verbinden …' : status}</strong>
     ${count ? `<small>${count} Hinweis${count > 1 ? 'e' : ''}${gate?.warning ? ' · Garage offen' : ' offen'}</small>` : ''}</div>`)}
-    ${airOrb}${evening ? light : heat}${evening ? heat : light}
+    `
+    if (C.child) return start + `${airOrb}
+      ${orb('raeume','bulb',lights.filter(id => state(id) === 'on').length + ' an','Räume')}
+      ${orb('energie','bolt',fmt(watts(C.house),0,'W'),'Energie')}
+      ${orb('security', secure === total ? 'lock' : 'open', total ? secure + '/' + total : '–', 'Sicherheit')}
+      ${orb('heat','temp',fmt(roomTemperature(C.rooms.find(r => r.id === C.child.own)),1,'°C'),'Heizung · Mein Zimmer')}
+      ${orb('water','drop',fmt(waterToday(m),0,'L'),'Wasser heute')}</div>
+      <div class="attention-list">${count ? '<h3>Braucht dich</h3>' +
+        ['red','yellow','other'].map(level => {
+          const match = row => (['red','yellow'].includes(row.severity) ? row.severity : 'other') === level
+          return rows.filter(match).map(alarms?.card || String).join('') + list.filter(match).map(notice).join('')
+        }).join('') : ''}</div>
+      ${C.child.speakers?.length ? player() : ''}<div class="pulse-rooms"><h3>Räume</h3>${m.roomOrder.map(roomShortcut).join('')}</div></section>`
+    return start + `${airOrb}${evening ? light : heat}${evening ? heat : light}
     ${orb('energie', 'bolt', fmt(watts(C.house), 0, 'W'), 'Energie')}
     ${orb('security', secure === total ? 'lock' : 'open', total ? secure + '/' + total : '–', 'Sicherheit')}
     ${carCard(m)}</div>

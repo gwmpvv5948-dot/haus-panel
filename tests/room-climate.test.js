@@ -13,11 +13,13 @@ test('time weighted values with partial history and gaps', () => {
   assert.deepEqual(aggregate([{ lu: 1, s: '12' }], 2000, 6000, 2).values, [12, 12])
 })
 test('CO₂ labels do not imply good air for missing sensors', () => {
-  assert.deepEqual([NaN, 701, 962, 1100, 1500, 2200].map(airLabel), [
+  assert.deepEqual([NaN, 701, 962, 1100, 2499, 2500, 2999, 3000].map(airLabel), [
     '–',
     'gut',
     'mäßig',
     'erhöht',
+    'erhöht',
+    'schlecht',
     'schlecht',
     'kritisch',
   ])

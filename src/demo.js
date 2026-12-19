@@ -107,7 +107,7 @@ export function demo({ S, C, all, kind, totals }) {
     put(v.voltage, C.demoVent === 'offline' ? 'unavailable' : '150')
     S.entities[v.voltage].last_changed = new Date(Date.now()-3600000).toISOString()
     v.buttons.forEach(id => put(id, 'unknown'))
-    put(v.co2, C.demoVent === 'suggestion' ? 1240 : 720)
+    put(v.co2, C.demoVent === 'suggestion' ? 2500 : 720)
     put(v.filter, 62)
     if (C.demoVent === 'running') put(v.timer, 'active', { finishes_at: new Date(Date.now()+1500000).toISOString() })
   }

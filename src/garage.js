@@ -97,13 +97,17 @@ function stateAtEnd(g, live, trip) {
   const e = live[g.contact]
   return status(g, live) === 'closed' && (trip.command === 'close' || timestamp(e) > trip.start)
 }
+function travelSeconds(g, S, command) {
+  if (command === 'open' && g.openSeconds) return g.openSeconds
+  return (g.learn && S.gateStats?.seconds) || g.seconds || 8
+}
 async function sendImpulse(host, g, S, live, command) {
   const now = Date.now(),
     control = impulseState(g, S, live, now)
   if (control.stop && S.travel && stateAtEnd(g, live, S.travel)) return
   if (control.disabled || command !== (control.stop ? 'stop' : control.command)) return
   const token = {},
-    seconds = (g.learn && S.gateStats?.seconds) || g.seconds || 8
+    seconds = travelSeconds(g, S, command)
   S.gateBusy = token
   S.pulseUntil = now + 1000
   S.stopUntil = control.stop ? 0 : now + seconds * 1000
@@ -299,7 +303,6 @@ export function gateView(m, now = Date.now()) {
       ? Math.min(100, Math.max(0, e.attributes.current_position))
       : null
   const last = rememberGate(g, S, raw, changed, now)
-  const seconds = (g.learn && S.gateStats?.seconds) || g.seconds || 8
   if (raw !== S.lastGate && raw !== 'unavailable') {
     if (S.lastGate && Number.isFinite(changed)) {
       const rows = (S.gateEvents ??= [])
@@ -326,6 +329,7 @@ export function gateView(m, now = Date.now()) {
   if (S.travel && g.relay && raw === 'closed' && changed > S.travel.start && S.travel.command === 'open')
     S.travel = null
   const trip = S.travel
+  const seconds = travelSeconds(g, S, trip?.command ?? (raw === 'closed' ? 'open' : 'close'))
   if (trip?.pulse && relay?.state === 'off' && timestamp(relay) > trip.start)
     trip.reset ??= relay.last_changed
   let state = raw,
@@ -469,7 +473,7 @@ function pulseStop(g, S, entities, raw, now) {
   if (!g.relay || !trip?.pulse || S.gateBusy || raw !== 'open' || relay?.state !== 'off') return false
   const reset = timestamp(relay),
     elapsed = now - trip.start
-  const seconds = (g.learn && S.gateStats?.seconds) || g.seconds || 8
+  const seconds = travelSeconds(g, S, trip.command)
   return (
     reset > trip.start &&
     reset <= trip.start + 3000 &&
@@ -524,7 +528,7 @@ export function slide(cmd, short, disabled) {
   return `<div class="slide gate-slide ${cmd}" data-slide="gate-${cmd}" role="slider" aria-label="${open ? 'Zum Öffnen schieben' : 'Zum Schließen schieben'}" aria-disabled="${disabled}" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span>${text}</span><i>${icon(open ? 'open' : 'lock')}</i></div>`
 }
 export function garageCard(m, details = false, v = gateView(m)) {
-  if (!v) return ''
+  if (!v || m.C.child) return ''
   const {
     C: { gate: g },
     S,
@@ -583,7 +587,7 @@ export async function gateCommand(host, command, confirmation) {
       C: { gate: g },
       S,
     } = m
-  if (!g || !S.online || document.hidden || !host.isConnected || (command !== 'stop' && S.gateBusy))
+  if (m.C.child || !g || !S.online || document.hidden || !host.isConnected || (command !== 'stop' && S.gateBusy))
     return
   const live = S.demo ? S.entities : host.hass?.states
   if (!live || (!S.demo && !host.hass?.user?.id)) return

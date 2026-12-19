@@ -230,6 +230,63 @@ export function carLids(m, car) {
   return lids
 }
 
+// Only fresh reports can trigger a warning. A reading from before disconnect
+// may seed the history when the app is opened while the vehicle is offline.
+export function carContacts(m, car) {
+  const { S } = m
+  const link = S.entities[car.ids.online]
+  const since = Date.parse(link?.last_changed)
+  const awake = S.online && !link?.attributes?.restored && ['online', 'on'].includes(link?.state)
+  const offline = !link?.attributes?.restored && ['off', 'offline', 'sleeping', 'asleep'].includes(link?.state)
+  const memory = (S.contactHistory ??= new Map())
+  function group(prefix, aggregate) {
+    const keys = wheels.map((_, i) => prefix + i)
+    if (aggregate) keys.push(aggregate)
+    const ids = keys.map(k => car.ids[k])
+    if (!ids.some(Boolean)) return
+    const key = JSON.stringify(['haus-panel.contacts', S.gateUser, car.id, ...ids])
+    const persist = S.gateUser && !S.demo
+    if (!memory.has(key)) {
+      let saved
+      if (persist) {
+        try { saved = JSON.parse(localStorage.getItem(key)) } catch {}
+      }
+      memory.set(key, typeof saved?.open === 'boolean' && Number.isFinite(saved.time) ? saved : null)
+    }
+    const rows = ids.map(id => {
+      const row = S.entities[id]
+      if (!row || row.attributes?.restored || !['on','off','open','closed','opening'].includes(row.state)) return
+      const time = Date.parse(row.last_reported || row.last_updated || row.last_changed)
+      if (!Number.isFinite(time)) return
+      return { open: ['on','open','opening'].includes(row.state), time, live: awake && (!Number.isFinite(since) || time >= since) }
+    })
+    function summarize(accept) {
+      const entries = rows.map(r => r && accept(r) ? r : null)
+      const positions = entries.slice(0, 4).flatMap((r, index) => r?.open ? [{ index, time: r.time }] : [])
+      const open = entries.filter(r => r?.open)
+      if (open.length) return { open: true, time: Math.max(...open.map(r => r.time)), positions }
+      if (entries[4]) return { open: false, time: entries[4].time }
+      const all = entries.slice(0,4)
+      if (all.every(Boolean)) return { open: false, time: Math.max(...all.map(r => r.time)) }
+    }
+    const current = summarize(r => r.live)
+    const previous = memory.get(key)
+    const history = offline && summarize(r => r.time < since)
+    // Enrich an existing group-only record without changing its confirmed state.
+    const upgrade = previous?.open && !previous.positions && history?.open && history.time === previous.time
+    const sample = current || ((!previous || upgrade) && history)
+    if (sample && (previous?.open !== sample.open || previous?.time !== sample.time ||
+      JSON.stringify(previous?.positions) !== JSON.stringify(sample.positions))) {
+      memory.set(key, sample)
+      if (persist) {
+        try { localStorage.setItem(key, JSON.stringify(sample)) } catch {}
+      }
+    }
+    return { ...memory.get(key), live: !!current }
+  }
+  return { doors: group('door'), windows: group('win', 'windows'), awake }
+}
+
 export function readCar(m, c = m.C.fleet[m.S.carIndex || 0]) {
   const { ids, opts } = c,
     raw = (k) => m.S.entities[ids[k]] || {},
@@ -270,9 +327,11 @@ export function readCar(m, c = m.C.fleet[m.S.carIndex || 0]) {
       Math.abs(v - rest[Math.floor(rest.length / 2)]) > (opts.pressure_delta ?? 0.3) + 1e-6
     )
   })
-  const windows = opened('windows') || wheels.some((_, i) => opened('win' + i))
+  const contacts = carContacts(m, c)
+  const windows = !!(contacts.windows?.live && contacts.windows.open)
   return {
     c,
+    contacts,
     lids: carLids(m, c),
     ids,
     raw,
@@ -301,7 +360,7 @@ export function carNotices(m, add) {
   m.C.fleet?.forEach((c, i) => {
     const v = readCar(m, c),
       alerts = []
-    if (v.state('doors') === 'unlocked') alerts.push('Nicht verriegelt')
+    if (v.contacts.awake && v.state('doors') === 'unlocked') alerts.push('Nicht verriegelt')
     if (
       v.home &&
       new Date().getHours() >= 20 &&

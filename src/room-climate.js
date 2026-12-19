@@ -1,3 +1,4 @@
+import { co2Warning } from './air.js'
 const metrics = {
   temp: ['Temperatur', '°C', '#ffcf80'],
   humidity: ['Feuchte', '%', '#89dfff'],
@@ -11,9 +12,9 @@ export function airLabel(n) {
       ? 'gut'
       : n < 1000
         ? 'mäßig'
-        : n < 1400
+        : n < co2Warning
           ? 'erhöht'
-          : n < 2000
+          : n < 3000
             ? 'schlecht'
             : 'kritisch'
 }
@@ -81,7 +82,7 @@ export async function loadClimate(host, key, days) {
 function gauge(n, source) {
   const colors = ['#84f6c2', '#f7df75', '#ffab61', '#fa727e', '#cc90ff']
   const point = (t) => [130 - 111 * Math.cos(t * Math.PI), 125 - 111 * Math.sin(t * Math.PI)]
-  const bounds = [400, 800, 1000, 1400, 2000, 3000]
+  const bounds = [400, 800, 1000, co2Warning, 3000, 5000]
   const i = bounds.slice(1, 5).filter((b) => n >= b).length
   const [x, y] = point(
     (i + Math.max(0.06, Math.min(0.94, (n - bounds[i]) / (bounds[i + 1] - bounds[i])))) / 5,

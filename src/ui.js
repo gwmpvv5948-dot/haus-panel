@@ -1,4 +1,9 @@
 const paths = {
+  couch: 'M5 11V8a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v3M6 14v-2a2 2 0 1 0-4 0v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6M5 19v2m14-2v2',
+  garden: 'M4 20 15 9M6 18C-2 4 13 7 21 3c0 11-4 19-15 15Z',
+  dining: 'M4 3v6q0 3 3 3t3-3V3M7 3v18M19 3q-5 3-5 11h5m0-11v18',
+  cooking: 'M5 9h14v8q0 3-3 3H8q-3 0-3-3ZM2 12h3m14 0h3M4 6h16M10 3h4',
+  bedroom: 'M3 5v15m0-4h18v4m0-4v-4a3 3 0 0 0-3-3h-6v7M3 9h4a2 2 0 0 1 2 2v2H3',
   radiator: 'M3 8H1m22 8h-2M6 4v16M10 4v16M14 4v16M18 4v16M4 6h16v12H4z',
   vehicle: 'M3 18v2m18-2v2M2 17v-6l3-7h14l3 7v6zM3 10h18M6 14h2m8 0h2',
   shieldLock: 'M12 2 3 6v6q0 7 9 10 9-3 9-10V6ZM9 11h6v5H9zM10 11V9a2 2 0 0 1 4 0v2',

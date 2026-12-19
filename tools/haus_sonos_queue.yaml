@@ -1,0 +1,4 @@
+  haus_sonos_queue: >-
+    python3 -I /config/haus_sonos_queue.py
+    {{ room | int(-1) }} {{ mode | int(-1) }} {{ start | int(-1) }}
+    {{ shift | int(0) }} {{ version | int(-1) }} {{ current | int(-1) }}

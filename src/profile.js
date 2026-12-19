@@ -87,6 +87,7 @@ export function applyProfile(c, p, o, ids, area, states) {
     const r = named(x.name) || local(x.entity) || (x.name && extra(x.name))
     if (r) r.temp = x.entity
   }
+  const mappedRooms = new Map()
   for (const [name, s] of Object.entries(p.air_quality?.roomSensors || {})) {
     for (const n of name.split(/\s*&\s*/)) {
       const r = match(n.replace(/-$/, '') === 'Wohn' ? 'Wohnzimmer' : n)
@@ -95,14 +96,22 @@ export function applyProfile(c, p, o, ids, area, states) {
         ['temperature', 'temp'],
         ['humidity', 'humidity'],
         ['co2', 'co2'],
-      ])
-        if (valid(s?.[k], ['sensor'])) r[field] ??= s[k]
+      ]) {
+        const id = s?.[k]
+        if (!valid(id, ['sensor'])) continue
+        r[field] ??= id
+        if (!mappedRooms.has(id)) mappedRooms.set(id, new Set())
+        mappedRooms.get(id).add(r)
+      }
     }
   }
   c.airSources = {}
   for (const r of rooms) {
     for (const id of [r.temp, r.humidity, r.co2].filter(Boolean)) {
-      const owner = prefix(id) || local(id)
+      // A Netatmo station prefix can differ from the module's actual room.
+      // Keep the existing source lookup for shared readings.
+      const assigned = mappedRooms.get(id)
+      const owner = assigned?.size === 1 ? assigned.values().next().value : prefix(id) || local(id)
       if (owner) c.airSources[id] = owner.name
     }
   }

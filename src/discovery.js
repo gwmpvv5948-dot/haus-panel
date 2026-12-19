@@ -54,6 +54,7 @@ export function energyConfig(prefs = {}) {
   }
   return { rates, battery, meterGroups: meters.map((ids) => [...new Set(ids.filter(Boolean))]) }
 }
+import { childRoom, restrictRooms } from './child-access.js'
 export async function discover(hass, options) {
   const ws = (type) => hass.callWS({ type })
   const entities = ws('config/entity_registry/list')
@@ -63,7 +64,7 @@ export async function discover(hass, options) {
     entities,
     ws('energy/get_prefs').catch(() => ({})),
     readOps(hass),
-    household(),
+    options.household ?? household(),
     ws('haus_panel/ac_memory').catch(() => ({})),
     hass.panels?.['solar-pilot']?.config?.entry_id
       ? pilot(hass, [])
@@ -84,14 +85,15 @@ export async function discover(hass, options) {
   config.radioShortcut = ops?.profile?.music?.radio
   configureHousehold(config, local)
   setupLights(config, registry, devices, areas, floors || [], hass.states)
-  config.likedPlaylist = local?.likedPlaylist
+  config.personalMusic = true
+  config.musicUser = hass.user?.id
   config.volumeLimits = local?.volumeLimits
   config.players = players(config.rooms, registry, hass.states, options.sonos, local?.onlineSpeakers)
   linkMusic(config.players, registry, devices, local?.musicPlayers)
-  configureAir(config, ops?.air, local, registry, hass.states)
+  configureAir(config, ops?.air, local, registry, hass.states, childRoom(hass, config.childRooms))
   configureVent(config, local, hass.states)
   findAC(config, hass.states, registry, devices, local, memory)
-  return config
+  return restrictRooms(config, hass, areas, devices, registry)
 }
 export function configure(hass, o, areas, devices, registry, prefs, ops, status) {
   const states = hass.states

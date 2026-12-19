@@ -34,7 +34,7 @@ test('Slow reads cannot overwrite a more recent stroke', async () => {
   assert.equal(host.m.life.affection, 55)
 })
 
-test('Horizontal strokes only count on an idle companion', () => {
+test('Strokes in any direction only count on an idle companion', () => {
   const button = new EventTarget()
   let idle = true, count = 0
   button.closest = () => idle
@@ -52,5 +52,20 @@ test('Horizontal strokes only count on an idle companion', () => {
   idle = false
   point('pointerdown', 0, 0)
   point('pointerup', 40, 0)
-  assert.equal(count, 1)
+  assert.equal(count, 2)
+})
+
+import {temper} from '../src/hut-temper.js'
+test('Shared score overrides device history',async()=>{
+  let score=10
+  const send=async msg=>{
+    if(msg.interaction==='push') score-=2
+    return {shared:{score,factors:{},angry_ms:0}}
+  }
+  const a=panel(send),b=panel(send)
+  b.m.temperState={delta:7}
+  await syncLife(a,{interaction:'push'})
+  await syncLife(b)
+  assert.equal(temper(b.m).score,8)
+  assert.equal(temper(a.m).score,8)
 })

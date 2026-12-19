@@ -133,7 +133,7 @@ test('without helper acknowledgement is local and reset on a new red alarm', () 
 test('critical indoor warning follows HAUS-OPS reference room threshold', () => {
   const air = airBindings(
     {
-      thresholds: { co2: [0, 500, 700, 1000, 1500, 2500] },
+      thresholds: { co2: [0, 500, 700, 1000, 3000, 5000] },
       rooms: [{ name: 'Office', co2: 'sensor.test' }],
       referenceRoom: 'Office',
     },
@@ -144,17 +144,17 @@ test('critical indoor warning follows HAUS-OPS reference room threshold', () => 
   )
   const m = model({ ...C, ops: { ...C.ops, air } })
   const monitor = alarmMonitor(m, {})
-  m.S.entities['sensor.test'] = { state: '1500' }
+  m.S.entities['sensor.test'] = { state: '2999' }
   assert.equal(monitor.list().length, 0)
-  m.S.entities['sensor.test'].state = '1501'
+  m.S.entities['sensor.test'].state = '3000'
   const minute = 60000
   assert.deepEqual(monitor.list(0), [])
   assert.deepEqual(monitor.list(29 * minute), [])
-  m.S.entities['sensor.test'].state = '1500'
+  m.S.entities['sensor.test'].state = '2999'
   assert.deepEqual(monitor.list(30 * minute), [])
-  m.S.entities['sensor.test'].state = '1600'
+  m.S.entities['sensor.test'].state = '3001'
   assert.deepEqual(monitor.list(31 * minute), [])
-  m.S.entities['sensor.test'].state = '1700'
+  m.S.entities['sensor.test'].state = '3000'
   assert.deepEqual(monitor.list(61 * minute - 1), [])
   assert.equal(monitor.list(61 * minute)[0].id, 'air')
   m.S.entities['sensor.test'].state = '1499'
@@ -225,7 +225,7 @@ test('HAUS-OPS red drives the hut siren until cleared, independently of acknowle
   assert.equal(hutTrigger(m, 'alarm', night), 'sirene')
 })
 
-test('each yellow window alert drives the window scene without rain, even after acknowledgement', () => {
+test('yellow window alerts retain the normal figure and mark the ring, even after acknowledgement', () => {
   const { m, live, send } = fixture()
   const windows = ['alert.fenster1_test_gelb', 'alert.fenster2_test_gelb']
   m.C = { ...m.C, ops: { ...m.C.ops, yellow: [...windows, 'alert.temperatur_gelb'] } }
@@ -238,7 +238,11 @@ test('each yellow window alert drives the window scene without rain, even after 
   assert.deepEqual(m.hutWindows, [])
   for (const id of windows) {
     send(id, 'on')
-    assert.ok(puls().includes(m.esc('"base":"fenster"')))
+    const view=puls()
+    assert.ok(view.includes(m.esc('"notice":true')))
+    assert.match(view,/data-mood="hinweis"/)
+    assert.match(view,/<haus-huettchen [^>]* mood="fein"/)
+    assert.ok(!view.includes(m.esc('"base":"fenster"')))
     assert.ok(m.hutWindows.includes(id))
     send(id, 'off')
   }

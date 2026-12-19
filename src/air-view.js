@@ -1,4 +1,4 @@
-import { airNow, colors, labels, keys, names, units } from './air.js'
+import { airNow, airRoomScope, colors, labels, keys, names, units } from './air.js'
 import { btn, icon } from './ui.js'
 import { ventState } from './ventilation.js'
 const finite = Number.isFinite
@@ -31,7 +31,7 @@ function ring(a, q) {
       return `<text x="${x}" y="${y + 4}" text-anchor="middle">${v}</text>`
     })
     .join('')}<circle cx="${x}" cy="${y}" r="7" stroke="#181624" stroke-width="3" fill="white"/></svg>
- <div class="glass"><strong>${n(q.index)}</strong>${badge(a.stage(q.index))}${q.lead ? `<small>wegen ${names[q.lead.key]}</small>` : ''}</div></div>`
+ <div class="glass"><strong>${n(q.index)}</strong>${badge(q.level)}${q.lead ? `<small>wegen ${names[q.lead.key]}</small>` : ''}</div></div>`
 }
 function metrics(a, list, h) {
   return keys
@@ -120,9 +120,13 @@ function week(m, a, r, h) {
 export function airView(m) {
   const { C, S, esc, fmt } = m,
     a = C.air,
-    q = airNow(m),
     h = S.airHistory,
-    tab = S.aqTab || 0
+    tab = S.aqTab || 0,
+    own = C.child?.own,
+    scope = airRoomScope(C),
+    q = airNow(m, tab === 0 ? scope : undefined)
+  const ownFirst = (x,y) => own ? Number(y.id === own) - Number(x.id === own) : 0
+  if (own && tab !== 0) q.rooms.sort(ownFirst)
   const selected = q.rooms.find((r) => r.id === S.aqRoom),
     room = q.rooms[0]
   const outdoor = m.num(a.temp),
@@ -131,16 +135,16 @@ export function airView(m) {
     finite(q.outside) && q.outside >= 0
       ? `Außen · AQI ${n(q.outside)} ${badge(Math.min(4, q.rating.level), q.rating.label)}${finite(t) ? ' · ' + fmt(t, 1, '°C') : ''}`
       : ''
-  const updated = Date.parse(m.entity(a.index || q.lead?.id).last_updated)
+  const updated = Date.parse(m.entity((!scope && a.index) || q.lead?.id).last_updated)
   let title = ['Luftqualität', 'Räume', 'Verlauf'][tab],
     sub = [
-      `Innen · Index 0–250${finite(updated) ? ' · vor ' + Math.max(0, Math.floor((Date.now() - updated) / 60000)) + ' min' : ''}`,
+      `${scope ? esc(room?.name || scope) : own ? 'Gesamtes Haus' : 'Innen'} · Index 0–250${finite(updated) ? ' · vor ' + Math.max(0, Math.floor((Date.now() - updated) / 60000)) + ' min' : ''}`,
       `${q.rooms.filter((r) => m.num(r.co2) > a.points.co2[2]).length} von ${q.rooms.length} Räumen über ${n(a.points.co2[2])} ppm`,
       'Index 0–250 · Farbe = Stufe',
     ][tab]
   let body = ''
   if (tab === 0) {
-    const maximum = a.maximum !== false
+    const maximum = !scope && a.maximum !== false
     const list = maximum
       ? keys.flatMap((key) => {
           const readings = q.rooms.flatMap((r) =>
@@ -161,26 +165,29 @@ export function airView(m) {
         ? `10 min → ca. ${n(Math.max(400, co - drop))} ppm`
         : '5–10 min Stoßlüften'
     body =
-      (finite(q.index) ? ring(a, q) : '<p>Kein Innenindex verfügbar</p>') +
+      (finite(q.index) ? ring(a, q) : scope
+        ? `<div class="glass aq-card"><b>${esc(room?.name || own)}</b><p>${keys.some(k => room?.[k]) ? 'Aktuell keine Luftmesswerte verfügbar.' : 'Für dein Zimmer ist kein Luftqualitätssensor eingerichtet.'}</p></div>`
+        : '<p>Kein Innenindex verfügbar</p>') +
       (q.advice
         ? `<div class="glass aq-card aq-${q.advice}"><b>${q.advice === 'open' ? 'Jetzt lüften lohnt sich' : 'Fenster lieber zu'}</b><div>${out}</div>${q.advice === 'open' ? `<div class="row"><small>${first?.lead ? esc(first.name) + ' zuerst:<br>' : ''}${tip}</small>${vent && !vent.locked ? btn(vent.minutes ? 'ventSheet' : 'vent:boost', vent.minutes ? 'Turbo läuft · ' + vent.minutes + ' min' : 'Lüftung Turbo · ' + C.vent.turbo + ' min', '', 'aq-boost') : ''}</div>` : ''}</div>`
         : '') +
       (list.length ? `<small>${maximum ? 'Höchste Werte im Haus' : esc(room.name)}</small>` : '') +
       metrics(a, list, h) +
-      `<small>${keys
+      (scope ? '' : `<small>${keys
         .filter((k) => !q.rooms.some((r) => r[k]))
         .map((k) => names[k] + ': kein Sensor')
-        .join(' · ')}</small>`
+        .join(' · ')}</small>`)
   } else if (tab === 1) body = roomsView(m, a, q, out)
   else {
     const ranked = [...q.rooms].sort(
-      (x, y) => (h?.result[y.id]?.high?.value ?? -1) - (h?.result[x.id]?.high?.value ?? -1),
+      (x, y) => ownFirst(x,y) || (h?.result[y.id]?.high?.value ?? -1) - (h?.result[x.id]?.high?.value ?? -1),
     )
     const r = h?.result[selected?.id || 'all']
     const buttons = [
       { name: 'Gesamt', id: 'all' },
       ...ranked.filter((x, i) => S.aqMore || i < 3 || x === selected),
     ]
+    if (own && buttons[1]?.id === own) buttons.unshift(buttons.splice(1,1)[0])
     body = `<div class="aq-tabs glass aq-select ${S.aqMore ? 'more' : ''}">${buttons.map((x) => btn('aqRoom:' + esc(x.id), esc(x.name), '', x.id === (selected?.id || 'all') ? 'on' : '')).join('')}${ranked.length > 3 ? btn('aqMore', S.aqMore ? 'Weniger' : 'Mehr ›', '', 'aq-more') : ''}</div>`
     if (selected) {
       const climate = [
@@ -196,17 +203,17 @@ export function airView(m) {
         : 'Verlauf wird geladen …'
     if (selected) body += metrics(a, selected.metrics, h)
   }
-  return `<section class="aq" data-key="air-${tab}" style="--tone:${finite(q.index) ? colors[a.stage(q.index)] : '#867aba'}"><header><div><h1 id="heading">${title}</h1><small>${sub}</small></div>${btn('close', icon('close'), 'Schließen', 'chip')}</header><div class="glass aq-tabs">${['Jetzt', 'Räume', 'Verlauf'].map((s, i) => btn('aqTab:' + i, s, '', tab === i ? 'on' : '')).join('')}</div>${body}</section>`
+  return `<section class="aq" data-key="air-${tab}" style="--tone:${finite(q.index) ? colors[q.level] : '#867aba'}"><header><div><h1 id="heading">${title}</h1><small>${sub}</small></div>${btn('close', icon('close'), 'Schließen', 'chip')}</header><div class="glass aq-tabs">${['Jetzt', 'Räume', 'Verlauf'].map((s, i) => btn('aqTab:' + i, s, '', tab === i ? 'on' : '')).join('')}</div>${body}</section>`
 }
 export function airAction(host, key, id) {
   const { S, C } = host.m
   if (key === 'roomClimate') {
     const room = C.air.rooms.find((x) => x.id === S.room.id || x.aliases.includes(S.room.id))
-    S.aqRoom = room?.id
+    S.aqRoom = room?.id === C.child?.own ? airRoomScope(C) : room?.id
     S.aqTab = room ? 2 : 1
   } else if (key === 'luft') {
     S.aqTab = 0
-    S.aqRoom = null
+    S.aqRoom = airRoomScope(C) || null
   } else if (key === 'aqTab') S.aqTab = Number(id)
   else if (key === 'aqRoom') {
     S.aqRoom = id

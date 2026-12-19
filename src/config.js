@@ -33,8 +33,8 @@ const C = {
     }),
     room('kueche', 'Küche', 0, [57, 0, 43, 34]),
     room('esszimmer', 'Esszimmer', 0, [57, 34, 43, 34]),
-    room('carla', 'Carla', 1, [0, 0, 50, 50]),
-    room('alwin', 'Alwin', 1, [50, 0, 50, 50]),
+    room('mia', 'Mia', 1, [0, 0, 50, 50]),
+    room('ben', 'Ben', 1, [50, 0, 50, 50]),
     room('schlafzimmer', 'Schlafzimmer', 1, [0, 50, 100, 50]),
     room('garten', 'Garten', 0, [0, 68, 100, 32], {
       outside: true,

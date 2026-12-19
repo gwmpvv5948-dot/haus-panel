@@ -1,3 +1,9 @@
+import { loadQueueArt } from './queue-order.js'
+import { startThoughts, previewThought, replyThought, thoughtStyle } from './hut-thoughts.js'
+import { reportCards } from './hut-attention.js'
+import { hearts, touchHut } from './hut-temper.js'
+import { bookStyle } from './hut-journal.js'
+import { registerStudio } from './hut-studio.js'
 import { albumAction } from './album-flip.js'
 import { trial, updateTrial } from './hut-test.js'
 import { syncLife, lifeStyle, trialStyle } from './hut-life.js'
@@ -7,7 +13,7 @@ import { hutStyle, initHut, tapHut, saveHut } from './huettchen.js'
 import { libraryAction } from './music-library.js'
 import { splash, auroraStyle, startSplash } from './aurora.js'
 import fleetStyle from './fleet-style.js'
-import {carLids,carSoc,demoFleet} from './fleet.js'
+import {carContacts,carLids,carSoc,demoFleet} from './fleet.js'
 import {bindCar,carAction} from './fleet-actions.js'
 import areasStyle from './areas-style.js'
 import securityStyle from './security-style.js'
@@ -19,7 +25,7 @@ import { bindPlayer, mediaAction, openPlayer, syncMedia, setVolumes } from './me
 import { group, levels } from './media.js'
 import ventStyle from './vent-style.js'
 import { syncVent, bindVent, ventAction, trend } from './ventilation.js'
-import { changeRoomTarget, heatingStyle } from './heating.js'
+import { changeRoomTarget, heatingStyle, monitorValves } from './heating.js'
 import { acAction, bindAC } from './ac-sheet.js'
 import { acHistory } from './ac-history.js'
 import { syncAC } from './ac.js'
@@ -30,6 +36,7 @@ import { loadAir } from './air-history.js'
 import { bindAir } from './air-gestures.js'
 import { cancelVolume, slideVolume } from './volume.js'
 import { fetchForecast } from './forecast.js'
+import { childHass } from './child-access.js'
 import { firstRoom, radio } from './household.js'
 import { loadGateHistory, mqttGate } from './gate-history.js'
 import { gateDirect, gateCheck, gateBackup, gateCommand, confirmGate, gateView } from './garage.js'
@@ -57,11 +64,12 @@ import { render } from './render.js'
 import { english } from './english.js'
 
 registerHut()
+registerStudio()
 
 export class HausPanel extends HTMLElement {
   constructor() {
     super()
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}${hutStyle}${lifeStyle}${trialStyle}</style><div class="app boot">
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}${acStyle}${ventStyle}${heatingStyle}${airStyle}${mediaStyle}${lightStyle}${securityStyle}${areasStyle}${fleetStyle}${auroraStyle}${hutStyle}${lifeStyle}${bookStyle}${trialStyle}${thoughtStyle}</style><div class="app boot">
       <div class="sky"><i></i><i></i><i></i></div>${splash}
       <div class="banner glass pill">Keine Verbindung</div>
       <main></main><div class="dock"></div><div class="scenes"></div>
@@ -95,7 +103,9 @@ export class HausPanel extends HTMLElement {
   }
   set route(value) {
     this._route = value
-    this.path = value?.path || ''
+    const path = value?.path || ''
+    if (path === this.path && this.mixing) return
+    this.path = path
     this.routePage()
   }
   get route() {
@@ -112,7 +122,7 @@ export class HausPanel extends HTMLElement {
     if (this.m) this.sync()
   }
   get hass() {
-    return this._hass
+    return childHass(this._hass, this.m?.C.child)
   }
   connectedCallback() {
     this.boot = startSplash(this)
@@ -128,7 +138,14 @@ export class HausPanel extends HTMLElement {
     }, { capture: true, signal })
     this.shadowRoot.addEventListener('pointerdown', () => this.app.classList.remove('keyboard-nav'),
       { capture: true, signal })
-    this.shadowRoot.addEventListener('hut-pet', () => syncLife(this, { pet: true }), { signal })
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.m) { this.m.visited = false; if(this.m.life?.shared) syncLife(this); this.queue() }
+    }, { signal })
+    this.shadowRoot.addEventListener('hut-stroking', e => {
+      if (e.target.full && !(this.m.temperState?.upset > Date.now())) hearts(e.target)
+    }, { signal })
+    this.shadowRoot.addEventListener('hut-pet', e => this.action(e.detail?.action || 'hutPet',e.detail?.gesture), { signal })
+    startThoughts(this,signal)
     bindCar(this,signal)
     bindSecurity(this,signal)
     bindLights(this, signal)
@@ -141,7 +158,7 @@ export class HausPanel extends HTMLElement {
     this.shadowRoot.addEventListener(
       'click',
       (e) => {
-        const heat = e.target.closest('.heat-grid button')
+        const heat = e.target.closest('.heat-grid button:not([data-action])')
         if (heat) return changeRoomTarget(this, heat)
         const el = e.target.closest('[data-action]')
         if (el) this.action(el.dataset.action)
@@ -219,6 +236,19 @@ export class HausPanel extends HTMLElement {
     this.frame = 0
     this.app.classList.add('paused')
   }
+  get mixing() {
+    return this.detail?.[0] === 'media' && this.m?.S.mpTab === 'mix'
+  }
+  refreshRegistry() {
+    // Sonos regrouping can trigger registry events. Keep live states flowing
+    // and defer the full panel rebuild until the player is closed.
+    if (!this.mixing) return this.init()
+    if (this.deferredRegistry === this.generation) return
+    const generation = this.deferredRegistry = this.generation
+    this.$('dialog').addEventListener('close', () => {
+      if (this.isConnected && this.generation === generation) this.init()
+    }, { once: true, signal: this.abort.signal })
+  }
   async init() {
     this.clearUndo()
     if (!this.isConnected || !this.hass || !this.hasConfig) return
@@ -259,9 +289,10 @@ export class HausPanel extends HTMLElement {
     this.$('.dock').hidden = false
     const m = (this.m = model(config))
     if (o.demo) { demo(m); demoFleet(m) }
-    else this.unsub = observe(this.hass, () => this.init())
+    else this.unsub = observe(this.hass, () => this.refreshRegistry())
     initHut(m, o.demo ? m.S.entities : this.hass.states)
     this.ops = actions(m, this)
+    m.reportCards = cards => reportCards(this,cards)
     m.alarms = this.alarms = alarmMonitor(m, this)
     Object.assign(this, pulseView(m), roomView(m), energyView(m))
     this.app.classList.toggle('fast', !!config.leistungsmodus)
@@ -269,7 +300,7 @@ export class HausPanel extends HTMLElement {
       if (typeof value === 'string') this.app.style.setProperty('--' + key, value)
     this.sync(true)
     syncLife(this)
-    m.S.room = firstRoom(m.roomOrder, m.S.first)
+    m.S.room = firstRoom(m.roomOrder, config.child?.own || m.S.first)
     this.routePage()
     // Paint Puls before starting nonessential history requests.
     requestAnimationFrame(() => setTimeout(() => {
@@ -333,6 +364,10 @@ export class HausPanel extends HTMLElement {
           monitored.add(mqtt.uptime)
         }
       }
+      if (this.m.C.child) {
+        const own = this.m.C.rooms.find(r => r.id === this.m.C.child.own)
+        if (own?.climate) monitorValves(monitored, h.states[own.climate])
+      }
       for (const id of monitored) {
         const next = h.states[id]
         if (S.entities[id] === next) continue
@@ -355,6 +390,7 @@ export class HausPanel extends HTMLElement {
     for (const car of this.m.C.fleet || []) {
       carSoc(this.m, car)
       carLids(this.m, car)
+      carContacts(this.m, car)
     }
     syncMedia(this)
     syncAC(this)
@@ -397,6 +433,7 @@ export class HausPanel extends HTMLElement {
     let [page, id] = this.path.split(/[?#]/)[0].split('/').filter(Boolean)
     if (!page) page = history.state?.hausPage || C.startbildschirm
     if (!['puls', 'raeume', 'energie', 'grundriss', 'luft', 'licht','auto'].includes(page)) page = 'puls'
+    if (C.child && !['puls','raeume','energie'].includes(page)) page = 'puls'
     const previous = S.page
     const openAir = page === 'luft'
     const openLight = page === 'licht'
@@ -404,7 +441,7 @@ export class HausPanel extends HTMLElement {
     if (openAir || openLight || openCar) page = 'puls'
     S.page = page
     if (page === 'energie' && previous !== page) statistics(this.hass,this.m,()=>this.queue())
-    if (page === 'raeume') S.room = roomOrder.find((r) => r.id === id) || firstRoom(roomOrder, S.first)
+    if (page === 'raeume') S.room = roomOrder.find((r) => r.id === id) || firstRoom(roomOrder, C.child?.own || S.first)
     if(openCar && this.detail?.[0]==='auto')return this.queue()
     this.close()
     if(openCar)this.show('auto')
@@ -490,6 +527,7 @@ export class HausPanel extends HTMLElement {
       ).onfinish = () => copy.remove()
     }
     render(main, content, this.localize)
+    this.checkThoughts?.()
     main.querySelector('haus-huettchen')?.updateGreeting()
     fitRoom(this)
     if (oldKey !== key) {
@@ -531,7 +569,7 @@ export class HausPanel extends HTMLElement {
           )
           .join('') +
         '</nav>' +
-        btn('scenes', icon('spark', 26), 'Szenen', 'glass sparkle'),
+        (C.child ? '' : btn('scenes', icon('spark', 26), 'Szenen', 'glass sparkle')),
       this.localize,
     )
     if (this.boot && S.online) this.boot.ready(C.startCounts)
@@ -546,6 +584,7 @@ export class HausPanel extends HTMLElement {
         if (list) list.scrollTop = S.library.scroll
         S.library.restoreScroll = false
       }
+      if (S.mpTab === 'queue' || S.library?.category === 'queue') loadQueueArt(this)
       const slider = dialog.querySelector('[data-volume]')
       if (slider && !this.volumeDrag) slider.value = slider.defaultValue
       const log = dialog.querySelector('.gate-log')
@@ -554,6 +593,7 @@ export class HausPanel extends HTMLElement {
     }
   }
   emit(type, detail) {
+    if (this.m?.C.child && type === 'hass-more-info') return
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }))
   }
   beep(red) {
@@ -614,11 +654,13 @@ export class HausPanel extends HTMLElement {
     this.detail = null
     this.$('dialog').style.removeProperty('translate')
     this.$('dialog').close()
+    if(this.m) this.checkThoughts?.()
     if (this.undoButton) this.app.append(this.undoButton)
     this.$('.scenes').replaceChildren()
     this.app.classList.remove('expanded')
   }
   show(key, id, roomPlayer = false) {
+    if (this.m?.C.child && !(key === 'media' && this.m.C.child.speakers?.includes(id)) && !['heat','water','security','journal','hutLife','hutTest','hutStudio','hutOptions','weather','color','dial','fan','years','roomClimate','luft'].includes(key)) return
     if(key==='auto')this.m.S.carTab=0
     if(key==='security') openSecurity(this)
     if (key === 'lights') openLights(this, id)
@@ -633,6 +675,7 @@ export class HausPanel extends HTMLElement {
     const dialog = this.$('dialog')
     render(dialog, details(this, key, id), this.localize)
     if (!dialog.open) dialog.showModal()
+    this.checkThoughts?.()
   }
   shiftRoom(delta) {
     const { roomOrder: rooms, S } = this.m
@@ -710,13 +753,22 @@ export class HausPanel extends HTMLElement {
       ],
     })
   }
-  action(value) {
+  action(value, gesture) {
+    if(this.m?.life?.shared && !this.m.S.demo && ['hutPet','hutPush','hutPress'].includes(value)){
+      const action={hutPet:'pet',hutPress:'press',hutPush:'push'}[value]
+      const interaction=action==='push' && gesture?.power<.32 && gesture.fromX==null?'nudge':action
+      return syncLife(this,{interaction}).then(ok=>{
+        if(ok) touchHut(this,action,gesture)
+      })
+    }
     if (value === 'menu') {
       this.close()
       return this.emit('hass-toggle-menu')
     }
     if (!this.m) return
     const { S, C, name, esc, attr } = this.m
+    if (C.child && value.startsWith('mp:') && !/^mp:(remove|raise|lower|play|prev|next|mute|repeat|shuffle|queue|moreQueue|back)(:|$)/.test(value)) return
+    if (C.child && !/^(media|album|ml|mp):/.test(value) && value !== 'detail:hutLife' && !/^(?:heat|water|waterDay|security|sc:history|sc:event|puls|mute|raeume|energie|years|room|nextRoom|prevRoom|expandRoom|roomClimate|airMetric|airDays|luft|aqTab|aqRoom|aqMore|aqTable|aqCell|weather|close|color|dial|minus|plus|toggle|fanSheet|fan|hut|hutLife|hutPet|hutPress|hutPush|hutOptions|hutSave|trial|studio|studioBack|book|thought)(?:$|:)/.test(value)) return
     if (/^ac(?:Set|Reload|Resume|Step)?(?:$|:)/.test(value)) return acAction(this,value)
     if(value.startsWith('fc:'))return carAction(this,...value.split(':').slice(1))
     if(C.fleet?.length&&(value==='car'||value==='detail:car'||value.startsWith('car:'))){
@@ -730,10 +782,22 @@ export class HausPanel extends HTMLElement {
     if (value.startsWith('mp:')) return mediaAction(this, ...value.split(':').slice(1))
     const [key, id] = value.split(':')
     switch (key) {
+      case 'thought': return id === 'reply' ? replyThought(this) : previewThought(this)
+      case 'book':
+        this.show('journal', id)
+        if (!this.m.life.diary) return syncLife(this)
+        return
+      case 'studio': return this.show('hutStudio',this.detail?.[0]==='hutTest' ? this.detail[1] : null)
+      case 'studioBack': return this.detail?.[1] ? this.show('hutTest',this.detail[1]) : this.show('hutLife')
       case 'trial':
         if (id === 'start') return this.show('hutTest', trial(this.m.life))
         return updateTrial(this, ['pet', 'reset'].includes(id) ? id : 'skip', id)
-      case 'hutPet': return syncLife(this, { pet: true })
+      case 'hutPush':
+        touchHut(this,'push',gesture)
+        if (this.m.life?.story_support) return syncLife(this,{shove:true})
+        return
+      case 'hutPress': return touchHut(this,'press')
+      case 'hutPet': return touchHut(this,'pet') && syncLife(this, { pet: true })
       case 'hut': return tapHut(this)
       case 'hutSave': return saveHut(this)
       case 'waterDay':
@@ -781,7 +845,7 @@ export class HausPanel extends HTMLElement {
       case 'energie':
         return this.go(key)
       case 'raeume':
-        return this.go(key, firstRoom(this.m.roomOrder, S.first)?.id)
+        return this.go(key, firstRoom(this.m.roomOrder, C.child?.own || S.first)?.id)
       case 'nextRoom':
         return this.shiftRoom(1)
       case 'prevRoom':

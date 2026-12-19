@@ -96,3 +96,28 @@ test('Offline sperrt alle Stufen und behält die letzte Anzeige', (t) => {
   t.mock.timers.tick(600)
   assert.deepEqual(h.calls, [])
 })
+
+import { configure } from '../src/discovery.js'
+test('CO₂ warning respects explicit room despite a misleading station prefix', t => {
+  const {m,v}=fixture(t)
+  const shared='sensor.wohnzimmer_demo_main_co2'
+  const child='sensor.wohnzimmer_demo_secondary_co2'
+  const areas=['Wohnzimmer','Küche','Ben'].map(name=>({name,area_id:name.toLowerCase()}))
+  const profile={ light_selection_saved:true, air_quality:{roomSensors:{
+    'Wohn- & Esszimmer':{co2:shared}, Küche:{co2:shared}, Ben:{co2:child},
+  }}}
+  const states={
+    [shared]:{state:'679',attributes:{device_class:'carbon_dioxide'}},
+    [child]:{state:'2499',attributes:{device_class:'carbon_dioxide'}},
+  }
+  const registry=Object.keys(states).map(entity_id=>({entity_id}))
+  const c=configure({states},{},areas,[],registry,{},{profile})
+  Object.assign(m.S.entities,states)
+  m.C.airSources=c.airSources
+  v.co2=child
+  v.trends={[child]:25}
+  assert.equal(staleAir(m),'')
+  states[child].state='2500'
+  assert.match(staleAir(m),/Ben · CO₂/)
+  assert.equal(c.airSources[shared],'Wohnzimmer')
+})

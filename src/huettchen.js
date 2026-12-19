@@ -1,3 +1,6 @@
+import { roofWind } from './hut-wind.js'
+import { bubble } from './hut-thoughts.js'
+import { temper } from './hut-temper.js'
 import { syncLife } from './hut-life.js'
 import { redOpsAlarm } from './alarms.js'
 import { demoCards } from './hut-demo.js'
@@ -158,26 +161,44 @@ export function hutTrigger(m, mood, now) {
 export function hutCore(m, count, fallback, now = new Date()) {
   if (!m.hut?.enabled || (!m.S.online && !Object.keys(m.S.entities).length)) return fallback
   const { mood, text, alarm } = hutState(m, count, now)
-  const ids = mood === 'hinweis' ? m.hutWindows || [] : []
+  const figureMood = mood === 'hinweis' ? 'fein' : mood
   const context = contextScenes(
     m.hut,
     conditions(m, now),
-    mood,
+    figureMood,
     hutTrigger(m, mood, now),
-    ids.map((id) => m.S.entities[id]),
+    [],
     now,
   )
+  context.notice = mood === 'hinweis'
+  if (context.notice && !m.ambience?.critical)
+    context.music = (m.hut.players ?? m.hut.available).some(id => m.state(id) === 'playing')
   context.arrival = mood === 'hinweis' && count === 1 && m.S.arrival === 'welcome' && !!m.C.hall
-  const activity = m.hut.life && mood === 'fein' && !context.trigger && m.life?.activity
-  if (activity && m.hut.random && !context.weather && !context.coffee &&
+  const feeling = m.hut.life && m.life && temper(m)
+  if (feeling && ['fein','hinweis'].includes(mood)) {
+    context.wind = m.C.weather ? roofWind(m.state(m.C.weather),m.attr(m.C.weather) || {}) : null
+    context.hairDay = !!context.wind
+    context.motionScore = feeling.mood === 'Verärgert' ? Math.min(2, feeling.score) : feeling.score
+    context.joyful = feeling.score >= 9 && feeling.mood !== 'Verärgert'
+    if (m.missedAt && Date.now() - m.missedAt < 15000) context.missedAt = m.missedAt
+  }
+  if (m.ambience) Object.assign(m.ambience,{mood:feeling?.mood,hairDay:context.hairDay})
+  const activity = m.hut.life && figureMood === 'fein' && !context.trigger && m.life?.activity
+  if (activity && feeling.score > 4 && m.hut.random && !context.weather && !context.coffee &&
       ['pfeifen', 'kraftsport', 'tanzen'].includes(activity)) context.activity = activity
+  if (activity) context.life = {energy: m.life.energy, interest: m.life.interest, mood: feeling.mood, score: feeling.score, traits: m.life.traits}
   const { trigger } = context
   const prefs = m.hut
   const label = m.esc(text.replace('Alarm · ', 'Alarm: '))
   return `<div class="glass core hut" ${activity ? 'data-life="' + m.esc(activity) + '"' : ''} data-mood="${mood}" aria-live="polite">
-    <button data-action="hut" data-source="${alarm || ''}" aria-label="${label}">
-    <haus-huettchen ${prefs.squish ? 'squish' : ''} ${prefs.vibration ? 'vibration' : ''} ${prefs.sound ? 'sound' : ''} strength="${prefs.strength}" context="${m.esc(JSON.stringify(context))}" mood="${mood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
-    <strong>${alarm ? 'Alarm ·<small>' + m.esc(text.slice(8)) + '</small>' : text}</strong></button></div>`
+    <button data-action="hut" ${feeling && ['fein','hinweis'].includes(mood) ? 'data-touch' : ''} data-source="${alarm || ''}" aria-label="${label}">
+    <haus-huettchen ${context.hairDay ? 'bad-hair' : ''} ${prefs.squish ? 'squish' : ''} ${prefs.vibration ? 'vibration' : ''} ${prefs.sound ? 'sound' : ''} strength="${prefs.strength}" context="${m.esc(JSON.stringify(context))}" mood="${figureMood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
+    <strong>${alarm ? 'Alarm ·<small>' + m.esc(text.slice(8)) + '</small>' : mood === 'fein' && feeling ? feeling.mood : text}</strong>${feeling && ['fein','hinweis'].includes(mood) ? `<span class="hut-score">Laune ${feeling.score}/10</span>` : ''}</button>
+    ${prefs.life && m.life?.traits ? `<button class="hut-diary" data-action="book:days" aria-label="Tagebuch öffnen">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
+        <path d="M16 4v7l1.5-1.4L19 11V4" fill="#ffb29c" stroke="none"/>
+      </svg></button>` : ''}${feeling && mood !== 'alarm' && !m.ambience?.critical ? bubble(m.thought) : ''}</div>`
 }
 
 export const hutStyle = `
@@ -187,8 +208,12 @@ export const hutStyle = `
 .hut[data-mood=alarm]{border-color:#f0645a;background:radial-gradient(#ff716333,#90292e88);--c:#f0645a}
 .hut[data-mood=nacht]{border-color:#8c96f0;background:radial-gradient(#344481aa,#111735cc);--c:#8c96f088}
 .hut>button{position:absolute;inset:0;border-radius:50%;display:flex;flex-direction:column;gap:0}
-.hut>button:has(haus-huettchen[squish]){touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none}
+.hut>button.hut-diary{inset:calc(100% + 1px) auto auto 50%;translate:-50% -50%;width:44px;height:44px;align-items:center;justify-content:center;z-index:2;color:#fff4db}
+.hut-diary:before{content:'';position:absolute;inset:5px;border:1px solid #ffe6bc85;background:linear-gradient(145deg,#62483e,#30273d);border-radius:50%;box-shadow:0 3px 9px #19112050;z-index:-1}
+.hut>button:is([data-touch],:has(haus-huettchen[squish])){touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none}
 .hut haus-huettchen{display:block;width:62%;aspect-ratio:1;margin-top:-6%}
+.hut-score{font-size:min(12px,6.1cqw);font-weight:600;line-height:1.2}
+.hut button:has(.hut-score) haus-huettchen{width:66%;margin-top:-6%}
 .hut strong{font-size:min(19px,11.7cqw);font-weight:700;line-height:1.08;max-width:83%;margin-top:-3%}
 .hut[data-mood=alarm] strong{width:78%;margin-top:-6%;font-size:min(17px,10cqw)}
 .hut strong small{display:block;margin:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(14px,8cqw);letter-spacing:0}
@@ -202,6 +227,32 @@ export const hutStyle = `
 .hut-demo [data-mood=alarm] span{border-color:#ff7066}
 .hut-demo [data-mood=nacht] span{border-color:#979fff}
 .hut-demo haus-huettchen{width:80%}
+@media (max-width: 440px) {
+  .pulse .orbit:has(>.hut){display:block;flex:none;margin-inline:-7px;padding:0;aspect-ratio:1/.72;container-type:inline-size}
+  .pulse .orbit>.core.hut{width:59%;top:50%}
+  .pulse .hut haus-huettchen{width:72%;margin-top:-4%}
+  .pulse .hut strong{margin-top:-5%}
+  .pulse .orbit:has(>.hut)>.orb{position:absolute;translate:-50% -50%;width:17.5%;margin:0;padding:0;gap:2px;line-height:1.1;font-size:clamp(11px,3.35cqw,13px);left:16%;top:18%}
+  .pulse .orbit:has(>.hut)>.orb svg{width:min(5.5cqw,21px);height:min(5.5cqw,21px)}
+  .pulse .orbit:has(>.hut)>.orb :is(small,.aq-badge){font-size:min(3cqw,10px);padding:0 2px}
+  .pulse .orbit:has(>.hut)>.orb:nth-of-type(even){left:84%}
+  .pulse .orbit:has(>.hut)>.orb:nth-of-type(n+3){top:82%}
+  .pulse .orbit:has(>.hut)>.orb.aq-orb{left:19%;top:13%}
+  .pulse .orbit:has(>.hut)>.aq-orb+.orb:nth-of-type(2){left:9%;top:50%}
+  .pulse .orbit:has(>.hut)>.aq-orb~.orb:nth-of-type(4){left:19%;top:87%}
+  .pulse .orbit:has(>.hut)>.aq-orb~.orb:nth-of-type(3){left:84%;top:18%}
+  .pulse .orbit:has(>.hut)>.aq-orb~.orb:nth-of-type(5){left:84%;top:82%}
+  .pulse .child-orbit:has(>.hut)>.aq-orb+.orb:nth-of-type(2){left:19%;top:87%}
+  .pulse .child-orbit:has(>.hut)>.aq-orb~.orb:nth-of-type(3){left:81%;top:13%}
+  .pulse .child-orbit:has(>.hut)>.aq-orb~.orb:nth-of-type(4){left:81%;top:87%}
+  .pulse .child-orbit:has(>.hut)>.orb.temp:nth-last-of-type(2){left:9%;top:50%}
+  .pulse .child-orbit>.orb.temp svg{color:#ffb477}
+  .pulse .child-orbit:has(>.hut)>.orb.drop:last-child{left:91%;top:50%}
+  .pulse .child-orbit>.orb.drop svg{color:#8edfff}
+  .pulse .orbit:has(>.hut):has(.car-orb)>.orb:nth-last-of-type(4){left:81%;top:13%}
+  .pulse .orbit:has(>.hut):has(.car-orb)>.orb:nth-last-of-type(2){left:81%;top:87%}
+  .pulse .orbit:has(>.hut)>.orb.car-orb:last-child{left:91%;top:50%}
+}
 .hut-options summary{padding:12px 0;cursor:pointer}
 .hut-options h3{margin:18px 0 6px}
 .hut-options .ar-menu{justify-content:center;margin-top:14px}
@@ -232,6 +283,14 @@ export function hutOptions(host) {
       ],
       key === "temperature" ? host.m.life.plan.temperature : p[key],
     )}</select></label>`
+  const source = (key,label,domain) => {
+    const current = host.m.life.sources[key] || ''
+    const choices = Object.entries(host.hass.states).filter(([id,e]) =>
+      id.startsWith(domain+'.') && (key!=='solar' || ['kWh','Wh'].includes(e.attributes?.unit_of_measurement)))
+      .map(([id,e])=>[id,e.attributes?.friendly_name || id])
+    if (current && !choices.some(([id])=>id===current)) choices.push([current,current])
+    return `<label>${label}<select name="book-${key}">${options([['','Aus'],...choices],current)}</select></label>`
+  }
   const group = (key, label, ids) =>
     `<details><summary>${label}</summary>${ids.map((id, i) => check(key + i, esc(host.hass.states[id]?.attributes?.friendly_name || host.m.attr(id)?.friendly_name || id), p[key].includes(id))).join('') || 'Keine passenden Entitäten'}</details>`
   return `<div class="ar"><header><h2 id="heading">Hüttchen</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header>
@@ -276,6 +335,11 @@ export function hutOptions(host) {
   ${select('machine', 'Kaffeemaschine', /^(switch|binary_sensor|input_boolean)\./, '6 bis 10 Uhr')}</details>
   ${group('people', 'Heimkommen', p.personIds)}
   ${check('showName', 'Vornamen zur Begrüßung anzeigen', p.showName)}
+  ${host.m.life?.sources ? `<h3>Tagebuch · für alle Geräte</h3>
+  <small>Alle fünf Minuten. Gespeichert werden Tageswerte ohne Liedtitel oder Namen.</small>
+  ${source('weather','Wetter','weather')}
+  ${source('solar','PV-Tagesertrag','sensor')}
+  ${source('music','Musik','media_player')}` : ''}
   <h3>Nachtruhe</h3>
   ${host.m.life?.plan ? `<small>Für alle Geräte · Zeiten in der Zeitzone von Home Assistant. Die Raumtemperatur beeinflusst das Wohlbefinden.</small>
   <label>Schlafbeginn<input type="time" name="lifeStart" value="${host.m.life.plan.start}"></label>
@@ -330,7 +394,8 @@ export async function saveHut(host) {
   if (field('temperature')) {
     const plan = { start: field('lifeStart').value, end: field('lifeEnd').value, temperature: field('temperature').value }
     if (!plan.start || !plan.end) return host.toast('Bitte beide Schlafzeiten angeben')
-    if (!await syncLife(host, { plan })) return
+    const sources = field('book-weather') ? Object.fromEntries(['weather','solar','music'].map(k=>[k,field('book-'+k).value])) : null
+    if (!await syncLife(host, { plan, ...(sources ? {sources} : {}) })) return
   }
   try {
     localStorage.setItem(storageKey, JSON.stringify(opts))
