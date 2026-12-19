@@ -1,0 +1,10 @@
+write_today:
+  name: Heutigen Tagebucheintrag schreiben
+  description: Erstellt den heutigen Eintrag im Hüttchen-Tagebuch. Erfordert Administratorrechte.
+  fields:
+    rewrite:
+      name: Neu schreiben
+      description: Schreibt den vorhandenen Eintrag für heute neu.
+      default: false
+      selector:
+        boolean:

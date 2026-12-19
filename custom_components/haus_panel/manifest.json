@@ -2,7 +2,8 @@
   "domain": "haus_panel",
   "name": "Hüttchen",
   "after_dependencies": [
-    "energy"
+    "energy",
+    "recorder"
   ],
   "categories": [
     "energy.meters_monitoring",
