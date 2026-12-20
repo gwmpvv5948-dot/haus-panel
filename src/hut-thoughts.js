@@ -1,3 +1,7 @@
+import { audioKey, audioLines } from './hut-listening-lines.js'
+import { listening, playback } from './hut-media.js'
+import { library } from './hut-library.js'
+import { topicsFor, touchTopic } from './hut-topics.js'
 import { roofWind } from './hut-wind.js'
 import { personalDecks, personalLine } from './hut-personal.js'
 import { tone, voices, voicedLines, replies, reminderLine } from './hut-tone.js'
@@ -89,11 +93,15 @@ const samples = [
 ]
 export function previewThought(host) {
   const t = host.detail[1]
-  t.index = ((t.index ?? -1)+1) % samples.length
+  t.index = (t.index ?? -1)+1
   const lines = {Müde:'Mein Gähnen hat schon ein Echo.',Glücklich:'Noch einmal kraulen und ich schnurre!',Geborgen:'Zzz … Solarstrom …',Unbehaglich:'Ich hätte gern ein bisschen mehr Gemütlichkeit.'}
   t.thought?.clear?.()
   const key=tone(t.motionScore ?? t.presetMood)
-  show(host,t,key ? voices[key][t.index] : t.index===0 && lines[t.presetMood] || samples[t.index])
+  if(Object.hasOwn(listening,t.scene)) {
+    const lines=audioLines[audioKey(t.scene,tone(t.motionScore ?? Number(host.$('.hut-test [data-trial=motionScore]')?.value || 5)))]
+    return show(host,t,lines[t.index%lines.length])
+  }
+  show(host,t,key ? voices[key][t.index % voices[key].length] : t.index===0 && lines[t.presetMood] || samples[t.index % samples.length])
 }
 
 function show(host, target, text, reply=false) {
@@ -102,7 +110,7 @@ function show(host, target, text, reply=false) {
   requestAnimationFrame(()=>{
     if (target.thought !== item || !host.isConnected) return
     const el = host.$(target===host.m ? '.hut haus-huettchen' : '.hut-test haus-huettchen')
-    if (!el?.full || el.dancer || el.mood==='alarm' || el.mood==='nacht' || el.endFall || el.endWelcome) return
+    if (!el?.full || Object.hasOwn(listening,el.current) || el.dataset?.fest || el.dancer || el.mood==='alarm' || el.mood==='nacht' || el.endFall || el.endWelcome) return
     // Let the bubble coexist with the scheduled badge without covering the figure.
     if (el.context?.notice && (el.current !== 'huepfen' || el.noticeAt-el.time()<500)) return
     el.endThought?.()
@@ -138,7 +146,7 @@ export function replyThought(host) {
   if(!target.thought)return
   target.thought.clear?.()
   if(target.thought.reply){ target.thought=null; host.queue(); return }
-  show(host,target,pick(replies[tone(target.motionScore ?? target.ambience?.mood ?? target.presetMood)] || ['Ihr hört mir ja wirklich zu! ♥','Das bleibt aber unter uns, ja?','Ha! Ich wusste, ihr seid neugierig.']),true)
+  show(host,target,pick(replies[tone(target.motionScore ?? target.ambience?.mood ?? target.presetMood)] || [...library.tap,'Ihr hört mir ja wirklich zu! ♥','Das bleibt aber unter uns, ja?','Ha! Ich wusste, ihr seid neugierig.']),true)
 }
 
 const reminders = {
@@ -154,7 +162,8 @@ const reminders = {
 export function badHairDay(state, attributes) {
   return !!roofWind(state,attributes)
 }
-const hairLines=[
+const nightLines=[...library.night,'Zzz … Solarstrom …','Nur noch fünf Minuten …','Ob Schornsteine auch träumen?']
+const hairLines=[...library.wind,
   'Bad Hair Day. Wer hat mein Dach geföhnt?',
   'Bad Hair Day! Ich brauche einen Dachfrisör.',
   'Bad Hair Day. Mein Kamm hat gekündigt.',
@@ -195,17 +204,26 @@ export function startThoughts(host, signal) {
     return true
   }
   const personal=host.personalDecks ??= personalDecks()
+  const local = host.localThoughtDecks ??= new Map()
+  const pools={...audioLines,wind:hairLines,night:nightLines,music:[...library.music,...reminders.music]}
+  function deckFor(key) {
+    if(!local.has(key)) local.set(key,thoughtDeck(pools[key] ?? library[key]))
+    return local.get(key)
+  }
   function namedDeck(touch){
     return touch?.name && touch.name!=='Jemand' ? personal[touch.action] : null
   }
   function spontaneous() {
     if(!ready() || host.m.thought || Date.now()-last<10000) return schedule(1000)
-    const m=host.m
-    const topics=Object.keys(reminders).filter(key=>m.ambience?.reminders?.includes(key))
+    const m=host.m, el=host.$('.hut haus-huettchen')
+    const topics=Object.keys(reminders).filter(key=>(key!=='music'||playback(m)==='tanzen') && m.ambience?.reminders?.includes(key))
     if(reminderTurn && topics.length){
       const topic=topics[(topics.indexOf(lastTopic)+1)%topics.length]
-      const deck=decks.get(topic)
-      const line=reminderLine(tone(m.ambience?.mood),topic,deck?.peek() ?? pick(reminders[topic]))
+      const voice=tone(m.ambience?.mood)
+      const extra=topic==='luft' && new Date().getDay()===1 && Math.random()<.35 ? 'mondayAir'
+        : topic==='music' && topicsFor(m,el.context).includes('grumpyDance') ? 'grumpyDance' : ''
+      const deck=extra ? deckFor(extra) : topic==='music' ? deckFor('music') : decks.get(topic)
+      const line=extra ? deck.peek() : reminderLine(voice,topic,deck?.peek() ?? pick(reminders[topic]))
       const text=topic==='luft' ? airThought(m.ambience,line) : line
       if(emit(text,false,topic)){
         if(topic==='luft') m.thought.airLine=line
@@ -216,7 +234,11 @@ export function startThoughts(host, signal) {
       return
     }
     reminderTurn=true
-    if(host.$('.hut').dataset.mood==='nacht')return emit(pick(['Zzz … Solarstrom …','Nur noch fünf Minuten …','Ob Schornsteine auch träumen?']))
+    if(host.$('.hut').dataset.mood==='nacht'){
+      const deck=deckFor('night')
+      if(emit(deck.peek())) deck.shown()
+      return
+    }
     const recentTouch=m.life.shared?.recent
     if(recentTouch && recentTouch.at!==host.lastTouchAt && Math.abs(Date.now()/1000-recentTouch.at)<300){
       const deck=namedDeck(recentTouch)
@@ -228,16 +250,34 @@ export function startThoughts(host, signal) {
       }
     }
     const hairDay=m.ambience?.hairDay
-    if(hairDay && host.lastHairDay!==hairDay && emit(pick(hairLines))){
+    if(hairDay && host.lastHairDay!==hairDay && emit(deckFor('wind').peek())){
+      deckFor('wind').shown()
       host.lastHairDay=hairDay
       m.thought.wind=true
       return
     }
     const mood=m.ambience?.mood || m.life.mood
-    const weekday = new Date().getDay()
-    const week = weekday===1?'Montag. Können wir den Tag überspringen?':
-      weekday===5?'Noch zweimal blinzeln, dann Wochenende!':''
-    emit(thoughts(m.life,mood,previous?.event || week,[...recent,...used]))
+    const candidates=topicsFor(m,el.context)
+    const audio=candidates.find(k=>Object.hasOwn(audioLines,k))
+    if(audio && Math.random()<.38){
+      const deck=deckFor(audio)
+      if(emit(deck.peek())){
+        deck.shown()
+        m.thought.contextKey=audio
+        return
+      }
+    }
+    if(Math.random() < (candidates.length>1 ? .45 : .14)){
+      const pairs=candidates.filter(k=>['grumpyDance','sunPower','holidayWindow','heatWindow'].includes(k))
+      const key=pairs.length && Math.random()<.5 ? pick(pairs) : pick(candidates)
+      const deck=deckFor(key)
+      if(emit(deck.peek())){
+        deck.shown()
+        m.thought.contextKey=key
+        return
+      }
+    }
+    emit(thoughts(m.life,mood,previous?.event,[...recent,...used]))
   }
   host.checkThoughts=()=>{
     const m=host.m, a=m.ambience, el=host.$('.hut haus-huettchen')
@@ -250,7 +290,7 @@ export function startThoughts(host, signal) {
       clearTimeout(pending)
       schedule(10000)
     }
-    const topics=a?.reminders || []
+    const topics=(a?.reminders || []).filter(key=>key!=='music'||playback(m)==='tanzen')
     if(a?.hairDay===false){
       host.lastHairDay=false
       if(m.thought?.wind){
@@ -258,6 +298,11 @@ export function startThoughts(host, signal) {
         m.thought=null
         host.queue()
       }
+    }
+    if(m.thought?.contextKey && !topicsFor(m,el?.context).includes(m.thought.contextKey)){
+      m.thought.clear?.()
+      m.thought=null
+      host.queue()
     }
     const stale=m.thought?.topic==='luft' && airThought(a || {},m.thought.airLine)!==m.thought.text
     if(m.thought?.topic && (stale || !topics.includes(m.thought.topic))){
@@ -278,7 +323,7 @@ export function startThoughts(host, signal) {
       m.hutWindows?.length?'Heizen wir heute die Nachbarschaft?':
       a.alarms?'Mein Dach blinkt schon vor lauter Hinweisen.':
       rain?'Immerhin wird mein Dach gewaschen.':
-      el.context?.trigger==='tanzen'?'Endlich mal Musik mit Geschmack!':
+      el.context?.trigger==='tanzen' && playback(m)==='tanzen'?'Endlich mal Musik mit Geschmack!':
       a.count?'Ein Blick auf „Braucht dich“ wäre nett.':''
     if(previous && topics.some(key=>!previous.topics.includes(key))){
       reminderTurn=true
@@ -299,8 +344,11 @@ export function startThoughts(host, signal) {
   const pushes=host.pushDeck ??= thoughtDeck(pushThoughts)
   host.touchThought=(action,touch)=>{
     clearTimeout(pending)
-    const named=touch?.action===action ? namedDeck(touch) : null
-    const deck=named || (action==='push'?pushes:action==='pet'?(petVoices[tone(host.m.ambience?.mood)] || pets):null)
+    const special=touchTopic(action,new Date(),host.pushedAt)
+    if(action==='push') host.pushedAt=Date.now()
+    if(action==='pet') host.pushedAt=null
+    const named=!special && touch?.action===action ? namedDeck(touch) : null
+    const deck=special ? deckFor(special) : named || (action==='push'?pushes:action==='pet'?(petVoices[tone(host.m.ambience?.mood)] || pets):null)
     const text=named?personalLine(deck,touch.name):deck?.peek() ?? 'Hallo? Ich bin kein Schwamm!'
     const until=Date.now()+5000
     function react(){

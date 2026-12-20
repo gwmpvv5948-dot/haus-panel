@@ -6,7 +6,7 @@ const ids = (value) =>
   Array.isArray(value) ? [...new Set(value.filter((id) => valid('alert', id)))] : []
 
 // Read only the mappings. All alert rules, notifications and HAUS-OPS settings remain owned by HAUS-OPS.
-export async function readOps(hass) {
+export async function readOps(hass, onProfile) {
   const yaml = hass.panels?.['haus-ops']?.config
   const loadAir = async () => {
     try {
@@ -24,6 +24,7 @@ export async function readOps(hass) {
     /* HA versions without system data can still use YAML or explicit selectors. */
   }
   const ops = saved || yaml || {}
+  onProfile?.(ops)
   let air
   if (yaml || saved?.air_quality) {
     air = await (pendingAir || loadAir())

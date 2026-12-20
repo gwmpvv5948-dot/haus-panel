@@ -67,15 +67,31 @@ export function asUser(m, args) {
   return {...args, username:account.username}
 }
 
-export async function personalItems(account, uri) {
+export async function personalItems(account, uri, refresh = false) {
   const match = /^([^:]+):\/\/(playlist|album|artist)\/(.+)$/.exec(uri)
   if (!match) throw Error('Collection')
   const [, provider, type, item_id] = match
   const command = type === 'artist' ? 'music/artists/artist_albums' :
     type === 'album' ? 'music/albums/album_tracks' : 'music/playlists/playlist_tracks'
-  const rows = await account.call(command, {item_id,provider_instance_id_or_domain:provider,limit:null})
+  const rows = await account.call(command, {item_id,provider_instance_id_or_domain:provider,limit:null,
+    ...(refresh && type === 'playlist' ? {force_refresh:true,strict_provider_instance:true} : {})})
   return rows.map(t => ({
     name:t.name, uri:t.uri, media_type:t.media_type, artists:t.artists,
     image:t.metadata?.images?.find(i => i.type === 'thumb')?.path,
   }))
+}
+
+// An idle Sonos can still hold a queue, station or paused group source.
+export function defaultLikedPlayback(m,id) {
+  const {C,S} = m
+  const player = C.players?.[id]
+  if (!C.personalMusic || S.demo || !player?.sonos || !player.music?.entity ||
+      !['idle','off'].includes(m.state(id)) || m.missing(id) || m.missing(player.music.entity)) return false
+  const a = m.attr(id)
+  if (a.group_members?.length && a.group_members[0] !== id) return false
+  if (a.media_content_id || a.media_title || a.media_channel || a.media_playlist ||
+      a.queue_size > 0 || a.queue_position > 0 || a.source && !/^sonos$/i.test(a.source)) return false
+  const ma = m.attr(player.music.entity)
+  return !ma.media_content_id && !ma.media_title && !ma.media_playlist &&
+    !ma.active_queue && !['playing','paused','buffering'].includes(m.state(player.music.entity))
 }

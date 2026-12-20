@@ -1,8 +1,9 @@
 import { nativeRows } from './queue-order.js'
 import { asUser } from './music-account.js'
+export const musicPageSize = 120
 export const beats = '<i aria-hidden="true"><em></em><em></em><em></em><em></em></i>'
 
-export async function readQueue(hass, entity, skip = 0, limit = 60, username, tail = false) {
+export async function readQueue(hass, entity, skip = 0, limit = musicPageSize, username, tail = false) {
   async function get(params) {
     const { response } = await hass.callWS({
       type: 'call_service', domain: 'music_assistant', service: 'get_queue',
@@ -25,9 +26,24 @@ export async function readQueue(hass, entity, skip = 0, limit = 60, username, ta
   }
 }
 
+// Sonos may have a transport queue even when Music Assistant controls order.
+export function queueModePlayer(m,id,mode = 'shuffle') {
+  const members = m.attr(id).group_members
+  const leader = members?.includes(id) && m.C.players?.[members[0]] && !m.missing(members[0]) ? members[0] : id
+  for (const speaker of new Set([leader,id])) {
+    const entity = m.C.players?.[speaker]?.music?.entity
+    if (!entity || m.missing(entity)) continue
+    const a = m.attr(entity)
+    const available = mode === 'transport' || (mode === 'repeat' ? ['off','all','one'].includes(a.repeat) : typeof a.shuffle === 'boolean')
+    if (a.active_queue && available &&
+        ['playing','paused','buffering'].includes(m.state(entity))) return entity
+  }
+  return leader
+}
+
 export function queueKey(m, id) {
   const a = m.attr(id)
-  return JSON.stringify([id, a.media_title, a.media_artist, a.queue_position, a.queue_size, m.attr(m.C.players?.[id]?.music?.entity)?.active_queue])
+  return JSON.stringify([id, a.media_title, a.media_artist, a.queue_position, a.queue_size, m.attr(queueModePlayer(m,id)).shuffle, m.attr(m.C.players?.[id]?.music?.entity)?.active_queue])
 }
 
 export async function refreshQueue(host, id, more = false) {
@@ -40,8 +56,15 @@ export async function refreshQueue(host, id, more = false) {
   const skip = more ? S.mpQueue.length - 1 : 0
   let rows, page
   if (target && !nativeQueue(m, id) && !m.missing(target.entity)) {
-    page = await readQueue(hass, target.entity, skip, 60, C.account?.username).catch(() => null)
+    page = await readQueue(hass, target.entity, skip, musicPageSize, C.account?.username).catch(() => null)
     if (page) rows = [...(more ? S.mpQueue : [page.current]), ...page.upcoming]
+  }
+  if (more && !page) {
+    if (host.queueRequest === request && host.m === m && host.detail?.[1] === id) {
+      S.queueMoreError = true
+      host.toast('Warteschlange konnte nicht nachgeladen werden.')
+    }
+    return
   }
   if (!rows && hass.services?.sonos?.get_queue && m.attr(id).media_duration) {
     try {
@@ -49,6 +72,7 @@ export async function refreshQueue(host, id, more = false) {
     } catch {}
   }
   if (host.queueRequest !== request || host.m !== m || host.detail?.[1] !== id) return
+  S.queueMoreError = false
   S.mpQueue = Array.isArray(rows) ? rows : []
   S.mpQueueMA = !!page
   S.mpQueueMore = !!page?.more
@@ -61,24 +85,28 @@ export function nativeQueue(m, id) {
   return !!target && m.attr(id).queue_position > 0 && !m.attr(target.entity).active_queue
 }
 
-function spotifyTrack(uri) {
+export function spotifyTrack(uri) {
   return String(uri || '').replace(/%3a/ig, ':')
     .match(/^(?:x-sonos-spotify:)?spotify(?:--[\w-]+)?(?::\/\/track\/|:track:)([a-zA-Z0-9]{22})(?:[?#]|$)/i)?.[1]
 }
 
 export const nativeHint = 'Starte zuerst einen Song über „Meine Musik“. Die Sonos-Warteschlange hat kein bestätigtes Spotify-Konto.'
 
-// Only Alex confirmed the association with Spotify service account 1 on Sonos.
+// Native playback requires an explicitly mapped owner and Sonos service number.
 export function ownsNative(host, id) {
   const {m,hass} = host
   const account = m.C.account
   const source = m.attr(id).media_content_id || ''
-  return account?.username === 'alex' && account.id === m.C.musicUser &&
+  const mapping = m.C.nativeSpotify
+  const serial = /[?&]sn=(\d+)(?:&|$)/.exec(source)?.[1]
+  return !!account?.username && account.username === mapping?.username &&
+    Number.isSafeInteger(mapping.serial) && serial === String(mapping.serial) &&
+    account.id === m.C.musicUser &&
     hass.user?.id === account.id && hass.user.is_owner === true &&
-    /^x-sonos-spotify:/i.test(source) && /[?&]sn=1(?:&|$)/.test(source)
+    /^x-sonos-spotify:/i.test(source)
 }
 
-async function resolveSpotify(account, uri) {
+export async function resolveSpotify(account, uri) {
   const track = spotifyTrack(uri)
   if (track) return track
   const libraryId = /^library:\/\/track\/(\d+)$/.exec(uri)?.[1]
@@ -90,8 +118,8 @@ async function resolveSpotify(account, uri) {
     /^[a-zA-Z0-9]{22}$/.test(p.item_id))?.item_id
 }
 
-export function tick(host, view, index) {
-  const ack = view.ack = {index:Number(index)}
+export function tick(host, view, index, action = 'next') {
+  const ack = view.ack = {index:Number(index), action}
   host.queue()
   setTimeout(() => {
     if (view.ack !== ack) return

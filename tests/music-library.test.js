@@ -42,7 +42,7 @@ test('library, album contents, queue and playback use the mapped player', async 
   const { host, calls } = mock()
   await libraryAction(host, 'open')
   assert.equal(calls[0].service_data.config_entry_id, 'ma')
-  assert.equal(calls[0].service_data.limit, 60)
+  assert.equal(calls[0].service_data.limit, 120)
   await libraryAction(host, 'category', 'album')
   assert.match(libraryView(host.m), /Beispiel/)
   await libraryAction(host, 'browse', '0')
@@ -112,27 +112,32 @@ test('liked songs start the ordered playlist at the selected track after paging'
   const { host, calls } = mock()
   host.m.C.likedPlaylist = 'library://playlist/9'
   host.hass.callWS = async () => ({
-    children: Array.from({ length: 42 }, (_, i) => ({
+    children: Array.from({ length: 145 }, (_, i) => ({
       title: 'Song ' + i,
       media_content_id: 'spotify://track/' + i,
     })),
   })
   await libraryAction(host, 'open')
+  assert.equal(host.m.S.library.items.length,120)
+  assert.equal(host.m.S.library.more,true)
   await libraryAction(host, 'more')
+  assert.equal(host.m.S.library.items.length,145)
+  assert.equal(host.m.S.library.more,false)
+  assert.equal(new Set(host.m.S.library.items.map(t=>t.uri)).size,145)
   for (const action of ['add', 'next']) {
-    await libraryAction(host, action, '33')
+    await libraryAction(host, action, '133')
     assert.deepEqual(calls.findLast(Array.isArray)[2], {
       entity_id: entity,
-      media_id: 'spotify://track/33',
+      media_id: 'spotify://track/133',
       enqueue: action,
     })
   }
-  await libraryAction(host, 'play', '33')
+  await libraryAction(host, 'play', '133')
   assert.deepEqual(calls.findLast(Array.isArray)[2], {
     entity_id: entity,
     media_id: 'library://playlist/9',
     enqueue: 'replace',
-    start_item: 'spotify://track/33',
+    start_item: 'spotify://track/133',
     shuffle: false,
   })
 })
@@ -164,7 +169,8 @@ for (const type of ['album', 'playlist']) {
 test('queue starts at the active track, skipping history even on long playlists', async () => {
   const { host } = mock()
   const offsets = []
-  host.hass.callWS = async ({service_data: {offset}}) => {
+  host.hass.callWS = async ({service_data: {offset,limit}}) => {
+    if (offset) assert.equal(limit,120)
     offsets.push(offset)
     return { response: { [entity]: {
       active: true, current_index: 151, items: 155,
@@ -206,11 +212,73 @@ test('Liked Songs target the live Sonos Spotify queue when MA is only monitoring
     entity_id:id, media_content_type:'music', media_content_id:'https://open.spotify.com/track/' + track,
     enqueue:'next', extra:{title:'Doves'},
   }]])
+  assert.match(libraryView(host.m), /ml:next:0"[^>]*><svg class="q-check"/)
+  assert.equal(libraryView(host.m).match(/class="q-check"/g)?.length, 1)
   await libraryAction(host, 'add', '0')
   assert.equal(calls[1][2].enqueue, 'add')
+  assert.match(libraryView(host.m), /ml:add:0"[^>]*><svg class="q-check"/)
+  assert.equal(libraryView(host.m).match(/class="q-check"/g)?.length, 1)
   assert.match(libraryView(host.m), /Am Ende der Warteschlange hinzugefügt/)
   await libraryAction(host, 'category', 'queue')
   assert.match(libraryView(host.m), /Jetzt.*Doves.*Später.*Doves/s)
   assert.doesNotMatch(libraryView(host.m), /Vorbei/)
   assert.equal(host.m.S.mpQueue[2].media_title, 'Doves')
+})
+test('near-bottom scroll appends once, retains the view during playback and stops at the last page',async()=>{
+  const {loadMoreMusic}=await import('../src/media-actions.js')
+  const {host}=mock()
+  const offsets=[]
+  host.hass.callWS=async({service_data:{offset,limit}})=>{
+    offsets.push(offset)
+    return {response:{items:Array.from({length:offset ? 5 : limit},(_,i)=>({
+      uri:'spotify://track/'+(offset+i),name:'Song '+(offset+i),media_type:'track'
+    }))}}
+  }
+  host.m.S.demo=true
+  await libraryAction(host,'open')
+  const view=host.m.S.library
+  const list={matches:q=>q==='.ml-list',scrollTop:300,scrollHeight:7200,clientHeight:500}
+  await loadMoreMusic(host,list)
+  assert.deepEqual(offsets,[0])
+  list.scrollTop=6500
+  await Promise.all([loadMoreMusic(host,list),loadMoreMusic(host,list),libraryAction(host,'play','111')])
+  await loadMoreMusic(host,list)
+  assert.deepEqual(offsets,[0,120])
+  assert.equal(view.items.length,125)
+  assert.equal(host.m.S.library,view)
+  assert.equal(host.m.S.mpTab,'library')
+})
+test('failed automatic load retains rows and allows manual retry',async()=>{
+  const {loadMoreMusic}=await import('../src/media-actions.js')
+  const {host}=mock()
+  await libraryAction(host,'open')
+  const view=host.m.S.library
+  view.more=true
+  const list={matches:()=>true,scrollTop:500,scrollHeight:1100,clientHeight:480}
+  let count=0
+  host.hass.callWS=async()=>{if(++count===1)throw Error();return {response:{items:[]}}}
+  await loadMoreMusic(host,list)
+  await loadMoreMusic(host,list)
+  assert.equal(count,1)
+  assert.match(libraryView(host.m),/Erneut laden/)
+  assert.equal(view.items.length,1)
+  await libraryAction(host,'more')
+  assert.equal(count,2)
+  assert.equal(view.more,false)
+})
+test('automatic queue paging appends to current items without duplicate requests',async()=>{
+  const {loadMoreMusic}=await import('../src/media-actions.js')
+  const {host}=mock()
+  const S=host.m.S
+  Object.assign(S,{mpTab:'queue',mpQueue:[{name:'Jetzt'},{name:'A'}],mpQueueMore:true})
+  const list={matches:()=>true,scrollTop:500,scrollHeight:1100,clientHeight:480}
+  const offsets=[]
+  host.hass.callWS=async({service_data:{offset}})=>{
+    offsets.push(offset)
+    return {response:{active:true,current_item:{name:'Jetzt'},current_index:0,items:3,queue_items:[{name:'B'}]}}
+  }
+  await Promise.all([loadMoreMusic(host,list),loadMoreMusic(host,list)])
+  assert.deepEqual(offsets,[undefined,2])
+  assert.deepEqual(S.mpQueue.map(t=>t.name),['Jetzt','A','B'])
+  assert.equal(S.mpQueueMore,false)
 })

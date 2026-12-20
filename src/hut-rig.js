@@ -11,6 +11,13 @@ export function mountRig(root) {
   const body = find('.layer.body') || find('.body')
   const roof = find('.roof')
   const panel = find('.hut-solar')
+  const advent = [...roof.querySelectorAll('.advent-wire')].map(group => ({
+    group, wire: group.firstElementChild,
+    lamps: [...group.querySelectorAll('[data-lamp]')].map(node => {
+      const [x,y] = node.dataset.lamp.split(' ').map(Number)
+      return {node,x,y}
+    }),
+  }))
   const tiles = [...roof.querySelectorAll('.roof-tiles > g')].reverse()
   const curls = tiles.map(tile=>tile.firstElementChild)
   const feet = shell.previousElementSibling.children
@@ -121,6 +128,19 @@ export function mountRig(root) {
         node.setAttribute('transform',`translate(${x} 0) scale(${width} 1)`)
       })
     })
+    for (const {group,wire,lamps} of advent) {
+      group.style.opacity = Math.min(1,front*4)
+      if (!front) continue
+      const {a,c,d,e,f} = garlandProjection(profile)
+      svgOrigin(wire)
+      wire.setAttribute('transform',`matrix(${a} 0 ${c} ${d} ${e} ${f})`)
+      // Project each attachment, leaving the hanging bulbs round and vertical.
+      for (const {node,x,y} of lamps) {
+        const far = (x-60)*profile > 0
+        node.style.opacity = far ? Math.max(0, Math.min(1,(front-.23)*5)) : 1
+        node.setAttribute('transform',`translate(${(a-1)*x+c*y+e} ${(d-1)*y+f})`)
+      }
+    }
     panel.setAttribute('transform',solarTransform(facing,profile))
     panel.style.opacity=Math.max(0,Math.min(1,2+6*profile))
     for(const [i,s] of sides.entries()){
@@ -324,4 +344,13 @@ export function animateIdle(hut) {
     )
   }
   return { sync, stop, look }
+}
+
+// Map the front gable's peak and eaves to the same vertices as the moving roof.
+export function garlandProjection(profile) {
+  const side = Math.abs(profile)
+  const a = 1-side, d = 1-11*side/38
+  const peakX = 22*profile-3*side
+  const c = (33*profile-peakX)/38
+  return {a,c,d,e:60*side+peakX-22*c,f:6*side+22*(1-d)}
 }

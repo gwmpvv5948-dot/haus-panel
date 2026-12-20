@@ -76,7 +76,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await setup_memory(hass, entry, options)
     await panel_custom.async_register_panel(
         hass, webcomponent_name="haus-panel", frontend_url_path=path,
-        module_url=f"/haus_panel_files/haus-panel.js?v={version}&profile=1",
+        module_url=f"/haus_panel_files/panel-loader.js?v={version}&loader=1",
         sidebar_title=options["title"], sidebar_icon=options["icon"],
         require_admin=options["require_admin"], embed_iframe=False, config=options,
     )

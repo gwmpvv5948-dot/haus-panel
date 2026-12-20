@@ -62,12 +62,13 @@ export function routineConfig(c, p, areas, zone, states = {}) {
 }
 
 export function period(zone, now = new Date()) {
-  const h = Number(
-    new Intl.DateTimeFormat('de-DE', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' })
-      .formatToParts(now)
-      .find((x) => x.type === 'hour').value,
-  )
-  return h >= 22 || h < 5 ? 'night' : h < 10 ? 'morning' : null
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, weekday: 'short', hour: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now)
+  const hour = Number(parts.find(x => x.type === 'hour').value)
+  const weekend = ['Sat', 'Sun'].includes(parts.find(x => x.type === 'weekday').value)
+  if (hour >= 22 || hour < 5) return 'night'
+  return hour < (weekend ? 11 : 10) ? 'morning' : null
 }
 
 export function windowKey(zone, mode, now = new Date()) {

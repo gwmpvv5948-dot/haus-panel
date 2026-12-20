@@ -1,6 +1,6 @@
 import { waterIds } from './water.js'
 import { reading } from './power.js'
-export function model(C) {
+export function model(C, initial = {}) {
   // Keep the full inventory for climate readings, alerts and routines.
   const priority = ['wohnzimmer', 'esszimmer', 'küche']
   const label = (r) => r.name.trim().toLowerCase()
@@ -25,7 +25,7 @@ export function model(C) {
       [...C.rooms.flatMap(devices), ...lights, ...C.locks, ...contacts, C.alarm].filter(Boolean),
     ),
   ]
-  const S = {
+  const S = Object.assign(initial, {
     entities: {},
     draft: {},
     online: false,
@@ -35,7 +35,7 @@ export function model(C) {
     arrival: '',
     last: {},
     demo: false,
-  }
+  })
   const entity = (id) => S.draft[id] ?? S.entities[id] ?? {}
   const state = (id) => entity(id).state
   const attr = (id) => entity(id).attributes ?? {}

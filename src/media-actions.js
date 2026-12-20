@@ -1,7 +1,10 @@
+import { accountReady, asUser, defaultLikedPlayback } from './music-account.js'
+import { likeCurrent } from './music-save.js'
 import { movePair, loadQueueArt, removeSong, bindQueueSwipe } from './queue-order.js'
-import { refreshQueue, queueKey } from './player-queue.js'
+import { refreshQueue, queueKey, queueModePlayer } from './player-queue.js'
 import { libraryAction } from './music-library.js'
 import {
+  needsPower,
   trackKey,
   group,
   levels,
@@ -102,7 +105,57 @@ async function proxyCover(host, id) {
     host.queue()
   } catch {}
 }
+// Only an explicit player or group selection may start a hub activity.
+async function wakeSpeaker(host,id,join=false) {
+  const {m,hass} = host
+  const {S,C} = m
+  if (!S.online || S.demo || !needsPower(m,id)) return
+  const option = C.players[id].wakeActivity
+  if (S.speakerWake?.id === id) {
+    S.speakerWake.join = join ? host.detail : null
+    return
+  }
+  const selectors = Object.entries(hass.states || {}).filter(([key,state]) =>
+    key.startsWith('select.') && key.endsWith('_activity') &&
+    !['unknown','unavailable'].includes(state.state) && state.attributes?.options?.includes(option))
+  if (selectors.length !== 1) {
+    S.wakeError = 'SofaBaton-Aktivität nicht verfügbar.'
+    host.queue()
+    return
+  }
+  const wake = S.speakerWake = {id,join:join ? host.detail : null}
+  S.wakeError = ''
+  host.queue()
+  function fail(message) {
+    if (S.speakerWake !== wake) return
+    clearTimeout(wake.timer)
+    S.speakerWake = null
+    if (host.m !== m || !needsPower(m,id)) return
+    S.wakeError = message
+    host.queue()
+  }
+  wake.timer = setTimeout(()=>fail('Lautsprecher ist noch offline. Bitte Steckdose und SofaBaton prüfen.'),90000)
+  try {
+    await hass.callService('select','select_option',{entity_id:selectors[0][0],option})
+  } catch { fail('SofaBaton konnte den Lautsprecher nicht einschalten.') }
+}
+
+function finishWake(host) {
+  const {m} = host
+  const {S} = m
+  const wake = S.speakerWake
+  if (!wake || !S.online || needsPower(m,wake.id)) return
+  clearTimeout(wake.timer)
+  S.speakerWake = null
+  const id = host.detail?.[1]
+  if (host.detail?.[0] !== 'media') return
+  if (id === wake.id && !S.mpTab) openPlayer(host,id)
+  else if (wake.join === host.detail && S.mpTab === 'mix' && !group(m,id).includes(wake.id))
+    void mediaAction(host,'join',wake.id)
+}
+
 export function syncMedia(host) {
+  finishWake(host)
   const m = host.m
   const player = host.detail?.[0] === 'media' && host.detail[1]
   if (player && !m.S.demo && host.queueTrackKey !== queueKey(m, player)) {
@@ -201,6 +254,10 @@ export function openPlayer(host, id) {
     }
     return
   }
+  if (needsPower(host.m,id)) {
+    void wakeSpeaker(host,id)
+    return
+  }
   if (!host.m.attr(id).entity_picture && !host.m.attr(id).entity_picture_local) void proxyCover(host, id)
   const hass = host.hass
   if (!C.players?.[id]?.sonos || host.m.missing(id)) return
@@ -237,11 +294,13 @@ export async function mediaAction(host, action, arg) {
   const m = host.m,
     { S, C } = m
   const id = action === 'play' ? arg : host.detail?.[1]
+  if (action === 'wake' && id) return wakeSpeaker(host,id)
   if (!id || !S.online || m.missing(id)) return
+  if (action === 'join' && S.mpTab === 'mix' && needsPower(m,arg)) return wakeSpeaker(host,arg,true)
   const a = m.attr(id),
-    ids = group(m, id),
-    playing = m.state(id) === 'playing'
+    ids = group(m, id)
   const run = (key, data, check, patch) => send(host, id, key, data, check, patch)
+  if (action === 'saveSong') return likeCurrent(host,id)
   if (action === 'detach') {
     if (host.mpRoom !== id || !C.players[id]?.sonos || ids.length < 2) return
     if (S.demo) {
@@ -294,7 +353,7 @@ export async function mediaAction(host, action, arg) {
     }
     return
   }
-  if (action === 'moreQueue') return refreshQueue(host, id, true)
+  if (action === 'moreQueue') return loadMoreMusic(host)
 
   if (['mix', 'queue', 'sleep', 'back'].includes(action)) {
     S.mpTab = action === 'back' ? '' : action
@@ -302,27 +361,45 @@ export async function mediaAction(host, action, arg) {
     S.mpTone = null
     return host.queue()
   }
+  const transport = ['play','prev','next'].includes(action) ? queueModePlayer(m,id,'transport') : id
+  if (action === 'play' && transport === id && defaultLikedPlayback(m,id)) {
+    const pending = host.startingLikes ??= new Set()
+    if (pending.has(id)) return
+    pending.add(id)
+    try {
+      const ready = await accountReady(host)
+      if (host.m !== m || !S.online || !defaultLikedPlayback(m,id)) return
+      if (!ready || !C.account?.liked) return host.toast('Bitte Spotify unter „Meine Musik“ verbinden.')
+      await host.hass.callService('music_assistant','play_media',asUser(m,{
+        entity_id:C.players[id].music.entity,media_id:C.account.liked,enqueue:'replace',shuffle:false,
+      }))
+    } catch { host.toast('Lieblingssongs konnten nicht gestartet werden.') }
+    finally { pending.delete(id) }
+    return
+  }
   if (action === 'play') {
+    const playing = ['playing','buffering'].includes(m.state(transport))
     const state = playing ? 'paused' : 'playing'
-    return run(playing ? 'media_pause' : 'media_play', {}, () => m.state(id) === state, {
+    return send(host,transport,playing ? 'media_pause' : 'media_play', {}, () => m.state(transport) === state, {
       state,
-      media_position: position(a, playing),
+      media_position: position(m.attr(transport), playing),
       media_position_updated_at: new Date().toISOString(),
     })
   }
-  if (action === 'prev' || action === 'next')
-    return run(
+  if (action === 'prev' || action === 'next') {
+    const before = {...m.attr(transport)}
+    return send(host,transport,
       action === 'prev' ? 'media_previous_track' : 'media_next_track',
       {},
-      () =>
-        m.attr(id).media_title !== a.media_title ||
-        m.attr(id).media_position_updated_at !== a.media_position_updated_at,
+      () => ['media_content_id','media_title','queue_position','media_position_updated_at']
+        .some(key=>m.attr(transport)[key] !== before[key]),
       {
         media_title: action === 'next' ? 'Slow Tide' : 'Golden Hour Drive',
         media_position: 0,
         media_position_updated_at: new Date().toISOString(),
       },
     )
+  }
   if (action === 'mute') {
     const muted = !ids.every((k) => m.attr(k).is_volume_muted)
     return Promise.all(
@@ -340,12 +417,12 @@ export async function mediaAction(host, action, arg) {
         ),
     )
   }
-  if (action === 'repeat' || action === 'shuffle') {
-    const value =
-      action === 'repeat' ? { off: 'all', all: 'one', one: 'off' }[a.repeat] || 'all' : !a.shuffle
-    return run(action + '_set', { [action]: value }, () => m.attr(id)[action] === value, {
-      [action]: value,
-    })
+  if (action === 'shuffle' || action === 'repeat') {
+    const target = queueModePlayer(m,id,action)
+    const current = m.attr(target)[action]
+    const value = action === 'shuffle' ? !current : ({ off:'all', all:'one', one:'off' }[current] || 'all')
+    const patch = { [action]: value }
+    return send(host,target,action + '_set',patch,()=>m.attr(target)[action] === value,patch)
   }
   if (action === 'timer') {
     const minutes = +arg
@@ -412,7 +489,7 @@ export async function mediaAction(host, action, arg) {
     })
   }
   if (!['join', 'all', 'solo'].includes(action) || !C.players[id]?.sonos) return
-  const all = speakers(m).filter((k) => C.players[k].sonos && !m.missing(k))
+  const all = speakers(m).filter((k) => C.players[k].sonos && !m.missing(k) && !needsPower(m,k))
   if (action === 'join' && !all.includes(arg)) return
   const remove = action === 'solo' ? ids.filter((k) => k !== id) : ids.includes(arg) ? [arg] : []
   const detail = host.detail
@@ -467,11 +544,29 @@ export async function mediaAction(host, action, arg) {
     return send(host, arg, 'unjoin', {}, () => group(m, arg).length === 1 && followGroup())
   for (const k of remove) await send(host, k, 'unjoin', {}, () => group(m, k).length === 1)
 }
+// Share the guard between automatic loading and the manual queue button.
+export async function loadMoreMusic(host,list) {
+  const {S} = host.m
+  if (list && (list.scrollTop <= 0 || list.scrollHeight-list.clientHeight-list.scrollTop > 360)) return
+  if (S.mpTab === 'library' && list?.matches('.ml-list')) {
+    if (!S.library?.more || S.library.moreError || S.moving) return
+    return libraryAction(host,'more')
+  }
+  if (S.mpTab !== 'queue' || !S.mpQueueMore || S.moving || host.loadingPlayerQueue) return
+  if (list && (S.queueMoreError || !list.matches('.mp-body[data-key=queue]'))) return
+  host.loadingPlayerQueue = true
+  try { await refreshQueue(host,host.detail?.[1],true) }
+  finally { host.loadingPlayerQueue = false }
+}
+
 export function bindPlayer(host, signal) {
   const root = host.shadowRoot
   const on = (key, fn, capture = false) => root.addEventListener(key, fn, { signal, capture })
   on('scroll', e => {
-    if (e.target.matches?.('.ml-list,.mp-body[data-key=queue]')) loadQueueArt(host)
+    if (e.target.matches?.('.ml-list,.mp-body[data-key=queue]')) {
+      loadQueueArt(host)
+      void loadMoreMusic(host,e.target)
+    }
   }, true)
   bindQueueSwipe(host,on)
   let start, drag
@@ -596,6 +691,10 @@ export function bindPlayer(host, signal) {
   }, 1000)
   signal.addEventListener('abort', () => {
     clearInterval(interval)
+    if (host.m?.S.speakerWake) {
+      clearTimeout(host.m.S.speakerWake.timer)
+      host.m.S.speakerWake = null
+    }
     for (const entry of Object.values(host.m?.S.mpProxy || {}))
       if (entry.url) URL.revokeObjectURL(entry.url)
     for (const timer of host.mpPending?.values() || []) clearTimeout(timer)

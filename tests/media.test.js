@@ -312,3 +312,147 @@ test('player queue hides played tracks and animates the active song', async () =
   assert.match(html, /aria-current="true".*Jetzt.*<em>.*Danach/s)
   assert.doesNotMatch(html, /Vorbei/)
 })
+
+test('shuffle follows Music Assistant while Sonos is streaming its queue, including confirmation and button', async()=>{
+  const {host,m,ids}=fixture()
+  const id=ids[0], ma=ids[1]
+  m.C.players[id].music={entity:ma}
+  m.S.demo=false
+  for(const key of [id,ma]){
+    m.entity(key).state='playing'
+    Object.assign(m.attr(key),{media_duration:180,shuffle:false,group_members:[key],queue_position:1,supported_features:32768})
+  }
+  m.attr(ma).active_queue='music'
+  const calls=[]
+  host.hass={services:{},callService:async(domain,service,data)=>{
+    calls.push([domain,service,data])
+    m.attr(data.entity_id).shuffle=data.shuffle
+  }}
+  await mediaAction(host,'shuffle')
+  assert.deepEqual(calls[0],['media_player','shuffle_set',{entity_id:ma,shuffle:true}])
+  assert.equal(host.mpPending.size,0)
+  assert.match(mediaView(host,id),/class="on" data-action="mp:shuffle"/)
+  await mediaAction(host,'shuffle')
+  assert.deepEqual(calls[1][2],{entity_id:ma,shuffle:false})
+  delete m.attr(ma).active_queue
+  await mediaAction(host,'shuffle')
+  assert.deepEqual(calls[2][2],{entity_id:id,shuffle:true})
+  m.attr(ma).active_queue='stale'
+  m.entity(ma).state='idle'
+  await mediaAction(host,'shuffle')
+  assert.deepEqual(calls[3][2],{entity_id:id,shuffle:false})
+})
+
+test('repeat follows the active MA queue through all modes and falls back to the Sonos group leader', async()=>{
+  const {host,m,ids}=fixture()
+  const [id,ma,leader]=ids
+  m.S.demo=false
+  m.C.players[leader].music={entity:ma}
+  for(const key of [id,ma,leader]){
+    m.entity(key).state='playing'
+    Object.assign(m.attr(key),{media_duration:180,repeat:'off',group_members:[leader,id],supported_features:0})
+  }
+  Object.assign(m.attr(ma),{active_queue:'music',supported_features:262144})
+  m.entity(ma).state='paused'
+  m.attr(id).repeat='one'
+  const calls=[]
+  host.hass={services:{},callService:async(domain,service,data)=>{
+    calls.push([domain,service,data])
+    m.attr(data.entity_id).repeat=data.repeat
+  }}
+  for(const [repeat,cls] of [['all','on'],['one','on one'],['off','']]){
+    await mediaAction(host,'repeat')
+    assert.deepEqual(calls.at(-1),['media_player','repeat_set',{entity_id:ma,repeat}])
+    assert.equal(host.mpPending.size,0)
+    assert.ok(mediaView(host,id).includes(`class="${cls}" data-action="mp:repeat"`))
+  }
+  delete m.attr(ma).active_queue
+  await mediaAction(host,'repeat')
+  assert.deepEqual(calls.at(-1)[2],{entity_id:leader,repeat:'all'})
+})
+
+test('transport buttons and confirmation follow the active MA player, then native Sonos', async()=>{
+  const {host,m,ids}=fixture()
+  const [id,ma]=ids
+  m.S.demo=false
+  m.C.players[id].music={entity:ma}
+  for (const k of [id,ma]) {
+    m.entity(k).state='playing'
+    Object.assign(m.attr(k),{media_duration:180,group_members:[k],supported_features:0})
+  }
+  Object.assign(m.attr(ma),{active_queue:'q',supported_features:16384|1|16|32})
+  const calls=[]
+  host.hass={services:{},callService:async(domain,service,{entity_id:key})=>{
+    calls.push([service,key])
+    if(service==='media_pause') m.entity(key).state='paused'
+    else if(service==='media_play') m.entity(key).state='playing'
+    else m.attr(key).media_content_id=service
+  }}
+  assert.match(mediaView(host,id),/mp:prev.*mp:play:.*mp:next/s)
+  await mediaAction(host,'play',id)
+  assert.match(mediaView(host,id),/aria-label="Abspielen"/)
+  await mediaAction(host,'play',id)
+  await mediaAction(host,'next')
+  await mediaAction(host,'prev')
+  delete m.attr(ma).active_queue
+  await mediaAction(host,'play',id)
+  assert.deepEqual(calls,[['media_pause',ma],['media_play',ma],['media_next_track',ma],['media_previous_track',ma],['media_pause',id]])
+  assert.equal(host.mpPending.size,0)
+})
+
+function switchedSpeaker(){
+  const {host,m,ids:[id]}=fixture()
+  const living='media_player.wohnzimmer'
+  Object.assign(m.C.players,players([],[{entity_id:living,platform:'sonos'}],{},[],{[living]:'Wohnzimmer'},{[living]:'Demo Audio'}))
+  m.S.entities[living]={state:'unavailable',attributes:{}}
+  m.S.demo=false
+  const calls=[]
+  host.hass={services:{},states:{'select.hub_activity':{state:'Powered Off',attributes:{options:['Powered Off','Demo Audio']}}},
+    callService:async(...args)=>{calls.push(args)}}
+  host.toast=()=>{}
+  return {host,m,id,living,calls}
+}
+test('Wohnzimmer remains visible offline, opening it starts SofaBaton once and waits for Sonos',async()=>{
+  const {host,m,id,living,calls}=switchedSpeaker()
+  await mediaAction(host,'mix')
+  assert.match(mediaView(host,id),/roomPlayer:media_player.wohnzimmer/)
+  mini(m)
+  assert.ok(m.S.mpIds.includes(living))
+  assert.equal(calls.length,0)
+  host.detail=['media',living]
+  openPlayer(host,living)
+  try {
+    await mediaAction(host,'wake')
+    assert.deepEqual(calls,[['select','select_option',{entity_id:'select.hub_activity',option:'Demo Audio'}]])
+    assert.match(mediaView(host,living),/Wohnzimmer startet/)
+    m.entity(living).state='idle'
+    syncMedia(host)
+    assert.equal(m.S.speakerWake,null)
+    assert.doesNotMatch(mediaView(host,living),/Wohnzimmer startet|Lautsprecher nicht erreichbar/)
+    assert.equal(calls.length,1)
+  } finally {clearTimeout(m.S.speakerWake?.timer)}
+})
+test('Wohnzimmer joins only after becoming available and only while the same mixer is open',async()=>{
+  for (const leave of [true,false]){
+    const {host,m,id,living,calls}=switchedSpeaker()
+    await mediaAction(host,'mix')
+    await mediaAction(host,'join',living)
+    try {
+      assert.equal(calls.length,1)
+      if (leave) m.S.mpTab=''
+      m.entity(living).state='idle'
+      syncMedia(host)
+      assert.equal(calls.length,leave?1:2)
+      if(!leave) assert.deepEqual(calls[1],['media_player','join',{entity_id:id,group_members:[living]}])
+    } finally {clearTimeout(m.S.speakerWake?.timer); for(const t of host.mpPending?.values()||[]) clearTimeout(t)}
+  }
+})
+test('offline speaker can retry after missing SofaBaton activity and never powers an online speaker',()=>{
+  const {host,m,living,calls}=switchedSpeaker()
+  host.hass.states={}
+  openPlayer(host,living)
+  assert.match(mediaView(host,living),/mp:wake/)
+  m.entity(living).state='idle'
+  openPlayer(host,living)
+  assert.equal(calls.length,0)
+})

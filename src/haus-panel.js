@@ -1,3 +1,5 @@
+import {loadRooms,authFailure,startGate} from './startup.js'
+import {openSofa,showSofa,lookupSofa,updateSofa} from './sofabaton.js'
 import { loadQueueArt } from './queue-order.js'
 import { startThoughts, previewThought, replyThought, thoughtStyle } from './hut-thoughts.js'
 import { reportCards } from './hut-attention.js'
@@ -8,6 +10,7 @@ import { albumAction } from './album-flip.js'
 import { trial, updateTrial } from './hut-test.js'
 import { syncLife, lifeStyle, trialStyle } from './hut-life.js'
 import { eventScene } from './hut-context.js'
+import { nextBoundary } from './hut-occasions.js'
 import { registerHut } from './hut-figure.js'
 import { hutStyle, initHut, tapHut, saveHut } from './huettchen.js'
 import { libraryAction } from './music-library.js'
@@ -114,17 +117,37 @@ export class HausPanel extends HTMLElement {
   set hass(value) {
     const old = this._hass
     this._hass = value
+    this.quickGate?.refresh()
+    updateSofa(this,value)
     if (!value) return
     if (!old || old.user?.id !== value.user?.id || old.connection !== value.connection) {
       this.init()
       return
     }
-    if (this.m) this.sync()
+    if (!this.m && !old.connected && value.connected) {
+      this.init()
+      return
+    }
+    if (this.startProfile && !this.quickGate && !this.m)
+      this.quickGate = startGate(this,this.startProfile)
+    if (this.m) {
+      this.sync()
+      if (old.panels?.['sofabaton-x'] !== value.panels?.['sofabaton-x'] ||
+          !!old.services?.sofabaton_x1s !== !!value.services?.sofabaton_x1s) this.queue()
+      if (!old.connected && value.connected) lookupSofa(this)
+    }
   }
   get hass() {
     return childHass(this._hass, this.m?.C.child)
   }
   connectedCallback() {
+    // HA can set properties before WebKit upgrades the custom element.
+    for (const key of ['panel','narrow','route','hass']) {
+      if (!Object.hasOwn(this,key)) continue
+      const value = this[key]
+      delete this[key]
+      this[key] = value
+    }
     this.boot = startSplash(this)
     this.abort = new AbortController()
     const { signal } = this.abort
@@ -208,6 +231,15 @@ export class HausPanel extends HTMLElement {
       },
       { signal },
     )
+    const calendarTick = () => {
+      clearTimeout(this.calendarTick)
+      this.calendarTick = setTimeout(() => {
+        if (!document.hidden) this.queue()
+        calendarTick()
+      }, nextBoundary(new Date()) + 25)
+    }
+    calendarTick()
+    document.addEventListener('visibilitychange', calendarTick, {signal})
     this.clock = setInterval(() => {
       if (!document.hidden) {
         syncLife(this)
@@ -225,6 +257,10 @@ export class HausPanel extends HTMLElement {
     this.init()
   }
   disconnectedCallback() {
+    this.quickGate?.finish()
+    this.quickGate = null
+    this.startProfile = null
+    this.sofa?.dismiss()
     this.boot?.stop()
     cancelVolume(this)
     this.generation++
@@ -238,6 +274,7 @@ export class HausPanel extends HTMLElement {
     clearTimeout(this.gateTick)
     this.ops?.dispose()
     this.alarms?.dispose()
+    clearTimeout(this.calendarTick)
     clearInterval(this.clock)
     clearInterval(this.recorder)
     clearTimeout(this.message)
@@ -260,9 +297,13 @@ export class HausPanel extends HTMLElement {
   }
   async init() {
     this.clearUndo()
-    if (!this.isConnected || !this.hass || !this.hasConfig) return
+    if (!this.isConnected || !this.hass || !this.hasConfig || !this.abort || this.abort.signal.aborted) return
     const generation = ++this.generation,
       o = this.options
+    if (!this.quickGate?.canKeep()) {
+      this.quickGate?.finish()
+      this.quickGate = null
+    }
     this.unsub?.()
     clearTimeout(this.gateTick)
     this.ops?.dispose()
@@ -275,6 +316,13 @@ export class HausPanel extends HTMLElement {
     this.$('main')._html = null
     this.$('.dock').hidden = true
     let config
+    const current = () => generation === this.generation
+    const onProfile = profile => {
+      if (!current() || this.m || this.quickGate) return
+      this.startProfile = profile
+      this.quickGate = startGate(this,profile)
+    }
+    this.startProfile = null
     try {
       config = o.demo
         ? {
@@ -288,17 +336,30 @@ export class HausPanel extends HTMLElement {
             startbildschirm: o.startbildschirm || 'puls',
             ueberschuss_schwelle_w: o.ueberschuss_schwelle_w ?? 2000,
           }
-        : await discover(this.hass, o)
+        : await loadRooms(() => discover(this.hass, o, onProfile),current)
     } catch (error) {
-      if (generation === this.generation && ['invalid_auth', 'unauthorized', 'auth_invalid'].includes(error?.code))
-        this.boot.fail(true)
+      if (generation === this.generation) {
+        const auth = authFailure(error)
+        if (auth) {
+          this.quickGate?.finish()
+          this.quickGate = null
+          this.startProfile = null
+        }
+        this.boot.fail(auth)
+      }
       return
     }
     if (generation !== this.generation) return
+    if (this.quickGate?.dragging) await this.quickGate.idle()
+    if (generation !== this.generation) return
+    const initial = this.quickGate?.finish(config)
+    this.quickGate = null
+    this.startProfile = null
     this.$('.dock').hidden = false
-    const m = (this.m = model(config))
+    const m = (this.m = model(config, initial))
     if (o.demo) { demo(m); demoFleet(m) }
     else this.unsub = observe(this.hass, () => this.refreshRegistry())
+    if (!o.demo) lookupSofa(this)
     initHut(m, o.demo ? m.S.entities : this.hass.states)
     this.ops = actions(m, this)
     m.reportCards = cards => reportCards(this,cards)
@@ -577,6 +638,9 @@ export class HausPanel extends HTMLElement {
             ),
           )
           .join('') +
+        (!S.demo && showSofa(this.hass, C)
+          ? btn('sofabaton', icon('tv') + 'TV', 'SofaBaton X', 'sofa-open')
+          : '') +
         '</nav>' +
         (C.child ? '' : btn('scenes', icon('spark', 26), 'Szenen', 'glass sparkle')),
       this.localize,
@@ -770,6 +834,7 @@ export class HausPanel extends HTMLElement {
         if(ok) touchHut(this,action,gesture)
       })
     }
+    if (value === 'sofabaton' && !this.m?.S.demo) return openSofa(this)
     if (value === 'menu') {
       this.close()
       return this.emit('hass-toggle-menu')

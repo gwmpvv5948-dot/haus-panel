@@ -1,3 +1,4 @@
+import {boundedRead} from './startup.js'
 import { linkMusic } from './music-library.js'
 import {fleet} from './fleet.js'
 import { setupLights } from './light-sheet.js'
@@ -55,21 +56,22 @@ export function energyConfig(prefs = {}) {
   return { rates, battery, meterGroups: meters.map((ids) => [...new Set(ids.filter(Boolean))]) }
 }
 import { childRoom, restrictRooms } from './child-access.js'
-export async function discover(hass, options) {
+export async function discover(hass, options, onProfile) {
+  const opsRequest = readOps(hass,onProfile)
   const ws = (type) => hass.callWS({ type })
   const entities = ws('config/entity_registry/list')
   const [areas, devices, registry, prefs, ops, local, memory, status, floors] = await Promise.all([
     ws('config/area_registry/list'),
     ws('config/device_registry/list'),
     entities,
-    ws('energy/get_prefs').catch(() => ({})),
-    readOps(hass),
+    boundedRead(ws('energy/get_prefs').catch(() => ({})), 2500, {}),
+    opsRequest,
     options.household ?? household(),
-    ws('haus_panel/ac_memory').catch(() => ({})),
-    hass.panels?.['solar-pilot']?.config?.entry_id
+    boundedRead(ws('haus_panel/ac_memory').catch(() => ({})), 2500, {}),
+    boundedRead(hass.panels?.['solar-pilot']?.config?.entry_id
       ? pilot(hass, [])
-      : entities.then(rows => pilot(hass, rows)),
-    ws('config/floor_registry/list').catch(() => []),
+      : entities.then(rows => pilot(hass, rows)), 3000, null),
+    boundedRead(ws('config/floor_registry/list').catch(() => []), 2500, []),
   ])
   const config = configure(
     hass,
@@ -87,8 +89,9 @@ export async function discover(hass, options) {
   setupLights(config, registry, devices, areas, floors || [], hass.states)
   config.personalMusic = true
   config.musicUser = hass.user?.id
+  config.nativeSpotify = local?.nativeSpotify
   config.volumeLimits = local?.volumeLimits
-  config.players = players(config.rooms, registry, hass.states, options.sonos, local?.onlineSpeakers)
+  config.players = players(config.rooms, registry, hass.states, options.sonos, local?.onlineSpeakers, local?.speakerActivities)
   linkMusic(config.players, registry, devices, local?.musicPlayers)
   configureAir(config, ops?.air, local, registry, hass.states, childRoom(hass, config.childRooms))
   configureVent(config, local, hass.states)

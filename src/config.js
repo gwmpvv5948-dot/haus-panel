@@ -56,7 +56,7 @@ const C = {
   garage: 'binary_sensor.garage',
   entranceRoom: 'wohnzimmer',
   alarm: 'alarm_control_panel.haus',
-  person: 'person.alex',
+  person: 'person.robin',
   hall: 'light.flur',
   weather: 'weather.home',
   sun: 'sun.sun',

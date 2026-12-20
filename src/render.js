@@ -8,7 +8,11 @@ function reconcile(old, node) {
     if (old.data !== node.data) old.data = node.data
     return
   }
-  for (const a of [...old.attributes]) if (!node.hasAttribute(a.name)) old.removeAttribute(a.name)
+  for (const a of [...old.attributes]) {
+    // The animation component owns the active scene, including intermittent snow.
+    if (old.localName === 'haus-huettchen' && a.name === 'data-fest') continue
+    if (!node.hasAttribute(a.name)) old.removeAttribute(a.name)
+  }
   for (const a of node.attributes)
     if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value)
   children(old, node)

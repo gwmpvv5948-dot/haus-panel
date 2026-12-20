@@ -96,7 +96,7 @@ test('Mood selects matching diary groups and skips recent local thoughts',()=>{
       assert.ok(voices[key].includes(line)&&!recent.includes(line)&&line.length<=54)
       recent.push(line)
     }
-    assert.deepEqual(voicedLines(key,{memory:{thoughts:daily}}).slice(20),daily.slice(start,start+15))
+    assert.deepEqual(voicedLines(key,{memory:{thoughts:daily}}).slice(voices[key].length),daily.slice(start,start+15))
     assert.deepEqual(voicedLines(key,{memory:{thoughts:daily.slice(1)}}),voices[key])
   }
 })

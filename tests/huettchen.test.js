@@ -54,7 +54,7 @@ test('Hüttchen: class opt-out, scene expiry, boolean, legacy display', () => {
 test('Hüttchen: selected players, alarm panel and first five night minutes', () => {
   const m = fixture()
   const speaker = 'media_player.kueche'
-  m.S.entities[speaker] = { state: 'playing' }
+  m.S.entities[speaker] = { state: 'playing', attributes:{media_content_type:'music',media_title:'Lied'} }
   initHut(m, m.S.entities)
   const scene = (time = at(12)) => hutCore(m, 0, '', time).match(/scene="([^"]*)"/)[1]
   assert.ok(m.monitored.has(speaker))

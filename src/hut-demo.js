@@ -7,7 +7,7 @@ export const demos = [
   ['Regen bei jeder Temperatur', 'fein', { weather: 'rainy', temp: 3 }],
   ['Zufällig bei „Alles fein“', 'fein', { idle: 'paket' }],
   ['Morgens · 7:15 Uhr', 'fein', { hour: 7 }],
-  ['Zufällig oder bei Heimkehr', 'fein', { event: 'person.alex' }],
+  ['Zufällig oder bei Heimkehr', 'fein', { event: 'person.robin' }],
   ['Gelber Alarm für ein Fenster', 'hinweis', { minutes: 2, weather: 'rainy' }],
   ['Fensterwarnung · Erinnerung', 'hinweis', { minutes: 12 }],
   ['Alarm nach Sonnenuntergang', 'alarm', { hour: 20 }],
@@ -27,7 +27,7 @@ export function demoScene([
     end: '06:00',
     coldAt: 5,
     disabled: [],
-    people: ['person.alex'],
+    people: ['person.robin'],
     showName: true,
   }
   const c = conditions(
@@ -54,7 +54,7 @@ export function demoScene([
       p,
       event,
       { state: 'off' },
-      { state: 'home', attributes: { friendly_name: 'Alex' } },
+      { state: 'home', attributes: { friendly_name: 'Robin' } },
     )
   const scene =
     idle ||

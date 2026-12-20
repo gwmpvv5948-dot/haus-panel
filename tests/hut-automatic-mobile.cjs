@@ -86,7 +86,7 @@ const assert = require('node:assert/strict')
       await p.evaluate(()=>{
         const h=document.querySelector('haus-panel'),m=h.m
         m.hut.players=['media_player.test']
-        m.S.entities['media_player.test']={state:'playing',attributes:{}}
+        m.S.entities['media_player.test']={state:'playing',attributes:{media_content_type:'music',media_title:'Lied'}}
         h.queue()
       })
       const hut=p.locator('.hut haus-huettchen')

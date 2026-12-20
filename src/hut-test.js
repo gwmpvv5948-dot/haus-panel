@@ -1,10 +1,12 @@
+import { listening } from './hut-media.js'
+import { examples, exampleContext } from './hut-occasions.js'
 import { roofWind } from './hut-wind.js'
 import { bubble } from './hut-thoughts.js'
 import { scenes, standard } from './hut-scenes.js'
 import { additions } from './hut-context.js'
 
 const labels = {
-  ...additions, huepfen: 'Hüpfen', pfeifen: 'Pfeifen', rauchringe: 'Rauchringe',
+  ...listening, ...examples, ...additions, huepfen: 'Hüpfen', pfeifen: 'Pfeifen', rauchringe: 'Rauchringe',
   kraftsport: 'Sport', tanzen: 'Tanzen', umschauen: 'Umschauen', zeigen: 'Zeigen',
   lupe: 'Lupe', angst: 'Erschrecken', sirene: 'Sirene', verstecken: 'Verstecken',
   schnarchen: 'Schnarchen', saegen: 'Laut schnarchen', traeumen: 'Träumen',
@@ -84,24 +86,27 @@ export function testSheet(t) {
   const direction=['N ↓','NO ↙','O ←','SO ↖','S ↑','SW ↗','W →','NW ↘'][t.bearing/45]
   const expression = score<=2?'Verärgert':score<=4?'Mürrisch':score<=6?'Gelassen':score<=8?'Fröhlich':'Glücklich'
   const scene = t.scene || activity
+  const demo = exampleContext(scene)
   const group = Object.keys(groups).find(k => scenes[k].includes(scene) || standard[k] === scene) || 'fein'
-  const time = new Date(t.hour * 3600000).toISOString().slice(11, 16)
+  const time = ({silvester:'23:59',neujahr:'00:00'})[scene] || new Date(t.hour * 3600000).toISOString().slice(11, 16)
   const option = key => `<option value="${key}" ${key === t.scene ? 'selected' : ''}>${labels[key]}</option>`
   return `<div class="ar" data-key="hut-test"><header><h2 id="heading">Testmodus</h2>
     <button class="ar-close" data-action="close" aria-label="Schließen">×</button></header>
     <div class="ar-body hut-life hut-test">
     <section data-life="${scene}" data-key="${scene}">
-      <haus-huettchen preview mood="${group}" scene="${scene}" motion="full" idle="off"
-        ${wind ? 'bad-hair' : ''} context='{"wind":${JSON.stringify(wind)},"hairDay":${!!wind},"motionScore":${score},"rain":${scene === 'regen'}}' label="${labels[scene]}"></haus-huettchen>
+      <haus-huettchen preview mood="${demo.notice ? 'hinweis' : group}" scene="${demo.notice ? 'fenster' : scene}"  motion="full" idle="off"
+        ${wind ? 'bad-hair' : ''} context='${JSON.stringify({...demo,wind,hairDay:!!wind,motionScore:score,rain:scene==='regen'})}' label="${labels[scene]}"></haus-huettchen>
       <div aria-live="polite"><small>${time} Uhr · Zufriedenheit ${joy} %</small>
-      <h3>${t.motionScore && group==='fein' ? expression : mood}</h3>${t.scene ? 'Vorschau · ' : ''}${labels[scene]}</div>${bubble(t.thought)}</section>
+      <h3>${t.motionScore && group==='fein' ? expression : mood}</h3>${t.scene ? 'Vorschau · ' : ''}${demo.greeting || labels[scene]}</div>${bubble(t.thought)}</section>
     <small>Nur auf diesem Gerät · Änderungen werden verworfen.</small>
     <button class="ar-menu" data-action="thought:test">Gedanken auslösen</button>
     <button class="ar-menu" data-action="studio">Animationsstudio</button>
     <div class="trial-row"><select aria-label="Stimmung ausprobieren" data-trial="preset">
       <option value="">Stimmung …</option>${Object.keys(presets).map(k => `<option>${k}</option>`).join('')}</select>
     <select aria-label="Animation ausprobieren" data-trial="scene"><option value="">Automatisch</option>
-      ${Object.entries(groups).map(([k, title]) => `<optgroup label="${title}">${[standard[k], ...scenes[k], ...(k === 'fein' ? ['ruhen','kuscheln'] : [])].map(option).join('')}</optgroup>`).join('')}</select></div>
+      <optgroup label="Zuhören und Tanzen">${['tanzen',...Object.keys(listening)].map(option).join('')}</optgroup>
+      <optgroup label="Anlässe">${Object.keys(examples).map(option).join('')}</optgroup>
+      ${Object.entries(groups).map(([k, title]) => `<optgroup label="${title}">${[standard[k], ...scenes[k], ...(k === 'fein' ? ['ruhen','kuscheln'] : [])].filter(s=>s!=='tanzen' && !Object.hasOwn(listening,s)).map(option).join('')}</optgroup>`).join('')}</select></div>
     <label>Laune<input type="range" min="1" max="10" data-trial="motionScore" value="${score}"><span>${score}/10</span></label>
     <small>${wind?'Bad Hair Day · Wind aus '+direction:'Locken wehen ab 40 km/h Wind oder 60 km/h in Böen.'}</small>
     <label>Wind (km/h)<input type="range" min="0" max="120" data-trial="wind" value="${t.wind}"><span>${t.wind}</span></label>
@@ -118,6 +123,12 @@ export function testSheet(t) {
 export function updateTrial(host, key, value) {
   if (host.detail?.[0] !== 'hutTest') return
   const t = host.detail[1]
+  if (key === 'scene' && value === 'silvester') {
+    // Accelerated New Year's Eve in the sandbox only.
+    setTimeout(() => {
+      if (host.detail?.[1] === t && t.scene === 'silvester') updateTrial(host,'scene','neujahr')
+    }, 5000)
+  }
   t.thought?.clear?.()
   t.thought=null
   if (key === 'reset') Object.assign(t, trial(host.m.life), {presetMood:null,index:-1})

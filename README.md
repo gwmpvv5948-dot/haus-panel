@@ -8,6 +8,12 @@ Ein eigenes Panel für Home Assistant ab **2025.1**. Haus-Puls zeigt offene Hinw
 <img src="https://raw.githubusercontent.com/gwmpvv5948-dot/haus-panel/main/docs/energie.png" width="31%" alt="Energiefluss und Tagesertrag">
 </p>
 
+## TV und Garagenzugriff
+
+**TV** rechts neben Energie öffnet die installierte SofaBaton-X-Oberfläche als Layer. Das SofaBaton-Panel muss in Home Assistant für das angemeldete Konto freigegeben sein. Die Kindersicht bietet keinen TV-Zugriff.
+
+Bei eingerichtetem privaten Profil kann der Garagenregler schon während des Starts erscheinen. Hüttchen benötigt eine angemeldete HA-Verbindung, die eindeutige Zuordnung des Impulsantriebs und die Freigabe für den Direktbetrieb. Der Schieberegler und Stopp verwenden die gleichen Prüfungen wie Haus-Puls. Bei einem Impulstaster kann ein Stopp-Impuls ein stehendes Tor in Bewegung setzen.
+
 ## Spotify einrichten
 
 Unter **Meine Musik → Spotify verbinden** führt Hüttchen durch Anmeldung, Soloist, Schlüssel und Kopplung. Der Fortschritt bleibt sichtbar. Wer die Zwischenablage im Browser nicht nutzen kann, fügt den Schlüssel manuell ein.
@@ -111,7 +117,7 @@ Standardfahrzeit sind acht Sekunden. Bei echten Fahrzuständen kann das Panel de
 Bei passender HAUS-OPS-Zuordnung erscheint im Haus-Puls eine Karte. Nur das Bestätigen per Schieberegler startet die Routine. Maßgeblich ist die Zeitzone von Home Assistant.
 
 - **22–5 Uhr · Gute Nacht** schließt die Rollos Küche und Terrasse, schaltet ausgewählte EG- und Gartenlichter aus und stellt die HAUS-OPS-Lüftung auf Low. Ein laufender Lüftungsboost wird beendet.
-- **5–10 Uhr · Guten Morgen** öffnet dieselben Rollos und schaltet nur bei Sonne unter dem Horizont Esstisch, Küchenschrank und die Fado im Esszimmer ein. Dimmbare Lampen erhalten 30 %. Garten und Lüftung bleiben unverändert.
+- **Ab 5 Uhr bis 10 Uhr, am Wochenende bis 11 Uhr · Guten Morgen** öffnet dieselben Rollos und schaltet nur bei Sonne unter dem Horizont Esstisch, Küchenschrank und die Fado im Esszimmer ein. Dimmbare Lampen erhalten 30 %. Garten und Lüftung bleiben unverändert.
 
 Morgens startet zusätzlich der konfigurierte HAUS-OPS-Radio-Shortcut. Nach Erfolg bleibt die Karte für dieses Zeitfenster im jeweiligen Browser ausgeblendet. Der Abgleich der Zielzustände läuft bei geöffnetem Panel bis zu einer Minute. Fehlt die eindeutige Zuordnung beider Rollos, wird die Karte ausgeblendet.
 
@@ -170,6 +176,9 @@ Unter **Sicherheit** im Optionsdialog legt `night_hour` den Beginn der Nacht bis
 
 
 ### Lokales Profil
+
+Optional verknüpft `speakerActivities` die Entitäts-ID eines unter `onlineSpeakers` eingetragenen Sonos-Players mit dem exakten Namen einer SofaBaton-Aktivität. Nur eine eindeutige Aktivität wird verwendet. Für die native Spotify-Warteschlange auf Sonos enthält `nativeSpotify` die Felder `username` (Music-Assistant-Benutzername) und `serial` (positive Sonos-Dienstnummer). Die Zuordnung gilt nur für den verknüpften HA-Eigentümer. Ohne Zuordnung bleibt dieser Zugriff gesperrt.
+
 Die Integration liest beim Laden optional `/config/haus-panel-private.json` und liefert die Zuordnungen über die HA-Panelkonfiguration an angemeldete Benutzer. Keine Zugangsdaten eintragen. Das Profil separat im HA-Backup sichern. Nach Änderungen die Integration neu laden und das Panel aktualisieren. Ohne diese Datei bleibt der alte, öffentlich lesbare Pfad unter `www` als Rückfall erhalten. Nach der Migration die alte Datei aus `www` entfernen.
 
 ```json

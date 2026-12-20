@@ -38,6 +38,7 @@ test('Window greeting after six hours away, no rejection after cooling off',()=>
 })
 test('Music and weekends lift mood, rain lowers it, TV stays neutral',()=>{
   const m = model()
+  m.attr=()=>({media_content_type:'music',media_title:'Lied'})
   m.hut={players:['media_player.room']}
   m.state=id=>id==='weather.home'?'pouring':'playing'
   const sat=monday+5*86400000
@@ -54,6 +55,7 @@ test('Visible score drops even with excess weekend, music and pet bonuses',()=>{
     const m=model()
     m.life={joy:100}
     m.ambience={air:0}
+    m.attr=()=>({media_content_type:'music',media_title:'Lied'})
     m.hut={players:['music']}
     m.state=id=>id==='music'?'playing':'sunny'
     assert.equal(temper(m,'pet',now).score,10)

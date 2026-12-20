@@ -14,7 +14,7 @@ function fixture() {
   const entities = {
     'weather.home': { state: 'sunny', attributes: { temperature: 24 } },
     'sun.sun': { state: 'above_horizon' },
-    'person.alex': { state: 'not_home' },
+    'person.robin': { state: 'not_home' },
   }
   const m = {
     C: { weather: 'weather.home' },
@@ -68,15 +68,15 @@ test('weather priority, hysteresis, alternate sensors and individual scene switc
 })
 test('real transitions only, selected sensors and optional first name', () => {
   const { p, m } = fixture()
-  const row = (state) => ({ state, attributes: { friendly_name: 'Alex Beispiel' } })
+  const row = (state) => ({ state, attributes: { friendly_name: 'Robin Beispiel' } })
   const change = (id, a, b) => eventScene(p, id, a && row(a), row(b))
-  assert.ok(m.monitored.has('person.alex') && !m.monitored.has('event.box'))
-  assert.equal(change('person.alex', null, 'home'), undefined)
-  assert.equal(change('person.alex', 'unavailable', 'home'), undefined)
-  assert.equal(change('person.alex', 'home', 'home'), undefined)
-  assert.deepEqual(change('person.alex', 'work', 'home'), { scene: 'willkommen', name: 'Alex' })
+  assert.ok(m.monitored.has('person.robin') && !m.monitored.has('event.box'))
+  assert.equal(change('person.robin', null, 'home'), undefined)
+  assert.equal(change('person.robin', 'unavailable', 'home'), undefined)
+  assert.equal(change('person.robin', 'home', 'home'), undefined)
+  assert.deepEqual(change('person.robin', 'work', 'home'), { scene: 'willkommen', name: 'Robin' })
   p.showName = false
-  assert.equal(change('person.alex', 'not_home', 'home').name, '')
+  assert.equal(change('person.robin', 'not_home', 'home').name, '')
   assert.equal(change('binary_sensor.box', 'off', 'on'), undefined)
   assert.equal(change('event.box', 'unknown', '2026-02-02T10:00:00Z'), undefined)
   assert.equal(change('binary_sensor.other', 'off', 'on'), undefined)

@@ -1,3 +1,4 @@
+import { albumTitle, fillAlbumYear } from './album-year.js'
 import { accountReady, asUser, personalItems } from './music-account.js'
 import { libraryAction } from './music-library.js'
 import { refreshQueue, enqueueTrack, nativeHint, tick, checkmark } from './player-queue.js'
@@ -68,6 +69,7 @@ export async function albumAction(host, action, index) {
       }
       if (S.albumFlip !== view || !view.open) return
       view.album = album
+      if (m.C.personalMusic) void fillAlbumYear(host,album)
       if (m.C.personalMusic) {
         const songs = await personalItems(m.C.account, album.uri)
         view.tracks = songs.map(t => ({title:t.name,media_content_id:t.uri}))
@@ -111,7 +113,6 @@ export async function albumAction(host, action, index) {
       shuffle: false,
     }))
     if (action === 'next') { tick(host,view,index); view.note = 'Spielt als Nächstes' }
-    else view.open = false
     void refreshQueue(host, id)
   } catch (error) {
     view.error = error.message === 'native-account' ? nativeHint : error.message === 'not-confirmed' ? 'Einreihen noch nicht bestätigt.' : 'Wiedergabe fehlgeschlagen.'
@@ -128,7 +129,7 @@ export function flipCover(m, id, art) {
     v = S.albumFlip
   const view = v?.id === id && v.key === key(a) ? v : null
   const open = view?.open
-  const name = esc(view?.album?.name || a.media_album_name || 'Album')
+  const name = esc(albumTitle(view?.album) || a.media_album_name || 'Album')
   const rows =
     view?.tracks
       .map((t, i) => {
@@ -144,7 +145,7 @@ export function flipCover(m, id, art) {
     <button class="mp-front" data-action="album:open" aria-label="Albumtitel anzeigen" ${open ? 'inert' : ''}>${art}</button>
     <div class="mp-back" ${open ? '' : 'inert'}>
       <button data-action="album:close" aria-label="Zurück zum Cover"><span>‹</span><b>${name}</b></button>
-      <div role="status">${view?.loading ? 'Titel werden geladen …' : view?.error || view?.note || ''}</div>
+      <div role="status" class="${view?.note && !view.error && !view.loading ? 'mp-confirm' : ''}">${view?.loading ? 'Titel werden geladen …' : view?.error || view?.note || ''}</div>
       <div class="mp-album-list" data-key="${name}">${rows}</div>
     </div></div>`
 }

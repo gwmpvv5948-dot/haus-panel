@@ -6,7 +6,7 @@ from pathlib import Path
 FIELDS = set("""
 temperatures speakers areas favorite extendForecast ac_devices ac_sensors roomSensors
 ventilation sonosFavorites onlineSpeakers volumeLimits musicPlayers likedPlaylist
-gateOpenSeconds childRooms queuePlayers lighting roomAliases
+nativeSpotify speakerActivities gateOpenSeconds childRooms queuePlayers lighting roomAliases
 """.split())
 
 
@@ -32,4 +32,16 @@ def load_profile(path: Path):
     for key in ("lighting", "roomAliases"):
         if not isinstance(profile.get(key, {}), dict):
             raise ValueError(f"Invalid {key}")
+    activities = profile.get("speakerActivities", {})
+    if not isinstance(activities, dict) or not all(
+        re.fullmatch(r"media_player\.[a-z0-9_]+", key) and isinstance(value, str) and value.strip()
+        for key, value in activities.items()
+    ):
+        raise ValueError("Invalid speakerActivities")
+    if "nativeSpotify" in profile:
+        mapping = profile["nativeSpotify"]
+        if not (isinstance(mapping, dict) and set(mapping) == {"username", "serial"}
+                and isinstance(mapping["username"], str) and mapping["username"].strip()
+                and type(mapping["serial"]) is int and mapping["serial"] > 0):
+            raise ValueError("Invalid nativeSpotify")
     return {key: value for key, value in profile.items() if key in FIELDS}

@@ -45,10 +45,10 @@ test('personal playlist uses its provider, personal next uses the verified MA ac
   assert.equal(calls.length,2)
   assert.deepEqual(favorites(m,'room'),[{media_class:'genre'}])
 })
-test('Alex and Sonos account 1 only: delayed confirmation retries the read, not the write', async () => {
+test('Robin and Sonos account 1 only: delayed confirmation retries the read, not the write', async () => {
   const track='6Er3ru3ganWBxk2BuUCkIP'
   const native='x-sonos-spotify:spotify%3atrack%3a'+track+'?sid=9&flags=8232&sn='
-  const C={account:{...account,username:'alex'},musicUser:'ha1',personalMusic:true,players:{room:{music:{entity:'ma'}}}}
+  const C={nativeSpotify:{username:'robin',serial:1},account:{...account,username:'robin'},musicUser:'ha1',personalMusic:true,players:{room:{music:{entity:'ma'}}}}
   let reads=0, writes=0, sn=1
   const host={detail:['media','room'],m:{C,attr:k=>k==='room'?{queue_position:1,media_content_id:native+sn}:{}},
     hass:{user:{id:'ha1',is_owner:true},async callService(domain,service,data){
@@ -62,6 +62,10 @@ test('Alex and Sonos account 1 only: delayed confirmation retries the read, not 
   sn=2
   await assert.rejects(add(),/native-account/)
   sn=1
+  const mapping=C.nativeSpotify
+  delete C.nativeSpotify
+  await assert.rejects(add(),/native-account/)
+  C.nativeSpotify=mapping
   host.hass.user.id='ha2'
   await assert.rejects(add(),/native-account/)
   assert.equal(writes,1)

@@ -10,8 +10,9 @@ export const steps = (m) => {
     : []
   return valid.length ? [...new Set(valid)].slice(0, 8) : [15, 30, 45, 60, 90]
 }
+export const needsPower = (m,id) => !!m.C.players?.[id]?.wakeActivity && (m.missing(id) || m.state(id)==='off')
 export const speakers = (m) => Object.keys(m.C.players || {}).filter((id) => !m.C.players[id].onlineOnly || !m.missing(id))
-export function players(rooms, registry, states, order, onlineOnly = {}) {
+export function players(rooms, registry, states, order, onlineOnly = {}, activities = {}) {
   const available = rooms.flatMap((r) => r.extras).filter((id) => id.startsWith('media_player.'))
   const result = {}
   for (const id of new Set([...(order?.length ? order : available), ...Object.keys(onlineOnly)])) {
@@ -49,7 +50,7 @@ export function players(rooms, registry, states, order, onlineOnly = {}) {
     result[id] = {
       sonos,
       settings,
-      ...(extra ? { onlineOnly: true } : {}),
+      ...(extra ? typeof activities[id] === 'string' && activities[id].trim() ? { wakeActivity:activities[id] } : { onlineOnly:true } : {}),
       name: extra ? onlineOnly[id] : rooms.find((r) => r.extras.includes(id))?.name || states[id]?.attributes.friendly_name,
     }
   }

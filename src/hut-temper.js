@@ -1,3 +1,4 @@
+import { playback } from './hut-media.js'
 import { dizzy } from './hut-dizzy.js'
 import { toss } from './hut-toss.js'
 import { figure as artwork } from './hut-scenes.js'
@@ -36,11 +37,7 @@ export function temper(m, action = '', now = Date.now(), gesture) {
   const {air, alarms = 0} = m.ambience || {}
   const weekday = date.getDay()
   const weather = m.C?.weather && m.state(m.C.weather)
-  const music = (m.hut?.players ?? m.hut?.available ?? []).some(id => {
-    if (m.state(id) !== 'playing') return false
-    const a = m.attr?.(id) || {}
-    return a.source !== 'TV' && !['tvshow','movie','video','channel'].includes(a.media_content_type)
-  })
+  const music = playback(m)==='tanzen'
   const factors = {
     Bedürfnisse: clamp(Math.round(((m.life?.joy ?? 60) - 60) / 20), -2, 2),
     Besuche: Math.max(0, (visit ? Math.min(3, visits+1) : visits) - 1),

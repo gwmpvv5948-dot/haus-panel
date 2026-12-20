@@ -3,6 +3,7 @@ import config from './config.js'
 const [orange, violet, teal] = config.palette.puls
 
 export const splash = `<div class="splash" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="quick-gate" hidden></div>
 <div class="welcome">
   <div class="house-mark" aria-hidden="true"><svg width="86" height="86" viewBox="0 0 180 180" fill="none" stroke="white" stroke-width="9.5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M39 89V75L90 32L141 75V89M39 120V139H141V120M26 105H72M108 105H154"/>
@@ -14,6 +15,10 @@ export const splash = `<div class="splash" aria-hidden="true"><i></i><i></i><i><
 </div>`
 
 export const auroraStyle = `
+.quick-gate:not([hidden]){position:absolute;z-index:18;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(410px,calc(100% - 28px));color:white}
+.quick-gate .gate{background:linear-gradient(110deg,#725237,#392942);border:1px solid #ffffff59}
+.quick-gate .gate-head{pointer-events:none}
+.boot .toast{z-index:19;top:32%}
 .splash,.welcome{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .splash{z-index:-1;background:var(--base);opacity:0;transition:opacity .4s}
 .splash i{position:absolute;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--color),transparent 68%)}
@@ -130,7 +135,13 @@ export function startSplash(host) {
   button.hidden = true
   status('Hüttchen', 'verbinde …')
   if (mode !== 'off') show = setTimeout(() => app.classList.add('present'), 300)
-  timeout = setTimeout(fail, 8000)
+  timeout = setTimeout(() => {
+    if (host.hass?.connected && host.hasConfig) {
+      app.classList.add('present')
+      status('Hüttchen', 'Räume werden noch geladen …')
+      timeout = setTimeout(fail, 12000)
+    } else fail()
+  }, 8000)
   return {
     stop, fail,
     loading() {
@@ -146,7 +157,7 @@ export function startSplash(host) {
       ready = true
       stop()
       const elapsed = performance.now() - started
-      if (mode === 'off' || elapsed < 300 || app.classList.contains('failed')) return reveal()
+      if (host.m?.C.gate || mode === 'off' || elapsed < 300 || app.classList.contains('failed')) return reveal()
       app.classList.add('present')
 
       status(h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : h < 23 ? 'Guten Abend' : 'Gute Nacht',

@@ -186,7 +186,7 @@ export function demoFleet(m) {
       last_updated: new Date(Date.now() - 60000).toISOString(),
     }
   }
-  m.C.fleet = [{ name: 'Schorschi', id: 'demo', model: 'Model Y', ids, opts: {} }]
+  m.C.fleet = [{ name: 'Demoauto', id: 'demo', model: 'Model Y', ids, opts: {} }]
 }
 export const fmt = (n, d = 0) =>
   Number.isFinite(+n)

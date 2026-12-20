@@ -1,3 +1,20 @@
+## v0.10.0 · TV und schneller Garagenzugriff
+
+**TV** öffnet die virtuelle Fernbedienung von SofaBaton X direkt über Hüttchen. Der Knopf sitzt in der festen Leiste rechts neben Energie. Voraussetzung ist die installierte SofaBaton-X-Integration mit freigegebenem Panel. Im Kindermodus bleibt die Fernbedienung ausgeblendet.
+
+**Die Garage ist bereits beim Laden bedienbar**, sobald Home Assistant verbunden ist und die autorisierte Zuordnung für den Impulsantrieb vorliegt. Der Regler wartet nicht auf die Raumübersicht. Eine laufende Fahrt und das Zeitfenster für Stopp bleiben beim Wechsel zu Haus-Puls erhalten. Nur Leseabfragen werden automatisch wiederholt. Ein Stopp-Impuls kann ein bereits stehendes Tor in Bewegung setzen.
+
+### Weitere Änderungen
+
+- Hüttchen wiederholt fehlgeschlagene Startabfragen und begrenzt die Wartezeit für Zusatzdaten.
+- Die Morgenroutine ist samstags und sonntags bis 11 Uhr verfügbar, montags bis freitags bis 10 Uhr.
+- Die Musikbibliothek bietet Künstleransichten, Musikvorschläge und das Speichern von Spotify-Lieblingssongs.
+- Hüttchen reagiert auf Musik, Feiertage und besondere Anlässe.
+
+### Update über HACS
+
+Hüttchen aktualisieren, Home Assistant Core einmal neu starten und das Panel neu öffnen. Für die manuelle Installation ist `haus_panel.zip` das Integrationspaket. Individuelle Zuordnungen für SofaBaton-Aktivitäten und die native Sonos-Warteschlange bleiben im privaten HA-Profil. [Einrichtung und Optionen](https://github.com/gwmpvv5948-dot/haus-panel/blob/v0.10.0/README.md#lokales-profil)
+
 ## v0.9.0 · Persönliches Spotify und Hüttchens Alltag
 
 Unter **Meine Musik → Spotify verbinden** führt Hüttchen durch Anmeldung, Soloist, Schlüssel und Kopplung. Der Fortschritt bleibt sichtbar. Wer die Zwischenablage im Browser nicht nutzen kann, fügt den Schlüssel manuell ein.

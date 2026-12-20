@@ -1,3 +1,7 @@
+import { listeningStyle } from './hut-listening.js'
+import { listening } from './hut-media.js'
+import { festiveStyle } from './hut-festive.js'
+import { occasions } from './hut-occasions.js'
 import { windMotion } from './hut-wind.js'
 import { motionTempo } from './hut-expression.js'
 import { dancePlayer } from './hut-dances.js'
@@ -11,6 +15,8 @@ import { style } from './hut-style.js'
 
 // Only the main movement counts. Other animations have independent periods.
 const cycle = {
+  lauschen:'earTilt',radio:'radioNod',ansage:'perkUp',meldung:'consider',buch:'unwind',reklame:'impatient',
+  schnee: 'ocSway',
   sonne: 'mcchill',
   kalt: 'mcscarf',
   regen: 'mcumb',
@@ -70,7 +76,7 @@ export function registerHut() {
       ]
       constructor() {
         super()
-        this.attachShadow({ mode: 'open' }).innerHTML = '<style>' + style + pressStyle + '</style>'
+        this.attachShadow({ mode: 'open' }).innerHTML = '<style>' + style + listeningStyle + pressStyle + festiveStyle + '</style>'
         this.queue = []
         this.media = matchMedia('(prefers-reduced-motion: reduce)')
         this.visibility = e => {
@@ -211,7 +217,7 @@ export function registerHut() {
       }
       applyExpression() {
         if (!this.svg) return
-        const score=this.mood==='fein' && this.current!=='zeigen' ? this.context.motionScore : undefined
+        const score=!this.dataset.fest && this.mood==='fein' && this.current!=='zeigen' ? this.context.motionScore : undefined
         this.svg.classList.toggle('low-mood',score<=4)
         const rate=motionTempo(score)
         for(const animation of this.svg.getAnimations({subtree:true})){
@@ -250,7 +256,7 @@ export function registerHut() {
         this.idleAt = this.time() + idleDelay(this.mood, this.getAttribute('idle'))
       }
       enqueue(event) {
-        if (!this.suspended && this.full && this.allowed(event.scene) && !this.hasAttribute('preview'))
+        if ((!this.context.special || (this.context.special==='urlaub' && event.scene==='willkommen')) && !this.suspended && this.full && this.allowed(event.scene) && !this.hasAttribute('preview'))
           this.queue.push(event)
       }
       get base() {
@@ -261,7 +267,9 @@ export function registerHut() {
         this.starAt = this.time() + 300000 * (1 + Math.random())
       }
       get trigger() {
-        const scene = this.getAttribute('scene')
+        if (this.mood === 'fein' && !this.context.notice && Object.hasOwn(occasions,this.context.special)) return this.context.special
+        const scene = this.context.media != null && this.mood==='fein'
+          ? (this.context.notice ? '' : this.context.media) : this.getAttribute('scene')
         return scenes[this.mood].includes(scene) && this.allowed(scene) ? scene : null
       }
       render() {
@@ -272,6 +280,14 @@ export function registerHut() {
         this.context = JSON.parse(this.getAttribute('context') || '{}')
         if (mood === 'alarm' || mood === 'nacht' || !this.full) this.endFall?.()
         if (!this.hasAttribute('preview')) welcome(this, previous, mood)
+        const changeFest = ['special','snow','advent','midnight'].some(k => previous[k] !== this.context[k])
+        if (changeFest) {
+          this.event = null
+          this.remaining = 0
+          this.queue = previous.special === 'urlaub' && !this.context.special
+            ? this.queue.filter(event => event.scene === 'willkommen') : []
+          if (this.context.special || mood==='alarm'||this.context.notice) this.endThought?.()
+        }
         const changed = this.mood !== mood
         this.toggleAttribute('bad-hair',!!this.context.hairDay)
         // WebKit caches variables in keyframes. Write concrete frames only on weather changes.
@@ -289,7 +305,7 @@ export function registerHut() {
         }else if(this.windStyle) this.windStyle.textContent=''
         if (this.rig && (changed || !this.context.life)) this.rig.stop()
         const rigChanged = !!previous.life !== !!this.context.life && this.current === 'huepfen'
-        if (rigChanged || changed || this.animated !== this.full) this.resetPress?.()
+        if (changeFest || rigChanged || changed || this.animated !== this.full) this.resetPress?.()
         if (changed || this.context.clear !== previous.clear) this.resetStar()
         if (changed || previous.window !== this.context.window) {
           this.knocked = false
@@ -298,7 +314,9 @@ export function registerHut() {
         }
         if (this.context.notice && (!previous.notice || changed)) this.noticeAt = this.time() + noticeInterval
         const dismissed = previous.notice && !this.context.notice && this.current === 'zeigen'
-        if (this.context.music && !previous.music) this.danceAt = this.time() + 3000
+        const mediaChanged=previous.media!==this.context.media
+        if(mediaChanged) this.danceAt=this.time()+3000
+        if(this.context.notice && !previous.notice && this.context.media) this.danceAt=this.time()+3000
         if (!this.context.overdue) this.knocked = false
         if (mood === 'alarm' || mood === 'nacht' || !this.full) this.queue = []
         if (!this.full || mood === 'alarm') {
@@ -315,12 +333,17 @@ export function registerHut() {
         this.schedulePoint()
         if (this.svg) this.svg.setAttribute('aria-label', this.getAttribute('label') || mood)
         if (previous.motionScore !== this.context.motionScore) this.applyExpression()
-        if (dismissed || rigChanged || changed || this.animated !== this.full || !this.svg || (!this.full && !this.pressing)) {
+        const switchMedia=(mediaChanged || previous.notice!==this.context.notice) && !this.context.special && !this.event && !this.pressing &&
+          (this.context.media || previous.media) && (this.current!=='zeigen')
+        if (switchMedia || changeFest || dismissed || rigChanged || changed || this.animated !== this.full || !this.svg || (!this.full && !this.pressing)) {
           this.animated = this.full
           const inspect =
             this.opening && !this.context.window && mood === 'hinweis' && this.allowed('lupe')
           this.opening = false
-          const next = this.full
+          const liveNotice=switchMedia && this.full && mood==='fein' && this.context.notice &&
+            this.allowed(this.context.media) && (this.context.music || Object.hasOwn(listening,this.context.media))
+          if(liveNotice) this.danceAt=this.time()+20000
+          const next = liveNotice ? this.context.media : this.full || this.context.special
             ? this.trigger || (inspect ? 'lupe' : this.base)
             : (this.media.matches
                 ? this.trigger ||
@@ -329,15 +352,15 @@ export function registerHut() {
                     : '')
                 : null) || this.base
           this.remaining = next === 'lupe' && !this.trigger ? 2 : 0
-          if (this.svg && this.full && !this.paused && changed && !this.rig && !this.dancer && mood !== 'alarm') {
+          if (!changeFest && !this.context.special && this.svg && this.full && !this.paused && changed && !this.rig && !this.dancer && mood !== 'alarm') {
             this.remaining = 0
             return
           }
-          this.show(next)
+          this.show(next, !changeFest)
         }
       }
       advance() {
-        if (this.pressing || this.hasAttribute('preview') || this.hasAttribute('preview-idle')) return
+        if (this.context.special || this.pressing || this.hasAttribute('preview') || this.hasAttribute('preview-idle')) return
         const now = this.time(),
           base = this.base,
           c = this.context
@@ -366,9 +389,9 @@ export function registerHut() {
         if (next) {
           this.remaining = 0
           this.resetIdle()
-        } else if (c.notice && c.music && this.current === base &&
-          now >= this.danceAt && this.allowed('tanzen') && !this.endFall && !this.endThought) {
-          next = 'tanzen'
+        } else if (c.notice && (c.music || Object.hasOwn(listening,c.media)) && this.current === base &&
+          now >= this.danceAt && this.allowed(c.music?'tanzen':c.media) && !this.endFall && !this.endThought) {
+          next = c.music?'tanzen':c.media
           this.danceAt = now + 18000 + Math.random() * 12000
         } else if (this.mood === 'hinweis' && c.window) {
           if (this.allowed('klopfen') && (now >= this.reminder || (c.overdue && !this.knocked))) {
@@ -388,7 +411,7 @@ export function registerHut() {
             next = 'stern'
             this.resetStar()
           } else if (now >= this.idleAt) {
-            const musical = c.life?.traits?.musical || 0
+            const musical = !c.media && c.life?.traits?.musical || 0
             next = musical && c.life.energy >= 30 && !c.weather && !c.coffee &&
               this.allowed('tanzen') && this.last !== 'tanzen' && Math.random() < musical / 250
               ? 'tanzen' : c.activity && this.allowed(c.activity) && this.last !== c.activity
@@ -435,12 +458,14 @@ export function registerHut() {
         this.rig?.stop()
         this.rig = null
         const old = this.svg
+        if (Object.hasOwn(occasions,scene)) this.dataset.fest = scene
+        else delete this.dataset.fest
         this.current = scene
         this.drawnMood = this.mood
         this.drawnRain = this.context.rain
         this.updateGreeting()
         const template = document.createElement('template')
-        template.innerHTML = figure(scene === 'zeigen' ? 'hinweis' : this.event || scene === 'tanzen' ? 'fein' : this.mood, scene, this.drawnRain)
+        template.innerHTML = figure(scene === 'zeigen' ? 'hinweis' : this.event || scene === 'tanzen' ? 'fein' : this.mood, scene, this.drawnRain, this.context)
         this.svg = template.content.firstElementChild
         this.shadowRoot.append(this.svg)
         if (this.full ? this.svg.getAnimations({ subtree: true }).length : this.hasAttribute('squish'))

@@ -1,3 +1,4 @@
+import { library } from './hut-library.js'
 export function tone(mood) {
   if(typeof mood==='number') return mood<=4?'sour':mood>=7?'sweet':''
   if(mood==='Verärgert'||mood==='Mürrisch') return 'sour'
@@ -51,6 +52,9 @@ Für euch würde ich sogar den Flur teilen.
 `.trim().split('\n'),
 }
 
+voices.sour.push(...library.sour)
+voices.sweet.push(...library.sweet)
+
 // Only a complete diary batch retains all group offsets after validation.
 export function voicedLines(key,life) {
   const daily=life.memory?.thoughts
@@ -70,8 +74,8 @@ export function voicedLines(key,life) {
 }
 
 export const replies={
-  sour:['Oh, ihr könnt lesen. Was für ein Tag.','Soll ich’s euch noch vortanzen?','Getroffen? War Absicht.'],
-  sweet:['Hihi, ihr habt mich am Gedanken gekitzelt!','Stups zurück, ihr Nasen! ♥','Psst. Ihr seid meine Lieblingsmenschen.'],
+  sour:[...library.tapSour,'Oh, ihr könnt lesen. Was für ein Tag.','Soll ich’s euch noch vortanzen?','Getroffen? War Absicht.'],
+  sweet:[...library.tapSweet,'Hihi, ihr habt mich am Gedanken gekitzelt!','Stups zurück, ihr Nasen! ♥','Psst. Ihr seid meine Lieblingsmenschen.'],
 }
 
 export function reminderLine(key,topic,line) {

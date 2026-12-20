@@ -13,7 +13,7 @@ export const style = `
 .fallen *{animation:none!important}
 :is(svg,.stage):has(~ .fallen),.fallen ~ :is(svg,.stage),.fallen:not(.tumble):has(~ .fallen){visibility:hidden!important}
 .stage,.layer{position:absolute;inset:0}
-.stage svg *{animation:none!important}
+.stage svg *:not(.advent-wire .oc-blink){animation:none!important}
 svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 svg *{transform-box:fill-box;transform-origin:center}
 .dizzy .swirl,.dizzy .halo path{transform-box:view-box;transform-origin:0 0}

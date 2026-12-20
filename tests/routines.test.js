@@ -131,3 +131,18 @@ test('daylight and unavailable solar data never switch on lamps', () => {
       ['cover.a', 'cover.c'],
     )
 })
+
+test('morning ends at 11 on local weekends and at 10 on weekdays', () => {
+  for (const [day, offset, end] of [
+    ['2026-03-27', '+01:00', 10],
+    ['2026-03-28', '+01:00', 11],
+    ['2026-03-29', '+02:00', 11],
+    ['2026-03-30', '+02:00', 10],
+    ['2026-10-25', '+01:00', 11],
+  ]) {
+    const at = time => period('Europe/Berlin', new Date(day + 'T' + time + offset))
+    assert.equal(at(end === 11 ? '10:59:59' : '09:59:59'), 'morning')
+    assert.equal(at(end + ':00:00'), null)
+    assert.equal(at('05:00:00'), 'morning')
+  }
+})

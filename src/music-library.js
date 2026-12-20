@@ -1,11 +1,14 @@
+import { albumTitle, albumYear, fillAlbumYears, fillAlbumYear } from './album-year.js'
+import { artistLinks, openArtist } from './music-artist.js'
+import { rememberLikes } from './music-save.js'
+import { loadLast, hasLast, canDiscover, discoverAction, discoveryHeader, feedback } from './music-discover.js'
 import { setupAction, setupView, pendingSetup } from './spotify-setup.js'
 import { arrows, queueArt, swipeRow } from './queue-order.js'
 import { accountReady, asUser, personalItems } from './music-account.js'
-import { beats, libraryQueue, enqueueTrack, refreshQueue, nativeQueue, nativeHint, tick, checkmark } from './player-queue.js'
+import { musicPageSize as pageSize, spotifyTrack, beats, libraryQueue, enqueueTrack, refreshQueue, nativeQueue, nativeHint, tick, checkmark } from './player-queue.js'
 import { btn, icon } from './ui.js'
 
 const categories = { playlist: 'Playlists', album: 'Alben', track: 'Songs', artist: 'Künstler' }
-const pageSize = 60
 
 // Match physical speakers across both integrations, never guess from the room order.
 export function linkMusic(players, registry, devices, mapping = {}) {
@@ -54,6 +57,15 @@ export function linkMusic(players, registry, devices, mapping = {}) {
 }
 
 export async function libraryAction(host, action, arg) {
+  if (action !== 'more') return performLibraryAction(host,action,arg)
+  const view = host.m.S.library
+  if (!view?.more || view.loading || view.appending) return
+  view.appending = true
+  try { await performLibraryAction(host,action,arg,view) }
+  finally { view.appending = false }
+}
+
+async function performLibraryAction(host, action, arg, source) {
   const { m } = host,
     { S } = m,
     id = host.detail?.[1]
@@ -62,25 +74,40 @@ export async function libraryAction(host, action, arg) {
   if (m.C.personalMusic) {
     const reopen = () => libraryAction(host,'open')
     if (action === 'spotify') return setupAction(host,arg,reopen)
-    const detail = host.detail
+    const detail = host.detail, tab = S.mpTab, origin = S.library
     if (action === 'open') {
       S.mpTab = 'library'
       S.library = { id, items:[], loading:true }
       host.queue()
     }
     const ready = await accountReady(host, action === 'open')
-    if (host.m !== m || host.detail !== detail || S.mpTab !== 'library') return
+    if (host.m !== m || host.detail !== detail || (action === 'artist' ? S.mpTab !== tab || S.library !== origin : S.mpTab !== 'library')) return
+    if (source && S.library !== source) return
     if (!ready) {
+      S.mpTab = 'library'
       S.library = { id, items:[], setup:true }
       if (pendingSetup(m.C.musicUser)) return setupAction(host,'resume',reopen)
       return host.queue()
     }
   }
+  if (action === 'artist' && m.C.personalMusic) {
+    const [name,uri] = JSON.parse(decodeURIComponent(arg))
+    return openArtist(host,id,{name,uri})
+  }
+  if (action === 'open' && m.C.personalMusic) void loadLast(host)
   const previous = S.library
   const item = arg === 'collection' ? previous?.collection : previous?.items[Number(arg)]
   if (action === 'open') S.mpTab = 'library'
   else if (S.mpTab !== 'library' || previous?.id !== id) return
-  if (previous?.sending) return
+  if (previous?.sending && action !== 'more') return
+  if (action === 'browse' && item?.media_type === 'artist' && m.C.personalMusic)
+    return openArtist(host,id,item)
+  if (action === 'up' && previous.artist && !previous.parent) {
+    S.mpTab = previous.backTab
+    S.library = null
+    return host.queue()
+  }
+  if (['discover','last','mode','saveSong','like','dislike'].includes(action)) return discoverAction(host, previous, action, arg)
   if (['play', 'add', 'next'].includes(action)) {
     if (!item?.uri || previous.loading) return
     if (m.missing(target.entity)) {
@@ -97,23 +124,29 @@ export async function libraryAction(host, action, arg) {
     host.queue()
     try {
       // Send the collection and starting track so playback continues beyond the visible page.
-      const collection = previous.songs ? m.C.likedPlaylist : previous.collection?.uri
+      const collection = previous.artist ? null : previous.songs ? m.C.likedPlaylist : previous.collection?.uri
       const fromTrack = action === 'play' && item.media_type === 'track' && collection
+      const suggestions = action === 'play' && (previous.discover || (previous.artist && item.media_type === 'track'))
+        ? previous.items.slice(Number(arg),previous.trackCount).map(track => track.uri)
+        : null
       const playAll = action === 'play' && ['album', 'playlist'].includes(item.media_type)
       const enqueue = action === 'play' ? 'replace' : action
       if (action !== 'play' && item.media_type === 'track')
         await enqueueTrack(host, id, item.uri, item.name, enqueue)
       else await host.hass.callService('music_assistant', 'play_media', asUser(m, {
         entity_id: target.entity,
-        media_id: fromTrack ? collection : item.uri,
+        media_id: suggestions || (fromTrack ? collection : item.uri),
         ...(fromTrack ? { start_item: item.uri } : {}),
-        ...(fromTrack || playAll ? { shuffle: false } : {}),
+        ...(suggestions || fromTrack || playAll ? { shuffle: false } : {}),
         enqueue,
       }))
       void refreshQueue(host, id)
       if (S.library !== previous || S.mpTab !== 'library') return
-      if (action === 'next') tick(host, previous, arg)
-      if (action === 'play') S.mpTab = ''
+      if (action === 'next' || action === 'add') tick(host, previous, arg, action)
+      if (action === 'play') {
+        if (item.media_type === 'track') tick(host,previous,arg,'play')
+        else S.mpTab = ''
+      }
       else if (previous.category === 'queue' && !previous.query) {
         previous.sending = false
         return libraryAction(host, 'category', 'queue')
@@ -138,28 +171,25 @@ export async function libraryAction(host, action, arg) {
   const more = action === 'more'
   const reorder = action === 'refreshQueue' && previous.category === 'queue'
   const savedScroll = reorder ? host.$('.ml-list')?.scrollTop : 0
-  const view = (S.library = {
+  const defaultCategory = m.C.likedPlaylist ? 'liked' : 'playlist'
+  const view = more ? previous : (S.library = {
     id,
-    items: more || reorder ? previous.items : [],
-    current: more || reorder ? previous.current : null,
+    items: reorder ? previous.items : [],
+    current: reorder ? previous.current : null,
     loading: true,
     category:
       action === 'open'
-        ? m.C.likedPlaylist
-          ? 'liked'
-          : 'playlist'
+        ? defaultCategory
         : action === 'category'
-          ? arg
-          : previous.category,
+          ? arg || defaultCategory
+          : previous.category || defaultCategory,
     local: action === 'scope' ? !previous.local : action === 'search' && !!previous.local,
     query:
       action === 'scope'
         ? previous.query
         : action === 'search'
           ? host.$('.ml-input').value.trim()
-          : more
-            ? previous.query
-            : '',
+          : '',
     parent: action === 'browse' ? previous : null,
     collection: action === 'browse' ? item : null,
   })
@@ -178,11 +208,11 @@ export async function libraryAction(host, action, arg) {
     let rows
     const liked = view.category === 'liked' && !view.query && !view.collection
     if (liked && more) {
-      view.songs = previous.songs
       rows = view.songs.slice(view.items.length, view.items.length + pageSize)
       view.more = view.items.length + rows.length < view.songs.length
     } else if (view.collection || liked) {
       if (m.C.personalMusic) {
+        if (view.collection?.media_type === 'album') void fillAlbumYear(host,item)
         rows = await personalItems(m.C.account, liked ? m.C.likedPlaylist : item.uri)
       } else {
       const listing = await host.hass.callWS({
@@ -199,6 +229,7 @@ export async function libraryAction(host, action, arg) {
       }))
       }
       if (liked) {
+        rememberLikes(m.C,rows)
         view.songs = rows
         view.more = rows.length > pageSize
         rows = rows.slice(0, pageSize)
@@ -220,7 +251,7 @@ export async function libraryAction(host, action, arg) {
         name: view.query,
         library_only: view.local,
         media_type: Object.keys(categories),
-        limit: 24,
+        limit: 48,
       })
       rows = ['tracks', 'albums', 'playlists', 'artists'].flatMap((k) => result[k] || [])
     } else {
@@ -233,8 +264,15 @@ export async function libraryAction(host, action, arg) {
       rows = result.items
       view.more = rows.length === pageSize
     }
+    if (m.C.personalMusic && !view.collection && (view.query || view.category === 'album'))
+      void fillAlbumYears(host,view,rows,view.items.length)
     view.items = view.items.concat(rows)
+    view.moreError = false
   } catch {
+    if (more) {
+      view.moreError = true
+      return
+    }
     view.error =
       view.category === 'queue'
         ? 'Keine aktive Music-Assistant-Warteschlange.'
@@ -245,23 +283,46 @@ export async function libraryAction(host, action, arg) {
   }
 }
 
+// Match the live player, including after automatic advances and external skips.
+function playingSuggestion(m, v) {
+  if (v.current || m.state?.(v.id) !== 'playing') return -1
+  const a = m.attr(v.id)
+  const id = spotifyTrack(a.media_content_id)
+  if (id) {
+    const exact = v.items.findIndex(t => spotifyTrack(t.uri) === id)
+    if (exact >= 0) return exact
+  }
+  const clean = s => String(s || '').trim().normalize('NFKC').toLowerCase()
+  const title = clean(a.media_title)
+  const artist = clean(a.media_artist)
+  const current = m.S.mpQueueMA && m.S.mpQueue?.[0]
+  if (current?.uri && (!title || clean(current.name) === title)) {
+    const index = v.items.findIndex(t => t.uri === current.uri)
+    if (index >= 0) return index
+  }
+  if (!title || !artist) return -1
+  return v.items.findIndex(t => t.media_type === 'track' && (!id || !spotifyTrack(t.uri)) && clean(t.name) === title &&
+    [t.artists?.[0]?.name, t.artists?.map(x=>x.name).join(', ')].some(name => clean(name) === artist))
+}
+
 export function libraryView(m) {
   const v = m.S.library,
     esc = m.esc
   if (v.setup) return setupView(m)
   const tabs = {
     ...(m.C.likedPlaylist ? { liked: 'Lieblingssongs' } : {}),
+    ...(hasLast(m) ? {last:'✨ Letzte Vorschläge'} : {}),
     ...categories,
     queue: 'Warteschlange',
   }
   const toolbar = v.query
     ? btn('ml:scope', v.local ? 'Nur Bibliothek ✓' : 'Nur Bibliothek', '', 'ml-scope')
     : ''
-  const header = v.collection
+  const header = v.discover ? discoveryHeader(v,esc) : v.collection
     ? '<div class="ml-album">' +
       btn('ml:up', '‹', 'Zurück zur Auswahl', 'chip') +
       '<b>' +
-      esc(v.collection.name) +
+      esc(v.collection.media_type === 'album' ? albumTitle(v.collection) : v.collection.name) +
       '</b>' +
       (v.collection.media_type === 'artist'
         ? toolbar
@@ -276,7 +337,7 @@ export function libraryView(m) {
       Object.entries(tabs)
         .map(([k, label]) =>
           btn(
-            'ml:category:' + k,
+            k === 'last' ? 'ml:last' : 'ml:category:' + k,
             k === 'liked' ? icon('heart', 20) : label,
             k === 'liked' ? label : '',
             !v.query && v.category === k ? 'current' : '',
@@ -287,7 +348,7 @@ export function libraryView(m) {
       toolbar +
       '</div>'
   // Search returns tracks first, then albums, playlists and artists.
-  const gridStart = v.query
+  const gridStart = v.artist ? -1 : v.query
     ? v.items.findIndex((t) => t.media_type !== 'track')
     : (
           v.collection
@@ -296,10 +357,14 @@ export function libraryView(m) {
         )
       ? 0
       : -1
+  const playing = playingSuggestion(m,v)
   const items = v.items
     .map((t, i) => {
+      const year = t.media_type === 'album' && albumYear(t)
+      const release = v.artist && i >= v.trackCount
+      const section = release && (i === v.trackCount || t.single !== v.items[i-1].single)
       const label = esc(t.name),
-        subtitle = esc(t.artists?.map((a) => a.name).join(', ') || tabs[t.media_type] || '')
+        subtitle = artistLinks(m,t.artists) || esc(tabs[t.media_type] || '')
       if (v.current) return swipeRow(m,t,i,label,`<div class="mp-song">${queueArt(m,t)}<div class="q-title">${t.uri ? btn('ml:play:'+i,'<b>'+label+'</b>',label+' abspielen') : '<b>'+label+'</b>'}<small>${subtitle}</small></div>${arrows(m,v.items,i,label)}</div>`)
       const cover = /^(https?:\/\/|\/[^/])/i.test(t.image || '')
         ? '<img loading="lazy" referrerpolicy="no-referrer" alt="" src="' + esc(t.image) + '">'
@@ -307,47 +372,52 @@ export function libraryView(m) {
       const browse = ['album', 'artist', 'playlist'].includes(t.media_type)
       const play = t.uri && t.media_type !== 'artist'
       const title =
-        '<span class="ml-cover">' +
-        cover +
+        (i === playing ? '<span class="ml-cover md-playing" aria-current="true">' : '<span class="ml-cover">') +
+        cover + (i === playing ? beats : '') +
         '</span><span><b>' +
         label +
-        '</b><small>' +
-        subtitle +
-        '</small></span>'
+        '</b>' + (browse ? '' : '<small>' + subtitle + '</small>') + '</span>'
       return (
+        (section ? (i > v.trackCount ? '</div>' : '') +
+          '<h3 class="ma-heading">' + (t.single ? 'Singles &amp; EPs' : 'Alben') + '</h3><div class="ml-grid">' : '') +
         (i === gridStart && i > 0 ? '<div class="ml-grid">' : '') +
         '<div class="ml-row">' +
         (browse
-          ? btn('ml:browse:' + i, title, label, 'ml-name')
+          ? btn('ml:browse:' + i, title, label, 'ml-name') + '<small>' +
+            (year ? '<time>' + year + '</time> · ' : '') + subtitle + '</small>'
           : '<div class="ml-name">' + title + '</div>') +
         (play
-          ? btn('ml:play:' + i, icon('play', 18), label + ' abspielen') +
-            btn('ml:next:' + i, v.ack?.index === i ? checkmark : icon('trackNext', 16), label + ' als Nächstes') +
-            btn('ml:add:' + i, '+', label + ' am Ende der Warteschlange hinzufügen')
+          ? btn('ml:play:' + i, v.ack?.index === i && v.ack.action === 'play' ? checkmark : icon('play', 18), label + ' abspielen') +
+            btn('ml:next:' + i, v.ack?.index === i && v.ack.action === 'next' ? checkmark : icon('trackNext', 16), label + ' als Nächstes') +
+            btn('ml:add:' + i, v.ack?.index === i && v.ack.action === 'add' ? checkmark : '+', label + ' am Ende der Warteschlange hinzufügen')
           : '') +
-        '</div>'
+        '</div>' + (v.discover ? feedback(t,i,esc,v) : '')
       )
     })
     .join('')
   return (
     '<div class="ml">' +
     header +
-    '<div role="status">' +
+    (canDiscover(v) ? btn('ml:discover','✨ Entdecken','','md-start') : '') +
+    '<div role="status" class="' + (v.note && !v.error ? 'mp-confirm' : '') + '">' +
     esc(v.error || v.note || '') +
     '</div>' +
     '<div class="ml-list' +
     (gridStart === 0 ? ' ml-grid' : '') +
     '" data-key="' +
-    esc(v.collection?.uri || (v.query ? 'search-' + v.local + v.query : v.category)) +
+    esc(v.discover ? 'discover-'+v.mode : v.collection?.uri || (v.query ? 'search-' + v.local + v.query : v.category)) +
     '">' +
-    (v.current ? `<div class="ml-row" aria-current="true">${queueArt(m,v.current,m.attr(v.id).entity_picture)}${m.state(v.id) === 'playing' ? beats : icon('pause', 18)}<div class="ml-name"><span><b>${esc(v.current.name)}</b><small>${esc(v.current.artists?.map(a => a.name).join(', ') || '')}</small></span></div></div>` : '') +
+    (v.current ? `<div class="ml-row" aria-current="true">${queueArt(m,v.current,m.attr(v.id).entity_picture)}${m.state(v.id) === 'playing' ? beats : icon('pause', 18)}<div class="ml-name"><span><b>${esc(v.current.name)}</b><small>${artistLinks(m,v.current.artists)}</small></span></div></div>` : '') +
+    (v.artist && v.trackCount ? '<h3 class="ma-heading">' + (v.ranked ? 'Top-Songs' : 'Songs') + '</h3>' : '') +
     items +
+    (v.artist && v.items.length > v.trackCount ? '</div>' : '') +
+    (v.discover && items ? btn('ml:mode:'+v.mode,'↻ Neue Vorschläge','','md-start') : '') +
     (gridStart > 0 ? '</div>' : '') +
     (v.loading
-      ? '<p>Musik wird geladen …</p>'
+      ? '<p role="status">' + (v.discover ? v.progress : 'Musik wird geladen …') + '</p>'
       : v.more
-        ? btn('ml:more', 'Mehr laden', '', 'chip')
-        : !items && !v.current && !v.error
+        ? btn('ml:more', v.moreError ? 'Erneut laden' : 'Mehr laden', '', 'chip')
+        : !items && !v.discover && !v.current && !v.error
           ? '<p>' +
             (v.query
               ? 'Keine Treffer'

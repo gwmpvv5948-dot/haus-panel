@@ -66,12 +66,16 @@ dialog.glass:has(.mp.library){height:calc(100dvh - max(8px,env(safe-area-inset-t
 .ml-tabs .current{background:white;color:#21182c}
 .ml-list{flex:1;align-content:start;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:14px}
 .ml-row{gap:0;border-bottom:1px solid #fff2;padding:6px 0}
-.ml-row button:not(.ml-name){width:39px;font-size:23px}
+.ml-row button:not(.ml-name,.ma-link){width:39px;font-size:23px}
 .ml-name{flex:1;min-width:0;text-align:left;justify-content:start}
 .ml-name span:last-child{min-width:0}
 .ml-name b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .ml-cover{display:grid;place-items:center;flex:none;border-radius:12px;width:46px;height:46px;overflow:hidden;background:#ffffff19}
+.md-playing{position:relative}
+.ml-row .md-playing i{position:absolute;inset:0;height:100%;margin:0;padding:11px 0;justify-content:center;background:#100e21a6}
 .ml-cover img{width:100%;height:100%;object-fit:cover}
+/* Keep queue confirmations available to VoiceOver without moving the list. */
+.mp .mp-confirm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
 .ml [role=status]:empty{display:none}
 .mp .ml [role=status],.ml-list p{font-size:14px;color:#fffd}
 
@@ -80,13 +84,37 @@ dialog.glass:has(.mp.library){height:calc(100dvh - max(8px,env(safe-area-inset-t
 .ml-scope,.ml-all{flex:none;padding:0 12px;min-height:42px;border-radius:22px;font-size:14px;background:#ffffff24}
 .ml-all{background:#b3fad2;color:#123629;font-weight:650}
 .ml-album b{flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mp .md-start{flex:none;width:100%;min-height:44px;background:linear-gradient(105deg,#af90ff38,#59ead522);border:1px solid #fff3;border-radius:16px;font-size:15px;font-weight:650}
+.md-context{font-size:14px;color:#fffc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+.mp .md-info{font-size:15px;line-height:1.45;color:#fffd;margin:6px 0}
+.md-modes{display:grid;gap:10px;overflow:auto}
+.mp .md-modes button{display:grid;grid-template-columns:34px 1fr;gap:4px 8px;padding:14px;text-align:left;background:#ffffff10;border-radius:18px;border:1px solid #fff2}
+.md-modes span{grid-row:span 2;font-size:23px}
+.mp .md-modes small,.mp .md-feedback small{font-size:13px;color:#fffc;line-height:1.35;white-space:normal}
+.md-modes.compact{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex:none}
+.mp .md-modes.compact button{display:flex;flex-direction:column;text-align:center;padding:6px 1px;font-size:12px;gap:2px}
+.md-modes.compact span{font-size:18px}
+.mp .md-modes.compact b{font-size:13px}
+.mp.library:has(.md-modes):before,.mp.library:has(.md-modes):after{opacity:.52}
+.mp .md-modes [aria-pressed=true],.mp .md-feedback [aria-pressed=true]{background:#b3fad2;color:#123629}
+.md-feedback{display:flex;align-items:center;gap:4px;padding-bottom:7px;border-bottom:1px solid #fff2}
+.md-feedback small{flex:1;min-width:0;overflow-wrap:anywhere}
+.mp .md-feedback button{width:44px;height:44px;border-radius:16px;background:#fff1;font-size:18px;flex:none}
+.mp .md-heart[data-saved=false] svg{fill:none}
+.mp .md-heart[data-saved=true]{color:#ff91ad;opacity:1;background:#ff789322}
+.ml-row:has(+.md-feedback){border:0}
+.ml:has(.md-info) .ml-list{display:none}
 .ml-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;padding:4px 2px 20px}
+.mp .ma-heading{font-size:17px;font-weight:700;margin:14px 0 7px}
+.mp .ma-heading:first-child{margin-top:0}
+.mp .ml-grid .ml-row>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp .mp-body button.ma-link{display:inline;width:auto;min-height:0;padding:4px 0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ffffff60}
 .ml-grid .ml-row{position:relative;display:block;padding:0;border:0;min-width:0}
 .ml-grid .ml-name{width:100%;display:flex;flex-direction:column;align-items:stretch}
 .ml-grid .ml-cover{height:auto;aspect-ratio:1;width:100%;border-radius:18px;background:linear-gradient(145deg,#ffffff33,#ffffff10);box-shadow:0 5px 16px #0003}
 .ml-grid .ml-cover img{aspect-ratio:1}
 .ml-grid .ml-name b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
-.ml-grid .ml-row button:not(.ml-name){position:absolute;top:0;width:38px;height:38px;min-height:38px;border-radius:50%;background:#101122d9;border:1px solid #fff4}
+.ml-grid .ml-row button:not(.ml-name,.ma-link){position:absolute;top:0;width:38px;height:38px;min-height:38px;border-radius:50%;background:#101122d9;border:1px solid #fff4}
 .ml-grid .ml-row button[data-action^="ml:play"]{right:7px;top:7px;background:white;color:#21182c}
 .ml-grid .ml-row button[data-action^="ml:add"]{left:7px;top:7px}
 .ml-grid .ml-row button[data-action^="ml:next"]{right:7px;top:51px}
@@ -189,6 +217,8 @@ dialog.glass:has(.mp){inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-wid
 .mp-foot,.mp-tones{display:flex;gap:8px;margin-top:auto}
 .mp-foot button,.mp-group,.mp-tones>*{background:#ffffff20;border:1px solid #fff5;box-shadow:inset 0 1px 1px #fff3;border-radius:22px;font-size:13px;padding:7px;min-height:39px;flex:auto;font-weight:600;overflow-wrap:anywhere}
 .mp-group{flex:none;font-weight:400;min-height:30px}
+.mp-track:has(.md-heart){position:relative;padding-right:50px;min-height:44px}
+.mp-track .md-heart{position:absolute;right:0;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:#fff1}
 .mp-track{text-align:left;margin:0 5px}
 .mp-track i,.mp-song i,.ml-row i{float:right;display:flex;gap:3px;height:24px;align-items:end;margin:6px}
 :is(.mp-track,.mp-song,.ml-row) em{background:#ffd160;width:3px;border-radius:2px;height:80%;animation:beats .6s ease infinite alternate}

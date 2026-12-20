@@ -68,7 +68,7 @@ test('Fleet maps per device and domain, excludes energy sites and hides absent c
 test('Puls always shows the vehicle charge and vehicle always opens first', () => {
   const { m } = fixture(),
     v = readCar(m)
-  assert.match(carCard(m), /Schorschi/)
+  assert.match(carCard(m), /Demoauto/)
   assert.match(carView(m), /fc:tab:0" *>Fahrzeug/)
   assert.doesNotMatch(carView(m), /class="fside"|viewBox="0 0 160 300"/)
   v.raw('charge').state = 'off'

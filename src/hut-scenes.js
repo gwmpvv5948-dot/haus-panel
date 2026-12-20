@@ -1,3 +1,6 @@
+import { listeningProps } from './hut-listening.js'
+import { festive, garland } from './hut-festive.js'
+import { occasions } from './hut-occasions.js'
 import { props, roofTiles, solarPanel } from './hut-props.js'
 export const standard = {
   fein: 'huepfen',
@@ -16,7 +19,7 @@ export const scenes = {
     'pfeifen',
     'rauchringe',
     'kraftsport',
-    'tanzen',
+    'tanzen', ...Object.keys(listeningProps),
   ],
   hinweis: ['fenster', 'klopfen', 'zeigen', 'lupe'],
   alarm: ['lampe', 'eis', 'sirene', 'verstecken'],
@@ -62,7 +65,12 @@ function face(s, happy, warning, night) {
   let lids = '',
     brows = '',
     mouth = ''
-  if (s === 'pfeifen') {
+  if (Object.hasOwn(listeningProps,s)) {
+    if (s==='buch') eyes=line('M39 74Q47 82 55 74M65 74Q73 82 81 74')
+    brows=line(s==='reklame'?'M38 61L54 64M66 64L82 61':'M39 60Q47 55 54 60M66 59Q74 53 81 58',2.4)
+    mouth=s==='ansage'?'<ellipse cx="60" cy="93" rx="4" ry="5"/>':
+      line(s==='reklame'?'M50 95L70 92':s==='meldung'?'M49 93Q58 87 67 92':'M50 91Q60 99 70 91')
+  } else if (s === 'pfeifen') {
     brows = line('M39 60q8-6 16 0M65 60q8-6 16 0', 2.5)
     mouth =
       line('M62 83C55 80 54 88 61 86', 1.9) +
@@ -179,7 +187,8 @@ function front(s) {
       return ''
   }
 }
-export function figure(mood, s, rain = false) {
+export function figure(mood, s, rain = false, context = {}) {
+  const occasion = Object.hasOwn(occasions,s) ? festive(s,context.snow,context.midnight) : null
   const extra = props[s] || {}
   const night = mood === 'nacht',
     warning = mood === 'hinweis',
@@ -192,7 +201,7 @@ export function figure(mood, s, rain = false) {
         : ''
   return `<svg class="${mood} ${s}" viewBox="-10 -10 140 140" role="img" fill="#24203A" stroke-linecap="round" stroke-linejoin="round">
  <defs>${extra.defs || ''}<linearGradient id="body-${mood}" x2="0" y2="1"><stop stop-color="${night ? '#3F8D78' : '#66E4C2'}"/><stop offset=".72" stop-color="${night ? '#3A8370' : '#5ED3B4'}"/><stop offset="1" stop-color="${night ? '#2D6657' : '#49A58C'}"/></linearGradient></defs>
- ${extra.behind || ''}${extra.chim || ''}
+ ${occasion?.behind || ''}${extra.behind || ''}${extra.chim || ''}
  ${s === 'rauchringe' ? '<circle class="ring" cx="82" cy="21" r="5" stroke="white" stroke-width="2.2" fill="none"/>'.repeat(3) : s === 'huepfen' ? '<circle class="puff" cx="82" cy="20" r="4.5" fill="white"/>'.repeat(2) : ''}
  <g data-plane="sq"><ellipse cx="60" cy="112" rx="40" ry="4" fill="#060510" opacity=".24"/>
  <g class="outer ${extra.outer || ''}"><g class="body">
@@ -200,10 +209,10 @@ export function figure(mood, s, rain = false) {
  <g fill="${night ? '#234F43' : '#387F6C'}"><ellipse cx="45" cy="108" rx="9" ry="5"/><ellipse cx="75" cy="108" rx="9" ry="5"/></g>
  <path d="M24 58H96V98Q96 106 88 106H32Q24 106 24 98Z" fill="url(#body-${mood})"/>
  <g class="roof"><path d="M14 60L60 22L106 60" fill="${roof}" stroke="${roof}" stroke-width="13"/>
- ${roofTiles}${solarPanel}${hat}${extra.roof || ''}</g>
- <g data-plane="restFace">${face(s, mood === 'fein', warning, night)}${s === 'stern' ? extra.face : ''}</g>${s === 'kraftsport' ? arms() : ''}
- <g class="front">${s === 'lupe' ? front(s) : ''}${s === 'stern' ? '' : extra.face || ''}</g></g></g></g>
+ ${roofTiles}${solarPanel}${hat}${extra.roof || ''}${occasion?.hat || ''}${context.advent ? garland : ''}</g>
+ <g data-plane="restFace">${occasion?.expression || face(s, mood === 'fein', warning, night)}${s === 'stern' ? extra.face : ''}</g>${s === 'kraftsport' ? arms() : ''}${listeningProps[s] || ''}
+ ${occasion?.lights || ''}<g class="front">${s === 'lupe' ? front(s) : ''}${s === 'stern' ? '' : extra.face || ''}</g></g></g></g>
  <g class="front">${s === 'lupe' ? '' : front(s)}</g>
- <g class="front">${extra.front || ''}${rain ? extra.rain || '' : ''}${warning ? '<g class="badge"><circle cx="104" cy="22" r="11" fill="#F5B544"/><path d="M104 16v6" stroke="white" stroke-width="3.5"/><circle cx="104" cy="28" r="2" fill="white"/></g>' : ''}
+ <g class="front">${occasion?.front || ''}${extra.front || ''}${rain ? extra.rain || '' : ''}${warning ? '<g class="badge"><circle cx="104" cy="22" r="11" fill="#F5B544"/><path d="M104 16v6" stroke="white" stroke-width="3.5"/><circle cx="104" cy="28" r="2" fill="white"/></g>' : ''}
  ${night && !extra.front ? '<path transform="translate(17 -12)" d="M98 14a9 9 0 1 0 8 12A9 9 0 0 1 98 14" fill="#FFE08A"/>' : ''}</g></svg>`
 }

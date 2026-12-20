@@ -8,6 +8,8 @@ export function composite(svg) {
   const layers = new Map()
   for (const a of svg.getAnimations({ subtree: true })) {
     const node = a.effect.target
+    // Keep wire, sockets and blinking lights on one SVG roof during yaw.
+    if (node.closest('.advent-wire')) continue
     const box = node.getBBox()
     let x = box.x + box.width / 2,
       y = box.y + box.height / 2

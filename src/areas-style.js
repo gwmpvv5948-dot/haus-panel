@@ -26,4 +26,13 @@ dialog.glass:has(.ar){inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-wid
 .ar footer,.ar details{display:block;text-align:center;color:#fffb;font-size:12px;margin-top:16px}
 @media(max-height:810px){dialog.glass:has(.ar){height:min(91dvh,674px)}.ar .ar-card{min-height:96px;padding-block:9px}.ar-grid{margin-bottom:12px}}
 @media(max-width:365px){.ar-body{padding-inline:12px}.ar .ar-card{padding-inline:10px}.ar-card strong{font-size:14px}.ar .ar-safe{gap:6px;padding:10px}.ar small{font-size:12px}}
+
+.dock nav .sofa-open{flex:1.16;white-space:nowrap;letter-spacing:-.25px;opacity:1}
+@media(max-width:375px){.dock nav:has(.sofa-open) button{font-size:10px;padding-inline:0}}
+dialog.sofa-layer{padding:0;inset:auto 0 0;margin:0 auto;width:min(100%,520px);max-width:100%;height:calc(100dvh - max(10px,env(safe-area-inset-top)));max-height:100dvh;border:0;border-radius:24px 24px 0 0;background:#191c29;color:white;overflow:hidden}
+dialog.sofa-layer[open]{display:flex;flex-direction:column}
+.sofa-layer header{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 6px 20px;background:linear-gradient(115deg,#314064,#252438)}
+.sofa-layer header button{border-radius:50%;height:44px;width:44px;background:#ffffff20;color:white;font-size:26px}
+.sofa-layer [role=status]{padding:24px;text-align:center}
+.sofa-layer sofabaton-x-panel{min-height:0;flex:1;height:100%;overflow:auto;overscroll-behavior:contain}
 `
