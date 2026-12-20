@@ -66,7 +66,7 @@ const format = (date) =>
     month: 'long',
     year: 'numeric',
   })
-export function journalSheet(m, tab) {
+export function journalSheet(m, tab, admin = false) {
   const { diary, traits: scores } = m.life
   const character = tab === 'character'
   const leader = Object.keys(traits)
@@ -80,27 +80,27 @@ export function journalSheet(m, tab) {
             `<article><b>${label}<span>${scores?.[k] || 0} %</span></b><progress aria-label="${label}" value="${scores?.[k] || 0}" max="100"></progress><small>${info}</small></article>`,
         )
         .join('')
-    : [...days.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60)
+    : [...days.values()].filter(d => admin || d.story).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60)
         .map(
           (d) => {
-            const lines = notes(d)
-            const hasAlerts = d.notices || d.alarms || (d.date === diary.today && m.life.attention_support)
-            const details = d.story && (lines.length || hasAlerts)
+            const lines = admin ? notes(d) : []
+            const hasAlerts = admin && (d.notices || d.alarms || (d.date === diary.today && m.life.attention_support))
+            const details = lines.length || hasAlerts
             return `<article><b>${d.date === diary.today ? 'Heute · ' : ''}${format(d.date)}</b>
- ${d.story ? `<p>${m.esc(d.story)}</p><small>Von Hüttchen · ${d.provider === 'openai' ? 'OpenAI' : d.story === d.evening_note ? 'Tagesnotiz' : 'Ollama lokal'}</small>` : ''}${details ? '<details><summary>Erlebnisse des Tages</summary>' : ''}
+ ${d.story ? `<p>${m.esc(d.story)}</p><small>Von Hüttchen</small>` : ''}${details ? '<details><summary>Erlebnisse des Tages</summary>' : ''}
  ${hasAlerts ? `<small>Braucht dich · ${Number(d.notices || 0)} neu · ${Number(d.alarms || 0)} Warnungen/Alarme${d.stress ? ' · Stressiger Tag' : ''}</small>` : ''}
  ${lines
    .map((line) => `<p>${m.esc(line)}</p>`)
-   .join('')}${details ? '</details>' : ''}${dailyStats(d)}</article>`
+   .join('')}${details ? '</details>' : ''}${admin ? dailyStats(d) : ''}</article>`
           },
         )
-        .join('') || '<p>Tagebuch wird geladen …</p>'
+        .join('') || (diary ? '<p>Ich habe noch nichts geschrieben.</p>' : '<p>Tagebuch wird geladen …</p>')
   return `<div class="ar" data-key="journal"><header><button class="ar-close" data-action="detail:hutLife" aria-label="Zurück">‹</button><h2 id="heading">Mein Tagebuch</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header>
  <div class="ar-body hut-book">
  <nav><button data-action="book:days" aria-pressed="${!character}">Erlebnisse</button><button data-action="book:character" aria-pressed="${character}">Charakter</button></nav>
  <section><small>${character ? 'Meine stärkste Seite' : 'Bei dir seit'}</small><strong>${character ? (leader ? traits[leader][0] : 'Ich lerne dich kennen') : diary ? format(diary.born) : 'Tag ' + m.life.days}</strong>
  <small>${character ? 'Die letzten 30 Tage prägen meine Gewohnheiten. Jeder Tag zählt nur begrenzt.' : 'Bis zu 60 Tage · Ein Eintrag pro Tag'}</small></section>
- ${m.life.sources ? '<button data-action="hutOptions" class="ar-menu">Quellen für mein Tagebuch ›</button>' : ''}
+ ${admin && m.life.sources ? '<button data-action="hutOptions" class="ar-menu">Quellen für mein Tagebuch ›</button>' : ''}
  <div data-key="${character ? 'traits' : 'days'}">${rows}</div>
  </div></div>`
 }

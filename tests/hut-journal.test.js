@@ -35,9 +35,9 @@ test('Only request diary when open and supported', async () => {
 })
 test('Local story is escaped, facts stay accessible below it',()=>{
   const html=journalSheet({esc:s=>s.replaceAll('<','&lt;'),life:{diary:{today:'2026-12-18',born:'2026-12-17',
-    days:[{date:'2026-12-18',story:'Ich <b>freue mich',rain:true,pets:20,shoves:7,plays:3,people:{Kim:{push:7,pet:20,press:4}}}]}}},'days')
+    days:[{date:'2026-12-18',story:'Ich <b>freue mich',rain:true,pets:20,shoves:7,plays:3,people:{Kim:{push:7,pet:20,press:4}}}]}}},'days',true)
   assert.match(html,/Ich &lt;b>freue mich/)
-  assert.match(html,/Ollama lokal.*<details>/)
+  assert.match(html,/Von Hüttchen.*<details>/)
   assert.doesNotMatch(html,/Kim|geschubst|gestreichelt|Spielpausen|gequetscht|-mal/)
 })
 
@@ -48,7 +48,7 @@ test('Panel cards exclude server alarms and keep one stable identity per group',
  assert.deepEqual(snapshot('Küche offen'),snapshot('2 Fenster offen'))
  assert.deepEqual(Object.values(snapshot('offen')),[true])
  const html=journalSheet({esc:s=>s,life:{diary:{today:'2026-12-18',born:'2026-12-17',
-    days:[{date:'2026-12-18',notices:9,alarms:3,stress:true}]}}},'days')
+    days:[{date:'2026-12-18',notices:9,alarms:3,stress:true}]}}},'days',true)
  assert.match(html,/9 neu · 3 Warnungen/)
  assert.match(html,/Stressiger Tag/)
 })
@@ -78,4 +78,16 @@ test('Evening stats present recorded ranges and omit missing data',()=>{
 test('Show measured daily usage including zero door openings',()=>{
   const text=dailyStats({stats:{power:3.56,heat:0.3,water:45,doors:0}})
   for(const item of ['3,56 kWh','0,3 kWh','45 l','Türöffnungen · 0']) assert.ok(text.includes(item))
+})
+
+test('Only admins see diary details and no reader sees the provider', () => {
+  const day = {date:'2026-12-20', story:'Dämmwolle.', provider:'openai', rain:true, stats:{water:45}, alarms:2}
+  const m = {esc:s=>s,life:{sources:{},diary:{today:day.date,born:day.date,days:[day]}}}
+  const reader = journalSheet(m, 'days')
+  assert.match(reader,/Dämmwolle/)
+  assert.doesNotMatch(reader,/OpenAI|<details|Erlebnisse des Tages|Messwerte|Regen|Braucht dich|Quellen für/)
+  const admin = journalSheet(m, 'days', true)
+  assert.doesNotMatch(admin,/OpenAI/)
+  assert.match(admin,/Erlebnisse des Tages/)
+  assert.match(admin,/Messwerte/)
 })

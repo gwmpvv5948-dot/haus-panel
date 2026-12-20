@@ -3,14 +3,14 @@ import { roomValves } from '../heating.js'
 import { cardSnapshot } from '../hut-attention.js'
 import { hutCore } from '../huettchen.js'
 import {carCard} from '../fleet-view.js'
-import {carNotices} from '../fleet.js'
+import {carNotices,lowCarBattery} from '../fleet.js'
 import {securityState,securePeriod,sensorInfo} from '../security.js'
 import { mini } from '../media-view.js'
 import { airNow, airRoomScope, labels } from '../air.js'
 import { badge } from '../air-view.js'
 import { staleAirHint } from '../ventilation.js'
 import { extraNotices } from '../attention.js'
-import { modes, quietBolt } from '../home-status.js'
+import { modes, quietBolt, partyActive } from '../home-status.js'
 import { garageCard, gateView } from '../garage.js'
 import { routineCard } from '../routines.js'
 import { btn, icon } from '../ui.js'
@@ -145,7 +145,7 @@ export function pulseView(m) {
       )
     list.push(...extraNotices(m))
     carNotices(m,add)
-    if (!C.fleet?.length && num(C.car) < C.carLimit) add('Tesla-Akku niedrig', 'car', fmt(num(C.car), 0, '%'))
+    if (!C.fleet?.length && lowCarBattery(state(C.car))) add('Tesla-Akku niedrig', 'car', fmt(num(C.car), 0, '%'))
     for (const id of all.filter((id) =>
       C.curated
         ? missing(id) && (contacts.includes(id) || C.locks.includes(id) || id === C.alarm)
@@ -157,7 +157,7 @@ export function pulseView(m) {
       )
       add(name(id) + ' offline', r ? 'room:' + r.id : 'security', esc(r?.name))
     }
-    return list
+    return partyActive(C, S) ? list.filter(row => !['yellow', 'red'].includes(row.severity)) : list
   }
   function notice({ title, action, sub, slider, severity, key, label }) {
     if (C.child) return `<article class="glass notice ${severity || ''}">
@@ -215,10 +215,12 @@ export function pulseView(m) {
     const hr = new Date().getHours(),
       evening = state(C.sun) === 'below_horizon'
     const avg = indoorAverage(C.rooms, num)
-    const gate = gateView(m),
+    const party = partyActive(C, S)
+    const rawGate = gateView(m)
+    const gate = party && rawGate ? { ...rawGate, severity: '', notice: false } : rawGate,
       garage = garageCard(m, false, gate)
     const card = gate?.notice || gate?.state === 'stopped' ? garage : ''
-    const ventHint = staleAirHint(m)
+    const ventHint = !party && staleAirHint(m)
     const hint = ventHint?.html || ''
     const q = C.air && airNow(m)
     const level = q?.level
@@ -238,7 +240,7 @@ export function pulseView(m) {
       /fenster|window/i.test([row.id, row.title, ...row.causes].join(' ')),
     )
     if (windowAlerts.length) m.hutWindows = windowAlerts.map((row) => row.id)
-    if (S.online && q?.advice === 'open' && level >= 3 && C.air.notify && !hint && !rows.some(x=>x.id==='air'))
+    if (!party && S.online && q?.advice === 'open' && level >= 3 && C.air.notify && !hint && !rows.some(x=>x.id==='air'))
       list.push({title:'Lüften lohnt sich',sub:esc(q.rooms[0]?.name) + ' · ' + labels[level],action:'luft'})
     if (!C.child) m.reportCards?.(cardSnapshot(list, rows, card && gate, hint))
     const count = list.length + rows.length + Number(!!card) + Number(!!hint)
@@ -331,7 +333,7 @@ export function pulseView(m) {
             .join('') + hint
         : ''
     }</div>
-    ${routineCard(C, S)}${player()}${automation()}
+    ${routineCard(C, S)}${player()}${party ? '' : automation()}
     ${btn('details', 'Weitere Bereiche ' + icon('next', 16), '', 'more')}
   </section>`
   }

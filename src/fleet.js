@@ -356,18 +356,22 @@ export function readCar(m, c = m.C.fleet[m.S.carIndex || 0]) {
     windows,
   }
 }
-export function carNotices(m, add) {
+export const lowCarBattery = percent =>
+  (typeof percent === 'number' || (typeof percent === 'string' && percent.trim() !== '')) &&
+  percent >= 0 && percent < 15
+
+export function carNotices(m, add, hour = new Date().getHours()) {
   m.C.fleet?.forEach((c, i) => {
     const v = readCar(m, c),
       alerts = []
     if (v.contacts.awake && v.state('doors') === 'unlocked') alerts.push('Nicht verriegelt')
     if (
       v.home &&
-      new Date().getHours() >= 20 &&
-      v.num('battery') < 30 &&
+      hour >= 20 &&
+      v.contacts.awake && lowCarBattery(v.state('battery')) &&
       (v.state('plug') === 'off' || v.status === 'disconnected')
     )
-      alerts.push('Akku niedrig · Kabel fehlt')
+      alerts.push('Akku niedrig')
     if (v.bad.some(Boolean)) alerts.push('Reifendruck prüfen')
     if (v.windows) alerts.push('Fenster offen')
     for (const [k, label] of [['frunk', 'Frunk'], ['trunk', 'Kofferraum']]) {

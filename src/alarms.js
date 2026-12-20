@@ -1,3 +1,4 @@
+import { partyActive } from './home-status.js'
 import { icon } from './ui.js'
 
 const valid = (domain, id) =>
@@ -114,6 +115,7 @@ export function airBindings(config, states, areas, deviceArea, registry) {
 }
 
 export function redOpsAlarm(m) {
+  if (partyActive(m.C, m.S)) return null
   const id = m.C.ops?.level
   return id && m.S.entities[id]?.state?.toLowerCase() === 'rot' ? id : null
 }
@@ -129,7 +131,7 @@ export function alarmMonitor(m, host) {
     timeout
   const lang = (de, en) => (S.lang?.startsWith('de') || !S.lang ? de : en)
   function list(now = Date.now()) {
-    if (!cfg) return []
+    if (!cfg || partyActive(C, S)) return []
     const live = S.entities,
       level = live[cfg.level],
       helper = live[cfg.helper]

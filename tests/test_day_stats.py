@@ -40,9 +40,54 @@ class StatsTest(unittest.TestCase):
         for token in ['5000','3000','PRIVATE','39 neue','17-mal','stickig']:
             self.assertNotIn(token,str(payload))
         self.assertIn('Stromspitze',payload['instructions'])
-        self.assertEqual(len(payload['structure']),51)
+        self.assertEqual(len(payload['structure']),6)
         self.assertEqual([n for _,n in GROUPS],[15,10,10,5,5,5])
         self.assertIsNone(daily_highlight({'stats':{'noise':[36,48,55],'inside':['PRIVATE',20],'outside':[0,float('nan')]}}))
+
+    def test_combined_topics(self):
+        from diary_writer import daily_highlight, cloud_request, evening_note
+        from datetime import datetime
+        for day, topic in [
+            (dict(stats=dict(outside=[-3, 5], inside=[20, 22])), "cozy"),
+            (dict(stats=dict(outside=[19, 31], inside=[20, 24])), "shade"),
+            (dict(solar=18, stats=dict(power=12)), "surplus"),
+            (dict(solar=18, stats=dict(power=0)), None),
+            (dict(solar=18, stats=dict(power=18)), None),
+            (dict(music=2, rain=True), "rain_dance"),
+            (dict(sun=True, rain=True), "rainbow"),
+            (dict(music=12), "concert"),
+            (dict(music=11), None),
+        ]:
+            self.assertEqual(daily_highlight(day), topic)
+        day = dict(solar=18.47, stats=dict(power=12.45))
+        prompt = cloud_request(day, "Froh", {})["instructions"]
+        self.assertIn("sarkastisch", prompt)
+        self.assertIn("Solarertrag", prompt)
+        self.assertNotRegex(prompt, r"18.47|12.45")
+        self.assertIn("Applaus", evening_note(day, datetime(2026, 12, 20, 21)))
+
+    def test_sarcastic_diary_voice(self):
+        from diary_writer import cloud_request, request
+        for rewrite in (False, True):
+            payload = cloud_request({"whistles": 1}, "Müde", {}, story_only=rewrite)
+            prompt = payload["instructions"]
+            self.assertNotIn("Hausherr", prompt)
+            for phrase in ("trockenem Fatalismus", "Küchentisch", "kein Amtsdeutsch", "Seitenhieb", "kein versöhnlicher Nachsatz", "Ich habe gepfiffen.", "35 Wörtern"):
+                self.assertIn(phrase, prompt)
+            self.assertEqual(len(payload["structure"]), 6)
+        self.assertIn("Seitenhieb", request({}, "Müde", {})[0]["instructions"])
+
+    def test_short_final_twist(self):
+        from datetime import datetime
+        from diary_writer import addressed, cloud_request, opening
+        now = datetime(2026, 12, 20, 21)
+        line = opening(now) + " wünschen sich ein gemütliches Zuhause. Ich wünsche mir eine Ferienwohnung. Für meine Bewohner."
+        self.assertEqual(addressed(line, {}, now), line)
+        self.assertIsNone(addressed("Ihr seid laut!", {}, now))
+        for rewrite in (False, True):
+            prompt = cloud_request({}, "Müde", {}, story_only=rewrite)["instructions"]
+            self.assertIn("eine Ferienwohnung. Für meine Bewohner.", prompt)
+            self.assertIn("warum der Weihnachtsmann nur einmal im Jahr vorbeikommt.", prompt)
 
     def test_peak_and_baseline(self):
         from datetime import date,timedelta
@@ -79,9 +124,9 @@ class StatsTest(unittest.TestCase):
         self.assertNotIn('sensor.p',text)
 
     def test_joke_tips_are_part_of_the_fifty_thoughts(self):
-        from diary_writer import cloud_request
-        fields=cloud_request({},'Glücklich',{})['structure']
-        self.assertEqual(len(fields),51)
+        from diary_writer import thought_request
+        fields=thought_request({},'Glücklich',{})['structure']
+        self.assertEqual(len(fields),50)
         tips=[v['description'] for v in fields.values() if 'unsinniger Tipp' in v['description']]
         self.assertEqual(len(tips),3)
         for label in ('Ernährung','Geld','Haushalt'):

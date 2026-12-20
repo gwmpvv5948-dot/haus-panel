@@ -16,7 +16,8 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .shared_mood import household
 from .day_stats import collect, read_sources, unusual_usage
-from .diary_writer import compose, rewrite_entry, due, evening_note, with_highlight
+from .diary_topics import DOMAINS, sample
+from .diary_writer import adopt_entry, compose, prepare_themes, previous_punchlines, rewrite_entry, due, evening_note, with_highlight
 from .journal import alarm_cards, attention, memories, character, diary, observe, record_pet
 from .life import advance, life_context, newborn, pet
 
@@ -125,9 +126,7 @@ def life_command(hass, connection, msg):
         result["memory"] = memories(state["journal"], now.date())
         result["traits"] = character(state["journal"], now.date())
         if msg.get("journal"):
-            result["diary"] = diary(state["journal"], now)
-            for day in result["diary"]["days"]:
-                day["people"] = state["temper"]["people"].get(day["date"], {})
+            result["diary"] = diary(state["journal"], now, admin=admin)
     if admin:
         result["sources"] = sources
         result["plan"] = state["plan"]
@@ -144,23 +143,31 @@ async def setup_life(hass, entry, options):
     state = data["life_state"]
     try:
         stats_sources = await hass.async_add_executor_job(
-            read_sources, hass.config.path("haus_panel_diary.json"))
+            read_sources, hass.config.path("haus_panel_diary.json"), DOMAINS)
     except (OSError, ValueError, AttributeError):
         logging.getLogger(__name__).warning("Tagebuch: Messquellen nicht lesbar")
         stats_sources = {}
+
+    topics = {key: stats_sources.pop(key, []) for key in DOMAINS}
+
+    topics["co2"] = stats_sources.get("co2", [])
+    co2_peaks = {}
 
     @callback
     def tick(_):
         now = dt_util.now()
         advance(state, now.timestamp(), now.tzinfo, temperature(hass, state["plan"]["temperature"]))
         sources = state.get("sources", {})
-        weather = hass.states.get(sources["weather"]) if sources.get("weather") else None
-        player = hass.states.get(sources["music"]) if sources.get("music") else None
-        music = (player is not None and player.state == "playing"
-                 and player.attributes.get("media_content_type") not in ("tvshow", "movie", "video")
-                 and player.attributes.get("source") != "TV")
+        weather_id = sources.get("weather") or next(iter(stats_sources.get("outside", [])), None)
+        weather = hass.states.get(weather_id) if weather_id else None
+        speakers = [sources["music"]] if sources.get("music") else topics["speaker"]
+        music = any((p := hass.states.get(entity)) and p.state == "playing"
+                    and p.attributes.get("media_content_type") not in ("tvshow", "movie", "video", "channel")
+                    and p.attributes.get("source") != "TV" for entity in speakers)
+        solar = sources.get("solar") or next(iter(topics["pv_day"]), None)
         observe(state, now, life_context(state, now)["activity"],
-                weather.state if weather else None, music, daily_energy(hass, sources.get("solar")))
+                weather.state if weather else None, music, daily_energy(hass, solar))
+        sample(state["journal"], now, topics, hass.states.get, weather, co2_peaks)
         data["life_store"].async_delay_save(lambda: state, 2)
 
     def mood(now, joy, action=None, name=None):
@@ -207,6 +214,15 @@ async def setup_life(hass, entry, options):
         entry.async_on_unload(async_track_state_change_event(hass, list(keys), changed))
         changed(None)
 
+    def history_sources():
+        speaker = state.get("sources", {}).get("music")
+        return {"speaker": [speaker] if speaker else topics["speaker"], "child_light": topics["child_light"]}
+
+    def themes(log, now, day, rewrite=False):
+        birthday = any((row := hass.states.get(key)) and row.state.strip().rstrip(".") == now.strftime("%d.%m")
+                       for key in topics["birthday"])
+        return prepare_themes(log, now.date(), day, birthday, rewrite)
+
     async def write_story(_, *, manual=False):
         now = dt_util.now()
         key = now.date().isoformat()
@@ -217,6 +233,7 @@ async def setup_life(hass, entry, options):
         if not day.get("story") and not day.get("evening_note"):
             tick(now)
             day = log["days"][key]
+            day.update(themes(log, now, day))
             day["evening_note"] = evening_note(day, now)
             data["life_store"].async_delay_save(lambda: state, 2)
 
@@ -232,12 +249,13 @@ async def setup_life(hass, entry, options):
         try:
             if stats_sources and "stats" not in day:
                 try:
-                    stats = await asyncio.wait_for(collect(hass, stats_sources, now), 15)
+                    stats = await asyncio.wait_for(collect(hass, stats_sources, now, history_sources()), 15)
                     if stats:
                         day["stats"] = stats
                         unusual = unusual_usage(stats, log["days"], now.date())
                         if unusual:
                             day["unusual_usage"] = unusual
+                        day.update(themes(log, now, day))
                         if day.get("evening_note"):
                             day["evening_note"] = with_highlight(day["evening_note"], day, now)
                         day["stats_until"] = now.strftime("%H:%M")
@@ -269,16 +287,19 @@ async def setup_life(hass, entry, options):
         try:
             values = {}
             if stats_sources:
-                stats = await asyncio.wait_for(collect(hass, stats_sources, now), 15)
+                stats = await asyncio.wait_for(collect(hass, stats_sources, now, history_sources()), 15)
                 if not stats:
                     raise HomeAssistantError("Keine aktuellen Tageswerte verfügbar")
                 values.update(stats=stats, stats_until=now.strftime("%H:%M"),
                               unusual_usage=unusual_usage(stats, days, now.date()))
-            text = await rewrite_entry({**day, **values}, life_context(state, now)["mood"],
+            values.update(themes(state["journal"], now, {**day, **values}, rewrite=True))
+            entries = await rewrite_entry({**day, **values}, life_context(state, now)["mood"],
                                        character(state["journal"], now.date()), now, generate)
-            if not text:
+            if not entries:
                 raise HomeAssistantError("Neufassung ungültig, bisheriger Eintrag bleibt erhalten")
-            day.update(values, story=text, provider="openai", rewritten_at=now.timestamp())
+            values["past_punchlines"] = previous_punchlines(day)
+            day.update(values, story=entries[0], alternatives=entries[1:],
+                       provider="openai", rewritten_at=now.timestamp())
             await data["life_store"].async_save(state)
         finally:
             data["story_busy"] = False
@@ -288,12 +309,22 @@ async def setup_life(hass, entry, options):
         user = await hass.auth.async_get_user(uid) if uid else None
         if not user or not user.is_admin:
             raise Unauthorized()
-        if call.data.get("rewrite"):
+        if "draft" in call.data:
+            if call.data.get("rewrite") or data.get("story_busy"):
+                raise HomeAssistantError("Der Eintrag kann gerade nicht übernommen werden.")
+            now = dt_util.now()
+            day = state["journal"]["days"].get(now.date().isoformat(), {})
+            try:
+                adopt_entry(day, call.data["draft"], now)
+            except ValueError as err:
+                raise HomeAssistantError(str(err)) from err
+            await data["life_store"].async_save(state)
+        elif call.data.get("rewrite"):
             await rewrite_today()
         else:
             await write_story(None, manual=True)
 
-    hass.services.async_register(DOMAIN, "write_today", write_today, schema=vol.Schema({vol.Optional("rewrite"): bool}))
+    hass.services.async_register(DOMAIN, "write_today", write_today, schema=vol.Schema({vol.Optional("rewrite"): bool, vol.Optional("draft"): str}))
     entry.async_on_unload(lambda: hass.services.async_remove(DOMAIN, "write_today"))
     tick(None)
     if hass.is_running:

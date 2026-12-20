@@ -1,3 +1,12 @@
+## v0.11.0 · Party-Modus und Tagebuch
+
+- Im Haus-Puls pausiert „Party“ gelbe und rote Hinweise, Alarmtöne, Sirenenanimation und die Karten für „Gute Nacht“ und „Guten Morgen“. Alarme bleiben unquittiert.
+- Für die gemeinsame Pause inklusive Push auch HAUS-OPS auf 1.6.93 aktualisieren. Beim Auswahlhelfer Home-Status die Option „Party“ ergänzen. Die optionale Morgenautomation liegt unter `docs/party.yaml`.
+- „Akku niedrig“ erscheint erst unter 15 %. Der Kabelhinweis entfällt. Bei schlafendem Fahrzeug bleibt die Akkuwarnung im Fahrzeugmonitor aus.
+- Das Tagebuch nutzt zusätzliche Tagesthemen und getrennte Aufgaben für Einträge und Gedanken.
+
+Nach der Aktualisierung Home Assistant neu starten und das Panel neu laden.
+
 ## v0.10.0 · TV und schneller Garagenzugriff
 
 **TV** öffnet die virtuelle Fernbedienung von SofaBaton X direkt über Hüttchen. Der Knopf sitzt in der festen Leiste rechts neben Energie. Voraussetzung ist die installierte SofaBaton-X-Integration mit freigegebenem Panel. Im Kindermodus bleibt die Fernbedienung ausgeblendet.

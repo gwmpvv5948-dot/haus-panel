@@ -1,4 +1,6 @@
-export const modes = ['Zuhause', 'Schlafen', 'Unterwegs', 'Urlaub']
+const standardModes = ['Zuhause', 'Schlafen', 'Unterwegs', 'Urlaub']
+export const modes = [...standardModes, 'Party']
+export const partyActive = (C, S) => S.entities?.[C.homeStatus]?.state === 'Party'
 
 export function findHomeStatus(states) {
   const matches = Object.keys(states).filter((id) => {
@@ -7,7 +9,7 @@ export function findHomeStatus(states) {
       id.startsWith('input_select.') &&
       /^home[ _-]?status$/i.test(a?.friendly_name) &&
       Array.isArray(a.options) &&
-      modes.every((mode) => a.options.includes(mode))
+      standardModes.every((mode) => a.options.includes(mode))
     )
   })
   return matches.length === 1 ? matches[0] : undefined

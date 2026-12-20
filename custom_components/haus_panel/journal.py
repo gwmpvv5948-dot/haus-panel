@@ -91,10 +91,17 @@ def character(log, today):
     return {k: round(100 * (1 - exp(-v / 5))) for k, v in totals.items()}
 
 
-def diary(log, now):
-    return dict(born=log["born"], since=log["since"], today=now.date().isoformat(),
-                days=[dict(date=key, **{k: v for k, v in log["days"][key].items() if k != "thoughts"})
-                      for key in sorted(log["days"], reverse=True)])
+def diary(log, now, *, admin=False):
+    """Only admins receive the supporting observations behind an entry."""
+    days = []
+    for key in sorted(log["days"], reverse=True):
+        day = log["days"][key]
+        if admin:
+            days.append(dict(date=key, **{k: v for k, v in day.items()
+                                        if k not in ("thoughts", "alternatives", "past_punchlines", "provider")}))
+        elif story := day.get("story") or day.get("evening_note"):
+            days.append(dict(date=key, story=story))
+    return dict(born=log["born"], since=log["since"], today=now.date().isoformat(), days=days)
 
 
 def memories(log, today):

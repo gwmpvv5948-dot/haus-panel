@@ -1,3 +1,4 @@
+import { partyActive } from './home-status.js'
 import { playback, listening } from './hut-media.js'
 import { occasion, occasions, birthdayHelper, birthdayValue } from './hut-occasions.js'
 import { festiveCircles } from './hut-festive.js'
@@ -107,7 +108,7 @@ export function initHut(m, states, options) {
 
 export function hutState(m, count, now = new Date()) {
   const { sensors, mode, start, end } = m.hut
-  const alarm = sensors.find(
+  const alarm = !partyActive(m.C, m.S) && sensors.find(
     (id) => m.state(id) === (id.startsWith('alarm_control_panel.') ? 'triggered' : 'on'),
   )
   if (alarm) {

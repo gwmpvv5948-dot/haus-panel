@@ -8,3 +8,9 @@ write_today:
       default: false
       selector:
         boolean:
+    draft:
+      name: OpenAI-Entwurf übernehmen
+      description: Ersetzt den heutigen Eintrag durch einen geprüften OpenAI-Text ohne weitere KI-Anfrage.
+      selector:
+        text:
+          multiline: true

@@ -8,7 +8,8 @@ RANGES = {"co2": ("ppm", 250, 50000), "noise": ("dB", 0, 150),
           "inside": ("°C", -30, 60), "outside": ("°C", -70, 65)}
 
 
-def read_sources(filename):
+def read_sources(filename, extra_domains=None):
+    extra_domains = extra_domains or {}
     path = Path(filename)
     if not path.is_file():
         return {}
@@ -16,9 +17,11 @@ def read_sources(filename):
         config = json.load(file)
     result = {}
     for key, ids in config.items():
-        if key not in (*RANGES, *METERS, "doors", "peak_w") or not isinstance(ids, list):
+        if key not in (*RANGES, *METERS, "doors", "peak_w", *extra_domains) or not isinstance(ids, list):
             continue
         domains = ("binary_sensor.",) if key == "doors" else ("weather.",) if key == "outside" else ("sensor.",)
+        if key in extra_domains:
+            domains = (extra_domains[key] + ".",)
         result[key] = list(dict.fromkeys(i for i in ids if isinstance(i, str) and i.startswith(domains)))
     return result
 
@@ -88,12 +91,50 @@ def summarize(sources, history):
     return totals
 
 
-async def collect(hass, sources, now):
+def playback_and_lights(sources, history, start, end):
+    """Union overlapping playback intervals. Discard titles and per-device data."""
+    music = []
+    festive_players = set()
+    long_light = False
+    for group in ("speaker", "child_light"):
+        for entity in sources.get(group, ()):
+            rows = history.get(entity, ())
+            seconds = 0
+            for i, row in enumerate(rows):
+                left = max(start, row.last_updated)
+                right = min(end, rows[i+1].last_updated) if i+1 < len(rows) else end
+                if right <= left:
+                    continue
+                if group == "child_light":
+                    if row.state == "on":
+                        seconds += (right-left).total_seconds()
+                    continue
+                attrs = row.attributes
+                if (row.state != "playing" or attrs.get("media_content_type") != "music"
+                        or attrs.get("source") == "TV"):
+                    continue
+                music.append((left, right))
+                title = str(attrs.get("media_title") or "").casefold()
+                if any(word in title for word in ("christmas", "weihnacht", "jingle bell", "stille nacht")):
+                    festive_players.add(entity)
+            long_light |= seconds >= 4 * 3600
+    elapsed = 0
+    until = start
+    for left, right in sorted(music):
+        if right > until:
+            elapsed += (right - max(left, until)).total_seconds()
+            until = right
+    return dict(music_minutes=int(elapsed // 60), festive_music=bool(festive_players),
+                festive_multi=len(festive_players) >= 2, long_light=long_light)
+
+
+async def collect(hass, sources, now, extra=None):
     from homeassistant.components.recorder import get_instance
     from homeassistant.components.recorder.history import get_significant_states
     from homeassistant.util import dt as dt_util
 
     totals = meter_totals(sources, hass.states.get)
+    sources = {**sources, **(extra or {})}
     ids = list({entity for key, group in sources.items() if key not in METERS for entity in group})
     if not ids or "recorder" not in hass.config.components:
         return totals
@@ -103,7 +144,10 @@ async def collect(hass, sources, now):
     def query():
         rows = get_significant_states(hass, start, end, entity_ids=ids,
                                       significant_changes_only=False)
-        return summarize(sources, rows)
+        result = summarize(sources, rows)
+        if extra:
+            result.update(playback_and_lights(extra, rows, start, end))
+        return result
 
     return {**totals, **await get_instance(hass).async_add_executor_job(query)}
 

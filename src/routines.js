@@ -1,3 +1,4 @@
+import { partyActive } from './home-status.js'
 import { icon } from './ui.js'
 
 // HAUS-OPS uses the 80 V stage for Low. Never substitute another fan.
@@ -91,7 +92,7 @@ function mark(S, key, value) {
 }
 export function routineCard(C, S) {
   const cfg = C.routine
-  if (!cfg) return ''
+  if (!cfg || partyActive(C, S)) return ''
   const mode = period(cfg.zone)
   if (!mode || marked(S, 'completed', windowKey(cfg.zone, mode))) return ''
   const night = mode === 'night',

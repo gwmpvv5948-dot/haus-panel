@@ -257,3 +257,23 @@ test('yellow window alerts retain the normal figure and mark the ring, even afte
   send('sun.sun', 'above_horizon')
   assert.match(puls(), /mood="alarm" scene="sirene"/)
 })
+
+test('Party pauses both alarm colours and sounds without acknowledgement', () => {
+  const {m,live,monitor,calls,signals} = fixture()
+  const original = m.C.homeStatus
+  try {
+    m.C.homeStatus = 'input_select.example'
+    live[m.C.homeStatus] = {state:'Party'}
+    initHut(m, live)
+    assert.notEqual(hutState(m, 0).mood, 'alarm')
+    assert.deepEqual(monitor.list(),[])
+    monitor.remind(monitor.list())
+    assert.deepEqual(signals,[])
+    assert.deepEqual(calls,[])
+    live[m.C.homeStatus].state = 'Zuhause'
+    assert.deepEqual(new Set(monitor.list().map(row=>row.severity)),new Set(['red','yellow']))
+  } finally {
+    m.C.homeStatus = original
+    monitor.dispose()
+  }
+})

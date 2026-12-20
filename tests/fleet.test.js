@@ -247,3 +247,25 @@ test('offline contacts list each reported position once, most recent first', () 
   assert.match(html,/Beifahrerfenster vorne zuletzt offen.*Fenster hinten links zuletzt offen/s)
   assert.doesNotMatch(html,/Fenster zuletzt offen/)
 })
+
+test('low battery notice starts strictly below 15 percent and keeps evening and cable checks', () => {
+  const {m} = fixture()
+  const {ids} = m.C.fleet[0]
+  const e = m.S.entities
+  e[ids.online].state = 'on'
+  function warned(percent,hour=20,cable='off') {
+    e[ids.battery].state = String(percent)
+    e[ids.plug].state = cable
+    e[ids.status].state = cable === 'on' ? 'Charging' : 'Disconnected'
+    const messages = []
+    carNotices(m, (_,__,message)=>messages.push(message),hour)
+    assert.doesNotMatch(messages.join(' '), /Kabel fehlt/i)
+    return messages.some(message=>message.includes('Akku niedrig'))
+  }
+  for (const n of [0,14,14.9]) assert.equal(warned(n),true)
+  for (const n of [15,16,29,30,'','  ','unknown','unavailable']) assert.equal(warned(n),false)
+  assert.equal(warned(14,19),false)
+  assert.equal(warned(14,20,'on'),false)
+  e[ids.online].state = 'off'
+  for (const n of [14,15,29]) assert.equal(warned(n),false)
+})

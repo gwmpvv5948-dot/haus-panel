@@ -252,3 +252,11 @@ favorites:
 ```
 
 Der Schlaf-Timer läuft auf Sonos. Das Panel merkt sich die Endzeit für im Panel gesetzte Timer. Änderungen aus anderen Apps können deshalb von der Anzeige abweichen. Nach dem Update der Python-Dateien wird die neue Option samt zentralem Timer-Speicher beim nächsten HA-Neustart aktiv.
+
+## Party-Modus
+
+Beide Panels verwenden den Auswahlhelfer **Home-Status** mit der ID `input_select.home_status` und den Optionen Zuhause, Schlafen, Unterwegs, Urlaub und Party. Bei einem vorhandenen Helfer genügt es, Party hinzuzufügen.
+
+**Achtung** – Party pausiert auch rote Alarme. Hüttchen blendet gelbe und rote Hinweise sowie die Morgen- und Nachtkarten aus. HAUS-OPS pausiert Alarmanzeigen, Alarmtöne und die eigenen Alarm-Pushs. Sensoren und unabhängige Automationen laufen weiter. Der Modus quittiert keine Alarme. Nach dem Wechsel in einen anderen Status können noch aktive Alarme wieder erscheinen.
+
+Optional beendet die [Morgenautomation](docs/party.yaml) Party unabhängig von den Rollos um 10 Uhr, am Wochenende um 11 Uhr. Sie setzt nur den Status auf Zuhause. Bei einer bestehenden Automation ist kein weiterer Import nötig.

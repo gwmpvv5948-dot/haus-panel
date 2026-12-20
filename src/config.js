@@ -68,7 +68,6 @@ const C = {
   },
   water: 'sensor.wasser_l_min',
   waterLimit: 10,
-  carLimit: 20,
   fan: 'fan.lueftung',
   stages: ['LOW', '1', '2', 'MAX'],
   timer: 'timer.lueftung',

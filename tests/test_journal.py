@@ -14,6 +14,47 @@ class JournalTest(unittest.TestCase):
         self.now = datetime(2026, 12, 18, 23, 45, tzinfo=timezone(timedelta(hours=1)))
         self.state = newborn(self.now.timestamp())
 
+    def test_diary_read_permissions(self):
+        log = dict(born="2026-12-01", since="2026-12-01", days={
+            "2026-12-18": dict(stats={"water": 45}, provider="openai", story="Hallo", evening_note="Alt", alarms=2),
+            "2026-12-17": dict(evening_note="Regen", observations=["car"]),
+            "2026-12-16": dict(pets=5)})
+        self.assertEqual(diary(log, self.now)["days"], [
+            dict(date="2026-12-18", story="Hallo"), dict(date="2026-12-17", story="Regen")])
+        admin = diary(log, self.now, admin=True)["days"][0]
+        self.assertEqual(admin["stats"]["water"], 45)
+        self.assertNotIn("provider", admin)
+
+    def test_websocket_diary_roles(self):
+        import ast
+        from types import SimpleNamespace
+        from journal import memories
+        from life import life_context
+        tree = ast.parse((Path(__file__).resolve().parents[1] / 'custom_components/haus_panel/life_api.py').read_text())
+        handler = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'life_command')
+        handler.decorator_list = []
+        scope = dict(DOMAIN="haus_panel", dt_util=SimpleNamespace(now=lambda: self.now),
+                     diary=diary, memories=memories, character=character, life_context=life_context)
+        exec(compile(ast.Module(body=[handler], type_ignores=[]), "life_api.py", "exec"), scope)
+        observe(self.state, self.now, "ruhen", "rainy")
+        day = self.state["journal"]["days"][self.now.date().isoformat()]
+        day.update(story="Hallo", stats={"water":45}, alarms=2, provider="openai", stress=True)
+        runtime = dict(state=self.state, private=False, mood=lambda *args: {})
+        hass = SimpleNamespace(data={"haus_panel":{"life":runtime}})
+        for admin in (True, False):
+            result = {}
+            user = SimpleNamespace(is_admin=admin, name="Test")
+            conn = SimpleNamespace(user=user, send_result=lambda _, value: result.update(value))
+            scope["life_command"](hass, conn, dict(id=1, journal=True))
+            row = result["diary"]["days"][0]
+            self.assertNotIn("provider", row)
+            self.assertEqual("sources" in result, admin)
+            if admin:
+                self.assertEqual(row["stats"], {"water":45})
+                self.assertEqual(row["alarms"], 2)
+            else:
+                self.assertEqual(set(row), {"date", "story"})
+
     def test_existing_life_restart_and_duplicates(self):
         self.state['last_pet'] = self.now.timestamp() - 3
         self.state['played'] = self.now.timestamp() - 120
@@ -21,7 +62,7 @@ class JournalTest(unittest.TestCase):
             observe(self.state, self.now, 'ruhen', 'rainy', True, 2.55)
             self.state = json.loads(json.dumps(self.state))
         log = self.state['journal']
-        row = diary(log, self.now)['days'][0]
+        row = diary(log, self.now, admin=True)['days'][0]
         self.assertEqual([row[k] for k in ('pets','plays','music','rests','milestone')], [1]*5)
         self.assertTrue(row['rain'])
         self.assertNotIn('record',row)
@@ -33,7 +74,7 @@ class JournalTest(unittest.TestCase):
         observe(self.state,tomorrow,'traeumen','rainy',False,0)
         observe(self.state,tomorrow+timedelta(hours=12),'tanzen','unknown',False,5.8)
         observe(self.state,tomorrow+timedelta(hours=13),'tanzen',None,False,float('nan'))
-        days=diary(self.state['journal'],tomorrow)['days']
+        days=diary(self.state['journal'],tomorrow,admin=True)['days']
         self.assertEqual(days[0]['solar'],5.8)
         self.assertTrue(days[0]['record'])
         self.assertEqual(days[0]['changes'],1)
@@ -107,7 +148,7 @@ class CloudTest(unittest.IsolatedAsyncioTestCase):
                         raise TimeoutError()
                     if scenario == "invalid":
                         return {}
-                    return {"data":{"eintrag":"Ich genieße heute meine Ruhe."}}
+                    return {"data":dict(ThoughtTest.drafts, eintrag2="Ich genieße heute meine Ruhe.")}
                 return {"data":{"eintrag":"Ich bin heute ganz entspannt."}}
             for i in range(3):
                 await compose(day,"Entspannt",{},now+timedelta(minutes=5*i),
@@ -164,18 +205,44 @@ class LifeUnloadTest(unittest.TestCase):
         self.assertIsNone(scope['unload_life']())
 
 class ThoughtTest(unittest.IsolatedAsyncioTestCase):
+    drafts = dict(eintrag1="Heute hatte ich Spaß.", eintrag2="Ich gönne meinem Dach heute eine Pause.",
+                  eintrag3="Ich brauche neue Ohren.", eintrag4="Ich beantrage Urlaub.",
+                  eintrag5="Ich bleibe heute liegen.", rangfolge="2,5,1,4,3")
+
+    def test_rewrite_keeps_topics_but_filters_earlier_endings(self):
+        from diary_writer import previous_punchlines, ranked_entries, opening
+        now = datetime(2026, 12, 20, 21)
+        old = dict(story=self.drafts["eintrag2"], alternatives=[self.drafts["eintrag3"]])
+        day = dict(past_punchlines=previous_punchlines(old), alternatives=[self.drafts["eintrag4"]])
+        fresh = opening(now) + " freuen sich auf die Feiertage. Alle zu Hause. Den ganzen Tag. Ich nicht."
+        data = dict(self.drafts, eintrag1=fresh, eintrag3="Ich brauche neue Ohren!")
+        entries = ranked_entries({"data":data}, day, now)
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[-1], fresh)
+
+    def test_ranking(self):
+        from diary_writer import ranked_entries
+        now = datetime(2026, 12, 20, 21)
+        data = dict(self.drafts, eintrag2="<script>Ich bin falsch.</script>", eintrag3=self.drafts["eintrag1"])
+        entries = ranked_entries({"data":data}, {"story":self.drafts["eintrag5"]}, now)
+        self.assertEqual(len(entries), 2)
+        self.assertIn("Spaß", entries[0])
+        self.assertIn("Urlaub", entries[1])
+        data["rangfolge"] = "1,1,2,3,4"
+        self.assertFalse(ranked_entries({"data":data}, {}, now))
+
     async def test_early_entry_prevents_second_cloud_request(self):
         from diary_writer import compose
         day, calls = {}, []
         async def generate(payload):
             calls.append(payload)
-            return {'data': {'eintrag': 'Heute hatte ich Spaß.'}}
+            return {'data': self.drafts}
         async def save():
             pass
         for hour, manual in [(15,False),(15,True),(16,True),(21,False)]:
             await compose(day, 'Müde', {}, datetime(2026,12,19,hour), lambda k: True,
                           save, generate, manual=manual)
-            self.assertEqual(len(calls), 0 if hour == 15 and not manual else 1)
+            self.assertEqual(len(calls), 0 if hour == 15 and not manual else 2)
         self.assertEqual(day['provider'], 'openai')
 
     async def test_rewrite_only_requests_story(self):
@@ -185,15 +252,49 @@ class ThoughtTest(unittest.IsolatedAsyncioTestCase):
         calls = []
         async def generate(payload):
             calls.append(payload)
-            self.assertEqual(list(payload["structure"]), ["eintrag"])
+            self.assertEqual(set(payload["structure"]), set(self.drafts))
             self.assertIn("Nebensatz", payload["instructions"])
             self.assertNotIn("Gedanken für morgen", payload["instructions"])
-            return {"data":{"eintrag":"Ich gönne meinem Dach heute eine Pause."}}
+            return {"data": self.drafts}
         text = await rewrite_entry(day, "Müde", {}, now, generate)
-        self.assertIn("Dach", text)
+        self.assertIn("Dach", text[0])
+        self.assertEqual(len(text), 5)
         self.assertEqual(len(calls), 1)
         self.assertEqual(day["thoughts"], ["alt"])
         self.assertFalse(due(day, now.replace(hour=21)))
+
+    def test_adopt_reviewed_entry(self):
+        from diary_writer import adopt_entry
+        day = dict(story="Alt.", alternatives=["Andere Pointe."], thoughts=["Morgen"])
+        text = "Liebes Tagebuch, meine Bewohner hatten heute stundenlang Musik an. Ich hab schon ganz gern was um die Ohren. Am liebsten Dämmwolle."
+        now = datetime(2026,12,20,22)
+        adopt_entry(day, text, now)
+        self.assertEqual(day["story"], text)
+        self.assertEqual(day["thoughts"], ["Morgen"])
+        self.assertEqual(day["alternatives"], [])
+        self.assertIn("andere pointe", day["past_punchlines"])
+        with self.assertRaises(ValueError):
+            adopt_entry(day, "Liebes Tagebuch, meine Bewohner <script>", now)
+        self.assertEqual(day["story"], text)
+
+    async def test_independent_tasks(self):
+        from diary_writer import compose, CLOUD, THOUGHTS
+        for failed in (CLOUD, THOUGHTS):
+            day = {}
+            async def save():
+                pass
+            async def generate(payload):
+                self.assertIn("thoughts_attempted", day)
+                self.assertIn("cloud_attempted", day)
+                if payload["entity_id"] == failed:
+                    raise TimeoutError()
+                if payload["entity_id"] == CLOUD:
+                    return {"data":self.drafts}
+                return {"data":{"gedanke1":"Ich war gestern müde."}}
+            await compose(day, "Müde", {}, datetime(2026,12,20,21),
+                          lambda k: k in (CLOUD, THOUGHTS), save, generate)
+            self.assertEqual(bool(day.get("story")), failed != CLOUD)
+            self.assertEqual(bool(day.get("thoughts")), failed != THOUGHTS)
 
     async def test_daily_batch(self):
         from diary_writer import compose, thought_batch
@@ -203,19 +304,25 @@ class ThoughtTest(unittest.IsolatedAsyncioTestCase):
         day={'pets':5,'shoves':2}
         async def generate(payload):
             calls.append(payload)
+            if payload["entity_id"] == "ai_task.huttchen_tagebuch":
+                self.assertEqual(set(payload["structure"]), set(self.drafts))
+                return {"data":self.drafts}
+            self.assertEqual(payload["entity_id"], "ai_task.huttchen_gedanken")
             self.assertIn('50 unterschiedliche',payload['instructions'])
-            self.assertEqual(set(payload['structure']),{'eintrag',*(f'gedanke{i}' for i in range(1,51))})
-            return {'data':{'eintrag':'Heute hatte ich Spaß.',**{f'gedanke{i}':f'Gedanke {i}' for i in range(1,51)}}}
+            self.assertEqual(set(payload['structure']),{f'gedanke{i}' for i in range(1,51)})
+            return {'data':{f'gedanke{i}':f'Gedanke {i}' for i in range(1,51)}}
         snapshots=[]
         async def save():
             snapshots.append(json.dumps(day))
         for _ in range(2):
             await compose(day,'Müde',{},now,lambda k:True,save,generate)
-        self.assertEqual(len(calls),1)
+        self.assertEqual(len(calls),2)
         day=json.loads(snapshots[-1])
         self.assertEqual(len(day['thoughts']),50)
+        self.assertIn("Dach", day["story"])
+        self.assertEqual(len(day["alternatives"]), 4)
         log={'days':{'2026-12-18':day},'since':'2026-12-18','born':'2026-12-18'}
-        self.assertNotIn('thoughts',diary(log,now)['days'][0])
+        self.assertNotIn('thoughts',diary(log,now,admin=True)['days'][0])
         self.assertFalse(memories(log,now.date())['thoughts'])
         tomorrow=memories(log,now.date()+timedelta(days=1))
         self.assertEqual(len(tomorrow['thoughts']),50)

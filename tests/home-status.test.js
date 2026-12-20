@@ -37,7 +37,7 @@ test('only the bolt notice is quiet at home, safety count stays truthful', () =>
   )
   assert.equal(view.risks(new Date(2026,11,17,22).getTime())[0].severity,'red')
   assert.match(view.puls(), /Sicherheit · 0\/2/)
-  for (const mode of [...modes.slice(1), 'unknown', 'unavailable']) {
+  for (const mode of [...modes.slice(1).filter(mode => mode !== 'Party'), 'unknown', 'unavailable']) {
     m.S.entities[helper].state = mode
     assert.deepEqual(
       view.risks().map((x) => x.title),
@@ -64,4 +64,15 @@ test('only confirmed routines include the requested home mode', () => {
     assert.equal(cmd.service, 'select_option')
     assert.equal(cmd.data.option, option)
   }
+})
+
+test('Party pauses coloured notices and routines without changing contact states', () => {
+  const m = setup()
+  const view = pulseView(m)
+  m.S.entities[helper].state = 'Party'
+  assert(!view.risks().some(row => ['yellow','red'].includes(row.severity)))
+  assert.doesNotMatch(view.puls(), /data-action="routine-/)
+  assert.equal(m.S.entities[door].state, 'on')
+  m.S.entities[helper].state = 'Zuhause'
+  assert(view.risks().some(row => row.title === 'Haustür offen'))
 })

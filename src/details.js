@@ -23,7 +23,7 @@ export function details(host, key, id) {
 }
 function detailContent(host, key, id) {
   if (key === 'hutWindows') return `<div class="ar"><header><h2 id="heading">Offene Fenster</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header><div class="ar-body">${host.m.hutWindows.map(id=>btn('info:'+id,host.m.name(id),'','ar-menu')).join('')||'Alle Fenster geschlossen'}</div></div>`
-  if (key === 'journal') return journalSheet(host.m,id)
+  if (key === 'journal') return journalSheet(host.m, id, host.hass?.user?.is_admin === true)
   if (key === 'hutStudio') {
     const {energy,interest,mood} = id ? {...id,...outcome(id)} : host.m.life
     const life = host.m.esc(JSON.stringify({energy,interest,mood,traits:host.m.life.traits}))
@@ -77,7 +77,7 @@ function detailContent(host, key, id) {
   let body = ''
   switch (key) {
     case 'homeStatus':
-      body = modes
+      body = modes.filter(mode => mode !== 'Party' || S.entities[C.homeStatus]?.attributes?.options?.includes(mode))
         .map(
           (mode) =>
             `<button class="chip mode-choice" data-action="setMode:${mode}" aria-pressed="${state(C.homeStatus) === mode}" ${S.settingMode || S.runningRoutine || !S.online ? 'disabled' : ''}>${mode}${state(C.homeStatus) === mode ? ' ✓' : ''}</button>`,
