@@ -1,3 +1,4 @@
+import { cartoons } from './hut-cartoon.js'
 import {completionSensors} from './hut-finished.js'
 import { applianceDefaults, choreScene, chores } from './hut-appliances.js'
 import { nightContext, dreamSignal } from './hut-night.js'
@@ -11,7 +12,7 @@ import { bubble } from './hut-thoughts.js'
 import { temper } from './hut-temper.js'
 import { syncLife } from './hut-life.js'
 import { redOpsAlarm } from './alarms.js'
-import { demoCards } from './hut-demo.js'
+import { catalogHTML, totalPreviews } from './hut-catalog.js'
 import { additions, conditions, contextScenes } from './hut-context.js'
 const hazards = {
   smoke: 'Rauch',
@@ -22,6 +23,7 @@ const hazards = {
 }
 const storageKey = 'haus:huettchen'
 const extras = {
+  ...cartoons,
   ...additions,
   ...occasions, ...listening,
   paket: 'Paket · nur zufällig',
@@ -43,6 +45,7 @@ const extras = {
   sabbern: 'Sabbern',
 }
 const defaults = {
+  meltScore:2, cartoonStrength:"normal",
   sleepBase:'seite',sleepMin:10,sleepMax:20,moon:'',deliverySignal:'',guestSignal:'',dayDream:true,
   choreMinutes:2,dishesAtNight:false,
   outdoor: '',
@@ -94,7 +97,7 @@ export function initHut(m, states, options) {
   prefs.personIds = Object.keys(states).filter((id) => id.startsWith('person.'))
   if (!prefs.partyEntity && states['input_boolean.huttchen_party']) prefs.partyEntity = 'input_boolean.huttchen_party'
   if (!Array.isArray(prefs.people)) prefs.people = prefs.personIds
-  for (const key of ['coldAt', 'solarAt'])
+  for (const key of ['coldAt', 'solarAt', 'meltScore'])
     if (!Number.isFinite(prefs[key])) prefs[key] = defaults[key]
   for (const id of [
     ...prefs.sensors,
@@ -155,7 +158,7 @@ export function hutTrigger(m, mood, now) {
       p.sensors.some((id) => id.startsWith('alarm_control_panel.') && m.state(id) === 'triggered'))
   )
     return 'sirene'
-  if (mood === 'fein') {
+  if (mood === 'fein' && !m.ambience?.critical) {
     const media=playback(m)
     if (media==='tanzen' || Object.hasOwn(listening,media)) return media
   }
@@ -166,6 +169,7 @@ export function hutCore(m, count, fallback, now = new Date()) {
   if (!m.hut?.enabled || (!m.S.online && !Object.keys(m.S.entities).length)) return fallback
   let { mood, text, alarm, sleepingHome } = hutState(m, count, now)
   if(count && mood==='hinweis')sleepingHome=houseSleep(m,now)
+  const quiet = mood==='nacht' || (mood==='hinweis' && hutState(m,0,now).mood==='nacht')
   const event = sleepingHome && count ? {} : occasion(m, mood, now)
   if (event.special && mood === 'nacht') { mood = 'fein'; text = 'Alles fein' }
   const chore=choreScene(m,mood,event,now)
@@ -186,6 +190,9 @@ export function hutCore(m, count, fallback, now = new Date()) {
   if(chore){context.chore=chore;context.trigger=chore}
   if (event.snow && !event.special) context.weather = 'schnee'
   context.notice = mood === 'hinweis'
+  context.quiet = quiet
+  context.soft = m.hut.cartoonStrength==='soft'
+  context.green = !!m.ambience?.yellowAir && !quiet && figureMood==='fein' && !m.ambience?.critical && !m.hut.disabled.includes('gruen')
   if (!chore && figureMood==='fein' && !m.ambience?.critical) {
     context.media=playback(m)
     context.music=context.media==='tanzen'
@@ -195,6 +202,7 @@ export function hutCore(m, count, fallback, now = new Date()) {
   if (feeling && ['fein','hinweis'].includes(mood)) {
     context.wind = m.C.weather ? roofWind(m.state(m.C.weather),m.attr(m.C.weather) || {}) : null
     context.hairDay = !!context.wind
+    context.melt = feeling.score<=m.hut.meltScore
     context.motionScore = feeling.mood === 'Verärgert' ? Math.min(2, feeling.score) : feeling.score
     context.joyful = feeling.score >= 9 && feeling.mood !== 'Verärgert'
     if (m.missedAt && Date.now() - m.missedAt < 15000) context.missedAt = m.missedAt
@@ -205,12 +213,14 @@ export function hutCore(m, count, fallback, now = new Date()) {
       ['pfeifen', 'kraftsport', 'tanzen'].includes(activity)) context.activity = activity
   if (activity) context.life = {energy: m.life.energy, interest: m.life.interest, mood: feeling.mood, score: feeling.score, traits: m.life.traits}
   const { trigger } = context
+  const hearing = !context.green && mood === 'fein' && Object.hasOwn(listening, context.media) &&
+    !event.special && !m.hut.disabled.includes(context.media) && m.hut.motion === 'full'
   const prefs = m.hut
   const label = m.esc(event.greeting || text.replace('Alarm · ', 'Alarm: '))
   return `<div class="glass core hut" ${sleepingHome && count ? 'data-night-notice' : ''} ${activity ? 'data-life="' + m.esc(activity) + '"' : ''} data-mood="${mood}" aria-live="polite">
     <button data-action="hut" ${feeling && ['fein','hinweis'].includes(mood) ? 'data-touch' : ''} data-source="${alarm || ''}" aria-label="${label}">
     <haus-huettchen ${context.hairDay ? 'bad-hair' : ''} ${prefs.squish ? 'squish' : ''} ${prefs.vibration ? 'vibration' : ''} ${prefs.sound ? 'sound' : ''} strength="${prefs.strength}" context="${m.esc(JSON.stringify(context))}" mood="${figureMood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
-    <strong>${alarm ? 'Alarm ·<small>' + m.esc(text.slice(8)) + '</small>' : event.greeting ? label : mood === 'fein' && feeling ? feeling.mood : text}</strong>${feeling && ['fein','hinweis'].includes(mood) ? `<span class="hut-score">Laune ${feeling.score}/10</span>` : ''}</button>
+    <strong>${alarm ? 'Alarm ·<small>' + m.esc(text.slice(8)) + '</small>' : event.greeting ? label : hearing ? 'Hört zu' : mood === 'fein' && feeling ? feeling.mood : text}</strong>${feeling && ['fein','hinweis'].includes(mood) ? `<span class="hut-score">Laune ${feeling.score}/10</span>` : ''}</button>
     ${prefs.life && m.life?.traits ? `<button class="hut-diary" data-action="book:days" aria-label="Tagebuch öffnen">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
@@ -238,13 +248,16 @@ export const hutStyle = festiveCircles + `
 .hut-options label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
 .hut-options input,.hut-options select{color:white;color-scheme:dark;max-width:60%;padding:7px;border-radius:10px;border:1px solid #fff4;background:#201e35}
 .hut-options input[type=checkbox]{width:21px;height:21px}
-.hut-demo{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.hut-catalog p{font-size:13px;line-height:1.45}
+.hut-demo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.hut-demo article{min-width:0;align-content:start;overflow-wrap:anywhere}
+.hut-demo span{overflow:hidden}
 .hut-demo article{display:grid;text-align:center;justify-items:center;font-size:13px}
 .hut-demo span{width:88%;max-width:140px;border:2px solid #65dfbf;border-radius:50%;aspect-ratio:1;display:grid;place-items:center;margin-bottom:6px}
 .hut-demo [data-mood=hinweis] span{border-color:#ffbd52}
 .hut-demo [data-mood=alarm] span{border-color:#ff7066}
 .hut-demo [data-mood=nacht] span{border-color:#979fff}
-.hut-demo haus-huettchen{width:80%}
+.hut-demo haus-huettchen{display:block;width:88%;aspect-ratio:1}
 @media (max-width: 440px) {
   .pulse .orbit:has(>.hut){display:block;flex:none;margin-inline:-7px;padding:0;aspect-ratio:1/.72;container-type:inline-size}
   .pulse .orbit>.core.hut{width:59%;top:50%}
@@ -313,7 +326,7 @@ export function hutOptions(host) {
     `<details><summary>${label}</summary>${ids.map((id, i) => check(key + i, esc(host.hass.states[id]?.attributes?.friendly_name || host.m.attr(id)?.friendly_name || id), p[key].includes(id))).join('') || 'Keine passenden Entitäten'}</details>`
   return `<div class="ar"><header><h2 id="heading">Hüttchen</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header>
   <div class="ar-body hut-options"><small>Auf diesem Gerät</small>
-  <details><summary>Szenenübersicht · Zufall, Wetter und Ereignisse</summary><div class="hut-demo">${demoCards()}</div></details>
+  <details class="hut-catalog"><summary>Alle Animationen · ${totalPreviews} Vorschauen</summary>${catalogHTML()}</details>
   ${check('enabled', 'Figur anzeigen', p.enabled)}
   ${check('life', 'Lebendiges Hüttchen', p.life)}
   <small>Stimmung und Bedürfnisse findest du unter „Weitere Bereiche“ → „Hüttchens Alltag“.</small>
@@ -361,7 +374,13 @@ export function hutOptions(host) {
     ],
     p.frequency,
   )}</select></label>
-  <details><summary>Szenen auswählen</summary>${Object.entries(extras).filter(([k])=>!Object.hasOwn(occasions,k))
+  <details><summary>Cartoon-Gesten</summary>
+  <label>Cartoon-Stärke<select name="cartoonStrength">${options([['normal','Normal'],['soft','Dezent']],p.cartoonStrength)}</select></label>
+  ${Object.entries(cartoons).map(([k,v])=>check(k,v,!p.disabled.includes(k))).join('')}
+  <label>Zerfließen bis Laune<input name="meltScore" type="number" min="1" max="10" value="${Number(p.meltScore)}"></label>
+  <small>„Grün im Gesicht“ erscheint nur bei einer gelben Luftwarnung. Ein Lüftungstipp allein löst die Animation nicht aus.</small>
+  </details>
+  <details><summary>Szenen auswählen</summary>${Object.entries(extras).filter(([k])=>!Object.hasOwn(occasions,k) && !Object.hasOwn(cartoons,k))
     .map(([k, v]) => check(k, v, !p.disabled.includes(k)))
     .join('')}</details>
   <details><summary>Media Player für Tanzen und Zuhören</summary>${p.available.map((id, i) => check('player' + i, esc(host.m.attr(id)?.friendly_name || id), !p.players || p.players.includes(id))).join('') || 'Keine Media Player gefunden'}</details>
@@ -425,6 +444,8 @@ export async function saveHut(host) {
   const field = (key) => host.$('.hut-options [name="' + key + '"]')
   const p = host.m.hut
   const updates = []
+  if(!field('meltScore').checkValidity() || !Number.isFinite(field('meltScore').valueAsNumber))
+    return host.toast('Bitte die Laune-Schwelle prüfen')
   const legacy = {...p.birthdays}
   for (const [i,id] of p.personIds.entries()) {
     const input = field('birthday'+i)
@@ -474,6 +495,8 @@ export async function saveHut(host) {
     strength: field('strength').value,
     random: field('random').checked,
     frequency: field('frequency').value,
+    meltScore:field('meltScore').valueAsNumber,
+    cartoonStrength:field('cartoonStrength').value,
     disabled: Object.keys(extras).filter((k) => !field(k).checked),
     players: host.m.hut.available.every((_, i) => field('player' + i).checked)
       ? null

@@ -1,3 +1,4 @@
+import { startStage } from './speaker-start.js'
 import { lyricsView } from './live-lyrics.js'
 import { partyView } from './music-party.js'
 import { defaultLikedPlayback } from './music-account.js'
@@ -119,8 +120,11 @@ export function mini(m) {
   m.S.mpIds = ids
   const x = info(m, id)
   const standby = m.C.players[id]?.wakeActivity && (needsPower(m,id) || x.kind === 'idle')
-  const standbyLabel = needsPower(m,id) ? m.S.speakerWake?.id===id ? 'Startet …' : 'Einschalten' : 'Player öffnen'
-  return `<div class="glass row player mp-mini" style="${x.style}"><button class="row track" data-action="media:${id}">${x.art}<span>${scrollText('b', standby ? standbyLabel : x.kind === 'idle' ? m.C.child ? 'Meine Musik' : 'Radioeins' : x.title)}<small>${x.name}</small></span></button>${standby ? btn('roomPlayer:'+id,icon('speaker'),standbyLabel,'play') : x.kind === 'idle' && !m.C.child ? btn('radio', icon('play'), 'Radioeins starten', 'play') : x.kind === 'tv' ? '' : x.play}${ids.length > 1 ? '<div class="mp-dots">' + ids.map((k) => `<i class="${id === k ? 'active' : ''}"></i>`).join('') + '</div>' : ''}</div>`
+  const stage = startStage(m,id)
+  const readyLabel = m.C.players[id]?.start ? 'Sonos bereit' : 'Player öffnen'
+  const standbyLabel = stage ? m.S.speakerWake?.id === id ? stage + ' …' :
+    stage === 'Steckdose' ? 'Aus · Einschalten' : stage + ' fehlt' : needsPower(m,id) ? m.S.speakerWake?.id===id ? 'Startet …' : 'Einschalten' : readyLabel
+  return `<div class="glass row player mp-mini" style="${x.style}"><button class="row track" data-action="media:${id}">${stage ? '' : x.art}<span>${scrollText('b', standby ? standbyLabel : x.kind === 'idle' ? m.C.child ? 'Meine Musik' : 'Radioeins' : x.title)}<small>${x.name}</small></span></button>${standby ? btn('roomPlayer:'+id,icon('speaker'),standbyLabel,'play') : x.kind === 'idle' && !m.C.child ? btn('radio', icon('play'), 'Radioeins starten', 'play') : x.kind === 'tv' ? '' : x.play}${ids.length > 1 ? '<div class="mp-dots">' + ids.map((k) => `<i class="${id === k ? 'active' : ''}"></i>`).join('') + '</div>' : ''}</div>`
 }
 export function favorites(m, id) {
   // Native Spotify favorites are tied to the account registered on Sonos.
@@ -287,9 +291,11 @@ export function mediaView(host, id) {
   let body = ''
   if (offline && S.online && needsPower(m,id) && tab !== 'mix') {
     const starting = S.speakerWake?.id === id
+    const stage = startStage(m,id)
+    const hint = stage ? (starting ? 'Warte auf ' + stage : stage + ' nicht bereit') : ''
     body = '<div role="status">' + icon('speaker',48) + '<h2>' +
       esc(C.players[id].name) + (starting ? ' startet …' : ' ist offline') + '</h2><p>' +
-      (starting ? 'SofaBaton · Warte auf Sonos' : esc(S.wakeError || 'Über SofaBaton einschalten')) + '</p></div>' +
+      (starting ? hint || 'SofaBaton · Warte auf Sonos' : esc(S.wakeError || hint || 'Über SofaBaton einschalten')) + '</p></div>' +
       (starting ? '' : btn('mp:wake','Einschalten','','ml-open'))
   } else if (offline && tab !== 'mix')
     body = `<p class="mp-error">Lautsprecher nicht erreichbar${since}</p><div style="filter:grayscale(1)">${art}<b>${old}</b></div>`
@@ -368,6 +374,10 @@ export function mediaView(host, id) {
     body += `<div class="mp-foot">${next ? btn('mp:queue', 'Als Nächstes: ' + esc(queueTrack(next).title)) : queue.length || (music && C.players?.[id]?.music) ? btn('mp:queue', 'Warteschlange') : ''}${C.child ? '' : btn('mp:mix', icon('speaker', 16) + (ids.length > 1 ? name.replaceAll(' + ', ' · ') + ' ›' : '+ Räume'))}${timer && (!next || remaining) ? btn('mp:sleep', icon('moon', 15) + (remaining ? 'Aus in ' + remaining + ' min' : 'Timer')) : ''}</div>`
   }
   if (!tab && !offline && C.players?.[id]?.music) {
+    if (C.players[id].start && !C.child && kind === 'idle' && !playing) {
+      body = '<small>Steckdose an · Sonos Connect bereit</small>' +
+        btn('mp:spotifyStart','Spotify auswählen','','ml-open') + body
+    }
     const extra = !C.child && !S.demo
     const lyrics = extra && a.media_title ? btn('mp:lyrics',icon('mic',17)+' Lyrics','Live-Lyrics','ml-open') : ''
     const party = extra && host.hass.user?.is_admin ? btn('mp:party',icon('confetti',17)+' Party','Party','ml-open') : ''

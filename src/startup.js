@@ -88,7 +88,7 @@ export function startGate(host, profile) {
     const view = gateView(quick.m)
     render(root,garageCard(quick.m,false,view).replace('data-action="security"','disabled'))
     clearTimeout(timer)
-    if (view.impulse?.refresh || view.moving) timer = setTimeout(refresh,250)
+    if (view.impulse?.refresh || view.moving || view.iconMotion?.active) timer = setTimeout(refresh,250)
   }
   bindGestures(root,quick,controller.signal)
   root.addEventListener('click',e=>{

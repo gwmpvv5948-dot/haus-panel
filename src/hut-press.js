@@ -106,11 +106,79 @@ function sound(release) {
   } catch { /* Optional on embedded browsers without Web Audio. */ }
 }
 
+export function slowPull(dx,up,elapsed){
+  return up>=8 && up>Math.abs(dx) && Math.hypot(dx,up)<.3*elapsed
+}
 export function bindPress(hut, signal) {
   const button = hut.closest('button')
   if (!button) return
   let stage, pointer, hold, release, finish, swiped = false
   let stroke, decision, grabTimer, grabbed, frame
+  let roofStart, pull, spring
+  function endPull(){
+    roofStart=null
+    if(!pull)return
+    clearTimeout(spring)
+    const {node,previous}=pull
+    pull=null
+    hut.pressing=false
+    if(!signal.aborted && hut.svg===node)hut.show(hut.trigger || previous,false)
+  }
+  hut.cancelPull=endPull
+  signal.addEventListener('abort',endPull,{once:true})
+  const capture={capture:true,signal}
+  button.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary || e.button!==0)return
+    endPull()
+    if(!hut.full || hut.mood!=='fein' || hut.context.quiet || hut.context.notice ||
+       !hut.allowed('langziehen') || hut.context.special || hut.context.chore || hut.endFall)return
+    const matrix=hut.svg?.querySelector('svg')?.getScreenCTM()
+    if(!matrix)return
+    const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse())
+    if(y<16+Math.abs(x-60)*.82 || y>63 || Math.abs(x-60)>50)return
+    roofStart=e
+    if(e.isTrusted)button.setPointerCapture(e.pointerId)
+  },capture)
+  button.addEventListener('pointermove',e=>{
+    if(!roofStart || e.pointerId!==roofStart.pointerId)return
+    const dy=roofStart.clientY-e.clientY, dx=e.clientX-roofStart.clientX
+    if(!pull){
+      if(Math.hypot(dx,dy)<8)return
+      if(!slowPull(dx,dy,e.timeStamp-roofStart.timeStamp)){
+        roofStart=null
+        return
+      }
+      swiped=true
+      cancelStroke()
+      reset()
+      const previous=hut.current
+      hut.pressing=true
+      hut.show('langziehen',false)
+      const node=hut.svg
+      node.classList.add('pulling')
+      const body=node.querySelector('.layer.ctlangziehen')
+      body.style.animation='none'
+      node.querySelector('.layer.ctTouch').style.animation='none'
+      pull={previous,node,body}
+    }
+    const t=Math.max(0,Math.min(1,dy/40))*(hut.context.soft?.5:1)
+    pull.body.style.transform='scale('+(1-.2*t)+','+(1+.42*t)+')'
+  },capture)
+  button.addEventListener('pointerup',e=>{
+    if(roofStart?.pointerId!==e.pointerId)return
+    roofStart=null
+    if(!pull)return
+    const {node,body}=pull
+    node.classList.remove('pulling')
+    node.classList.add('rebound')
+    for(const a of node.getAnimations({subtree:true}))a.currentTime=1550
+    const bounce=hut.context.soft?['1.07,.85','.97,1.06','1.02,.98']:['1.14,.7','.94,1.12','1.04,.96']
+    body.animate([body.style.transform,...bounce.map(s=>'scale('+s+')'),'scale(1)'].map(transform=>({transform,easing:'ease-in-out'})),{duration:800,fill:'forwards'})
+    spring=setTimeout(endPull,1050)
+  },capture)
+  for(const type of ['pointercancel','lostpointercapture'])button.addEventListener(type,e=>{
+    if(roofStart?.pointerId===e.pointerId)endPull()
+  },capture)
   function grab() {
     if (!stroke || grabbed || stroke.distance>=12 || Number.isFinite(stroke.lastPet) ||
         !button.closest('[data-touch]') || !hut.closest('.hut') || !hut.full ||
@@ -331,5 +399,20 @@ export function bindPress(hut, signal) {
     if (hut.hasAttribute('squish') || button.hasAttribute('data-touch')) e.preventDefault()
   }, { signal })
   signal.addEventListener('abort', reset, { once: true })
-  return () => { cancelStroke(); reset() }
+  return () => { endPull(); cancelStroke(); reset() }
+}
+
+export function previewPress(stage){
+  prepare(stage,60,62)
+  stage.classList.add('down')
+  const release=setTimeout(()=>{
+    stage.classList.remove('down')
+    stage.classList.add('up')
+  },560)
+  const finish=setTimeout(()=>stage.classList.remove('up'),2200)
+  return ()=>{
+    clearTimeout(release)
+    clearTimeout(finish)
+    stage.classList.remove('down','up')
+  }
 }

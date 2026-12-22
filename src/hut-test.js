@@ -1,3 +1,4 @@
+import { cartoons } from './hut-cartoon.js'
 import { listening } from './hut-media.js'
 import { examples, exampleContext } from './hut-occasions.js'
 import { roofWind } from './hut-wind.js'
@@ -6,6 +7,7 @@ import { scenes, standard } from './hut-scenes.js'
 import { additions } from './hut-context.js'
 
 const labels = {
+  ...cartoons,
   ...listening, ...examples, ...additions, huepfen: 'Hüpfen', pfeifen: 'Pfeifen', rauchringe: 'Rauchringe',
   kraftsport: 'Sport', tanzen: 'Tanzen', umschauen: 'Umschauen', zeigen: 'Zeigen',
   lupe: 'Lupe', angst: 'Erschrecken', sirene: 'Sirene', verstecken: 'Verstecken',
@@ -105,6 +107,7 @@ export function testSheet(t) {
       <option value="">Stimmung …</option>${Object.keys(presets).map(k => `<option>${k}</option>`).join('')}</select>
     <select aria-label="Animation ausprobieren" data-trial="scene"><option value="">Automatisch</option>
       <optgroup label="Zuhören und Tanzen">${['tanzen',...Object.keys(listening)].map(option).join('')}</optgroup>
+      <optgroup label="Cartoon-Gesten">${Object.keys(cartoons).map(option).join('')}</optgroup>
       <optgroup label="Anlässe">${Object.keys(examples).map(option).join('')}</optgroup>
       ${Object.entries(groups).map(([k, title]) => `<optgroup label="${title}">${[standard[k], ...scenes[k], ...(k === 'fein' ? ['ruhen','kuscheln'] : [])].filter(s=>s!=='tanzen' && !Object.hasOwn(listening,s)).map(option).join('')}</optgroup>`).join('')}</select></div>
     <label>Laune<input type="range" min="1" max="10" data-trial="motionScore" value="${score}"><span>${score}/10</span></label>

@@ -9,60 +9,44 @@ const { outputFiles } = await build({
   write: false,
   minify: true,
 })
-const groups = [
-  [
-    'fein',
-    'Alles fein',
-    '#65dfbf',
-    ['', 'Hüpfen', 'Standard'],
-    ['pfeifen', 'Pfeifen', 'Leerlauf'],
-    ['rauchringe', 'Rauchringe', 'Leerlauf'],
-    ['kraftsport', 'Kraftsport', '3–4 Wiederholungen'],
-    ['tanzen', 'Tanzen', 'Musik läuft'],
-  ],
-  [
-    'hinweis',
-    'Hinweis',
-    '#ffbd52',
-    ['', 'Umschauen', 'Standard'],
-    ['zeigen', 'Aufs „!“ zeigen', 'Alle 30 Sekunden'],
-    ['lupe', 'Lupe', 'Beim Öffnen'],
-  ],
-  [
-    'alarm',
-    'Alarm',
-    '#ff7066',
-    ['', 'Ängstlich umschauen', 'Standard'],
-    ['sirene', 'Sirene', 'Alarmanlage ausgelöst'],
-    ['verstecken', 'Verstecken', 'Nach einer Minute'],
-  ],
-  [
-    'nacht',
-    'Nachtruhe',
-    '#979fff',
-    ['', 'Schnarchen', 'Standard'],
-    ['saegen', 'Starkes Schnarchen', 'Alle paar Minuten'],
-    ['traeumen', 'Träumen', 'Alle paar Minuten'],
-    ['wegnicken', 'Wegnicken', 'Bei Nachtbeginn'],
-    ['sabbern', 'Sabbern', 'Ab 2 Uhr'],
-  ],
-]
-const html = `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+import {catalogHTML, totalPreviews, catalog} from '../src/hut-catalog.js'
+
+const html=`<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hüttchen · Alle Animationen</title><style>
-*{box-sizing:border-box}body{margin:0;color:#faf8ff;background:radial-gradient(ellipse at 38% 25%,#382238,transparent 47%),radial-gradient(ellipse at 85% 72%,#142d37,transparent 50%),#110f1c;font:15px system-ui;min-height:100vh}
-main{max-width:1220px;margin:auto;padding:28px 4vw}header,section{display:flex;align-items:center;gap:14px}header{justify-content:space-between;margin-bottom:15px}
-h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em}p,small{color:#c1bacc}p{margin-top:5px;font-size:14px}
-section{border-top:1px solid #ffffff19;padding:19px 0}h2{font-size:19px;min-width:16%}h2:before{content:'';display:inline-block;width:10px;height:10px;background:var(--tone);border-radius:50%;margin-right:9px}
-article{width:16%;text-align:center;display:grid;justify-items:center;gap:3px}span{width:85%;max-width:144px;aspect-ratio:1;border:1.6px solid var(--tone);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 32%,#ffffff19,transparent),color-mix(in srgb,var(--tone) 6%,transparent);margin-bottom:5px}
-haus-huettchen{width:80%}b{font-size:14px}small{font-size:12px}
-button{color:white;background:#ffffff0d;font:inherit;border:1px solid #ffffff38;border-radius:30px;padding:10px 18px;cursor:pointer}button:hover{background:#ffffff20}
-@media(max-width:850px){section{flex-wrap:wrap;justify-content:center}h2{width:100%}article{width:29%}}
-@media(max-width:530px){section{justify-content:flex-start}article{width:47%}main{padding:18px 4vw}button{padding:8px 12px;font-size:13px}}
-</style><main><header><div><h1>Hüttchen · Animationen</h1><p>16 Szenen in der Puls-Kugel</p></div><button>Alle pausieren</button></header>
-${groups.map(([mood, title, color, ...items]) => `<section style="--tone:${color}"><h2>${title}</h2>${items.map(([s, name, when]) => `<article><span><haus-huettchen preview mood="${mood}" scene="${s}" label="${name}"></haus-huettchen></span><b>${name}</b><small>${when}</small></article>`).join('')}</section>`).join('')}
-</main><script>${outputFiles[0].text}
+*{box-sizing:border-box}
+body{margin:0;color:#faf8ff;background:radial-gradient(ellipse at 12% 0%,#1c373c,transparent 48%),radial-gradient(ellipse at 90% 80%,#322239,transparent 48%),#100e1c;background-attachment:fixed;font:15px system-ui}
+main{width:min(100%,430px);margin:auto;padding:24px 14px 52px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:27px;letter-spacing:-.04em;margin:4px 0}
+p,small{color:#c6c2d4;line-height:1.45}p{font-size:14px;margin:0 12px 16px}
+header small{color:#75e0c3;font-weight:700}
+button,input{font:inherit;border:1px solid #fff3;background:#ffffff0b;color:inherit;border-radius:20px;padding:10px 14px}
+input{display:block;width:100%;margin-bottom:20px;font-size:16px}input::placeholder{color:#c6c2d4}
+details{margin:10px 0;background:#ffffff06;border:1px solid #ffffff1f;border-radius:18px}
+summary{font-size:17px;font-weight:700;cursor:pointer;padding:15px}summary::marker{color:#75e0c3}
+.hut-demo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 10px;padding:4px 8px 18px}
+article{text-align:center;overflow-wrap:anywhere;--tone:#65dfbf}
+article[data-mood=hinweis]{--tone:#ffbd52}article[data-mood=alarm]{--tone:#ff7066}article[data-mood=nacht]{--tone:#979fff}
+span{display:grid;place-items:center;overflow:hidden;margin:0 auto 8px;width:95%;aspect-ratio:1;border:1.5px solid var(--tone);border-radius:50%;background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--tone) 23%,#191527),#151326)}
+haus-huettchen{display:block;width:90%;aspect-ratio:1}article small{display:block;margin:3px 4px}
+</style><main><header><div><small>HÜTTCHEN · ${catalog.length} RUBRIKEN</small><h1>Animationen</h1></div><button>Pausieren</button></header>
+<input type="search" aria-label="Animationen durchsuchen" placeholder="${totalPreviews} Vorschauen durchsuchen">
+<div id="empty" hidden>Keine passende Animation gefunden.</div>
+${catalogHTML()}</main><script>${outputFiles[0].text}</script>
+<script>
 const btn=document.querySelector('button')
 let stopped=false
-btn.onclick=()=>{stopped=!stopped;document.querySelectorAll('haus-huettchen').forEach(el=>el.toggleAttribute('freeze',stopped));btn.textContent=stopped?'Alle abspielen':'Alle pausieren'}
+btn.onclick=()=>{stopped=!stopped;document.querySelectorAll('haus-huettchen').forEach(el=>el.toggleAttribute('freeze',stopped));btn.textContent=stopped?'Abspielen':'Pausieren'}
+document.querySelector('input').oninput=e=>{
+  const q=e.target.value.toLowerCase().trim().replaceAll('2','₂')
+  for(const section of document.querySelectorAll('details')){
+    const title=section.querySelector('summary').textContent.toLowerCase()
+    for(const card of section.querySelectorAll('article'))card.hidden=!title.includes(q)&&!card.textContent.toLowerCase().replaceAll('2','₂').includes(q)
+    section.hidden=!section.querySelector('article:not([hidden])')
+    section.open=q?!section.hidden:section===document.querySelector('details')
+  }
+  document.querySelector('#empty').hidden=!!document.querySelector('details:not([hidden])')
+}
 </script></html>`
-await writeFile('Mockup/huettchen-animationen.html', html)
+await writeFile('Mockup/huettchen-animationen.html',html)

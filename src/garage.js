@@ -303,6 +303,7 @@ export function gateView(m, now = Date.now()) {
       ? Math.min(100, Math.max(0, e.attributes.current_position))
       : null
   const last = rememberGate(g, S, raw, changed, now)
+  const previousGate = S.lastGate
   if (raw !== S.lastGate && raw !== 'unavailable') {
     if (S.lastGate && Number.isFinite(changed)) {
       const rows = (S.gateEvents ??= [])
@@ -419,6 +420,7 @@ export function gateView(m, now = Date.now()) {
             : state === 'open' && Number.isFinite(minutes)
               ? 'Offen · seit ' + minutes + ' min'
               : labels[state]
+  const iconMotion = gateIconMotion(S, state, previousGate, trip, now, timeout)
   const impulse = impulseMode(g, S.entities) ? impulseState(g, S, S.entities, now) : null
   const candidate = impulse ? null : habitAt(m, now)
   if (state === 'closed' && candidate) S.habitShown = candidate.value
@@ -430,6 +432,7 @@ export function gateView(m, now = Date.now()) {
   const habit = !notice && (state === 'closed' || recent) ? candidate : null
   return {
     state,
+    iconMotion,
     impulse,
     warning,
     reason,
@@ -496,8 +499,29 @@ export function can(g, v, command) {
     (g.cover ? v.features == null || !!(v.features & 2) : !!g.relay)
   )
 }
+// The visual travel time is independent of relay guards and position estimates.
+const iconDuration = 15000
+function gateIconMotion(S, state, previous, trip, now, timeout) {
+  const end = state === 'open' || state === 'closed'
+  if (timeout || (!moving(state) && !end)) {
+    S.gateIcon = null
+    return
+  }
+  if (moving(state)) {
+    S.gateIcon = { target: state === 'opening' ? 'open' : 'closed', start: trip?.start ?? now }
+  } else if (S.gateIcon?.target !== state) {
+    // An external remote can change a binary contact without an app command.
+    S.gateIcon = (previous === 'open' || previous === 'closed') && previous !== state
+      ? { target: state, start: now } : null
+  }
+  if (!S.gateIcon) return
+  const fraction = Math.max(0, Math.min(1, (now - S.gateIcon.start) / iconDuration))
+  if (end && fraction === 1) S.gateIcon = null
+  return { open: state === 'opening' || state === 'open' ? fraction : 1 - fraction, active: fraction < 1 }
+}
+
 function symbol(v) {
-  const open = v.lastState
+  const open = v.iconMotion?.open ?? (v.lastState
     ? v.lastState === 'open'
       ? 1
       : v.lastState === 'closed'
@@ -513,7 +537,7 @@ function symbol(v) {
           ? 1
           : v.state === 'stopped'
             ? 0.5
-            : 0
+            : 0)
   return `<span class="garage-icon"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 28V11L16 4l13 7v17h-4V13H7v15z"/><svg x="8" y="13" width="16" height="15" overflow="hidden"><path style="transform:translateY(-${open * 15}px)" d="M0 2H16M0 6H16M0 10H16M0 14H16"/></svg></svg></span>`
 }
 export function slide(cmd, short, disabled) {
@@ -536,7 +560,7 @@ export function garageCard(m, details = false, v = gateView(m)) {
   const { minutes: n, habit: c, notice, moving: travel, state } = v
   const compact = !details && !notice && !c && state !== 'stopped'
   const controls = v.impulse
-    ? impulseControl(v.impulse, compact)
+    ? impulseControl(v.impulse, !details)
     : travel
       ? can(g, v, 'stop')
         ? btn('gateStop', 'Stopp', '', 'chip')
@@ -544,10 +568,10 @@ export function garageCard(m, details = false, v = gateView(m)) {
       : state === 'stopped' && g.relay
         ? ''
         : v.fault
-          ? slide(v.lastState === 'open' ? 'close' : 'open', compact, true)
+          ? slide(v.lastState === 'open' ? 'close' : 'open', !details, true)
           : ['open', 'close']
               .filter((cmd) => can(g, { ...v, blocked: false }, cmd))
-              .map((cmd) => slide(cmd, compact, v.blocked || !!S.gateBusy || (!S.demo && !S.signedIn)))
+              .map((cmd) => slide(cmd, !details, v.blocked || !!S.gateBusy || (!S.demo && !S.signedIn)))
               .join('')
   const fill = travel ? `<div class="gate-fill ${state}" style="width:${v.progress * 100}%"></div>` : ''
   const cls = 'glass gate ' + v.severity

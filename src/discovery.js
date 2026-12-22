@@ -3,6 +3,7 @@ import {boundedRead} from './startup.js'
 import { linkMusic } from './music-library.js'
 import {fleet} from './fleet.js'
 import { setupLights } from './light-sheet.js'
+import { bindLivingRoom } from './speaker-start.js'
 import { players } from './media.js'
 import { configureAir } from './air.js'
 import { findAC } from './ac.js'
@@ -94,6 +95,7 @@ export async function discover(hass, options, onProfile) {
   config.volumeLimits = local?.volumeLimits
   config.players = players(config.rooms, registry, hass.states, options.sonos, local?.onlineSpeakers, local?.speakerActivities)
   linkMusic(config.players, registry, devices, local?.musicPlayers)
+  bindLivingRoom(config.players, hass.states)
   configureAir(config, ops?.air, local, registry, hass.states, childRoom(hass, config.childRooms))
   configureVent(config, local, hass.states)
   findAC(config, hass.states, registry, devices, local, memory)

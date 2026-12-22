@@ -126,12 +126,16 @@ export function dancePlayer(hut) {
       while(bag.length) hut.moves.push(...bag.splice(Math.floor(Math.random()*bag.length),1))
       if(hut.moves.at(-1)===hut.lastMove) hut.moves.push(hut.moves.shift())
     }
-    const name=hut.lastMove=hut.moves.pop()
+    const fixed=hut.hasAttribute('preview') && hut.context?.dance
+    const name=hut.lastMove=Object.hasOwn(dances,fixed)?fixed:hut.moves.pop()
     hut.svg.dataset.move=name
     cancel=playDance(draw,name,()=>hut.context.motionScore,()=>{
       cancel=null
-      if(!hut.hasAttribute('preview')) hut.advance()
-      if(hut.dancer===player) sync()
+      if(hut.dancer!==player)return
+      if(hut.hasAttribute('preview'))return sync()
+      // Only a dedicated dance preview loops. Live music always yields the orb.
+      if(hut.playingMusic)hut.finishDance()
+      else hut.advance()
     })
   }
   const player={sync,stop}

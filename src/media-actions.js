@@ -1,3 +1,4 @@
+import { startStage } from './speaker-start.js'
 import { playlistAction } from './queue-playlist.js'
 import { openSimilar, songSeed, bindSimilar } from './music-discover.js'
 import { syncLyrics, tickLyrics, seekTarget } from './live-lyrics.js'
@@ -6,7 +7,7 @@ import { accountReady, asUser, defaultLikedPlayback } from './music-account.js'
 import { likeCurrent } from './music-save.js'
 import { keepPlaying, nativeRows, moveSong, loadQueueArt, removeSong, bindQueueSwipe, bindQueueSort } from './queue-order.js'
 import { libraryQueue, readQueue, musicPageSize, refreshQueue, queueKey, queueModePlayer } from './player-queue.js'
-import { libraryAction } from './music-library.js'
+import { libraryAction, prepareLikes } from './music-library.js'
 import {
   needsPower,
   trackKey,
@@ -118,7 +119,7 @@ async function wakeSpeaker(host,id,join=false) {
   const {m,hass} = host
   const {S,C} = m
   if (!S.online || S.demo || !needsPower(m,id)) return
-  const option = C.players[id].wakeActivity
+  const {wakeActivity:option, start} = C.players[id]
   if (S.speakerWake?.id === id) {
     S.speakerWake.join = join ? host.detail : null
     return
@@ -126,12 +127,13 @@ async function wakeSpeaker(host,id,join=false) {
   const selectors = Object.entries(hass.states || {}).filter(([key,state]) =>
     key.startsWith('select.') && key.endsWith('_activity') &&
     !['unknown','unavailable'].includes(state.state) && state.attributes?.options?.includes(option))
-  if (selectors.length !== 1) {
+  if (!start && selectors.length !== 1) {
     S.wakeError = 'SofaBaton-Aktivität nicht verfügbar.'
     host.queue()
     return
   }
   const wake = S.speakerWake = {id,join:join ? host.detail : null}
+  wake.cold = start && m.state(start.plug) === 'off'
   S.wakeError = ''
   host.queue()
   function fail(message) {
@@ -142,8 +144,21 @@ async function wakeSpeaker(host,id,join=false) {
     S.wakeError = message
     host.queue()
   }
-  wake.timer = setTimeout(()=>fail('Lautsprecher ist noch offline. Bitte Steckdose und SofaBaton prüfen.'),90000)
+  wake.timer = setTimeout(()=>fail(start ? startStage(m,id) + ' nicht bereit. Bitte erneut versuchen.' :
+    'Lautsprecher ist noch offline. Bitte Steckdose und SofaBaton prüfen.'),start ? 180000 : 90000)
   try {
+    if (start) {
+      if (m.state(start.automation) !== 'on') return fail('Wohnzimmer-Automation nicht verfügbar.')
+      const busy = m.attr(start.automation).current > 0
+      if (busy && m.state(start.activity) !== option) return fail('Aktivitätswechsel läuft. Bitte kurz warten.')
+      const ready = m.state(start.plug) === 'on' && m.state(start.activity) === option &&
+        m.state(start.receiver) === 'on' && m.attr(start.avr).source === 'SONOS'
+      if (!busy && !ready) await hass.callService('input_button','press',{entity_id:start.button})
+      else if (ready) await hass.callService('homeassistant','update_entity',{
+        entity_id:[id,C.players[id].music?.entity].filter(Boolean),
+      })
+      return
+    }
     await hass.callService('select','select_option',{entity_id:selectors[0][0],option})
   } catch { fail('SofaBaton konnte den Lautsprecher nicht einschalten.') }
 }
@@ -152,14 +167,38 @@ function finishWake(host) {
   const {m} = host
   const {S} = m
   const wake = S.speakerWake
-  if (!wake || !S.online || needsPower(m,wake.id)) return
+  if (!wake || !S.online) return
+  if (needsPower(m,wake.id)) {
+    const setup = m.C.players[wake.id]?.start
+    // The AVR normally comes online well before the Connect. Use this gap
+    // for a read-only fetch scoped to this wake and this account.
+    if (wake.cold && setup && !wake.join && !wake.preparing && m.C.personalMusic && !m.C.child &&
+        host.detail?.[0] === 'media' && host.detail[1] === wake.id &&
+        m.state(setup.plug) === 'on' && m.state(setup.receiver) === 'on' &&
+        m.state(setup.activity) === m.C.players[wake.id].wakeActivity) {
+      wake.preparing = true
+      void prepareLikes(host,wake)
+    }
+    return
+  }
   clearTimeout(wake.timer)
   S.speakerWake = null
   const id = host.detail?.[1]
   if (host.detail?.[0] !== 'media') return
-  if (id === wake.id && !S.mpTab) openPlayer(host,id)
+  if (id === wake.id && !S.mpTab) {
+    openPlayer(host,id)
+    if (!wake.join && m.C.players[id]?.start) void openSpotifySelection(host,id,wake.likes)
+  }
   else if (wake.join === host.detail && S.mpTab === 'mix' && !group(m,id).includes(wake.id))
     void mediaAction(host,'join',wake.id)
+}
+
+async function openSpotifySelection(host,id,likes) {
+  const {m} = host
+  const ma = m.C.players[id].music?.entity
+  if (!ma || m.C.child || !m.S.online || startStage(m,id) || group(m,id)[0] !== id) return
+  if ([id,ma].some(k => ['playing','buffering'].includes(m.state(k)))) return
+  return libraryAction(host,'open',likes)
 }
 
 export function syncMedia(host) {
@@ -169,12 +208,22 @@ export function syncMedia(host) {
   syncLyrics(host)
   const m = host.m
   const player = host.detail?.[0] === 'media' && host.detail[1]
-  if (player && !m.S.demo && !m.S.moving && host.queueTrackKey !== queueKey(m, player)) {
+  if (player && m.C.players?.[player]?.start && m.missing(player)) {
+    host.queueRequest = null
+    host.queueTrackKey = null
+    m.S.mpQueue = []
+    m.S.mpQueueMA = m.S.mpQueueMore = false
+  }
+  if (player && !m.missing(player) && !m.S.demo && !m.S.moving && host.queueTrackKey !== queueKey(m, player)) {
     void refreshQueue(host, player)
     if (m.S.mpTab === 'library' && m.S.library?.category === 'queue' && !m.S.library.query)
       void libraryAction(host, 'category', 'queue')
   }
   for (const id of speakers(m)) {
+    if (m.C.players[id].start && m.missing(id)) {
+      if (m.S.mpLast) delete m.S.mpLast[id]
+      continue
+    }
     const a = m.attr(id)
     if (
       host.detail?.[0] === 'media' &&
@@ -345,6 +394,7 @@ export async function mediaAction(host, action, arg, destination) {
   const m = host.m,
     { S, C } = m
   const id = action === 'play' ? arg : host.detail?.[1]
+  if (action === 'spotifyStart' && id && C.players[id]?.start) return openSpotifySelection(host,id)
   if (action === 'wake' && id) return wakeSpeaker(host,id)
   if (!id || !S.online || m.missing(id)) return
   if (action === 'join' && S.mpTab === 'mix' && needsPower(m,arg)) return wakeSpeaker(host,arg,true)

@@ -109,7 +109,7 @@ export class HausPanel extends HTMLElement {
   set route(value) {
     this._route = value
     const path = value?.path || ''
-    if (path === this.path && this.mixing) return
+    if (path === this.path && this.keepPlayerOpen) return
     this.path = path
     this.routePage()
   }
@@ -287,13 +287,14 @@ export class HausPanel extends HTMLElement {
     this.frame = 0
     this.app.classList.add('paused')
   }
-  get mixing() {
-    return this.detail?.[0] === 'media' && this.m?.S.mpTab === 'mix'
+  get keepPlayerOpen() {
+    return this.detail?.[0] === 'media' && (this.m?.S.mpTab === 'mix' ||
+      !!this.m?.C.players?.[this.detail[1]]?.start)
   }
   refreshRegistry() {
-    // Sonos regrouping can trigger registry events. Keep live states flowing
+    // Sonos startup and regrouping can trigger registry events. Keep live states flowing
     // and defer the full panel rebuild until the player is closed.
-    if (!this.mixing) return this.init()
+    if (!this.keepPlayerOpen) return this.init()
     if (this.deferredRegistry === this.generation) return
     const generation = this.deferredRegistry = this.generation
     this.$('dialog').addEventListener('close', () => {
@@ -547,7 +548,7 @@ export class HausPanel extends HTMLElement {
     const gate = gateView(this.m)
     clearTimeout(this.applianceTick)
     clearTimeout(this.gateTick)
-    if (gate?.moving && !gate.timeout) this.gateTick = setTimeout(() => this.queue(), 250)
+    if (gate?.iconMotion?.active || (gate?.moving && !gate.timeout)) this.gateTick = setTimeout(() => this.queue(), 250)
     else if (gate?.impulse?.refresh)
       this.gateTick = setTimeout(() => this.queue(), Math.max(1, gate.impulse.refresh - Date.now()))
     else if (gate?.checkExpires)
@@ -761,6 +762,8 @@ export class HausPanel extends HTMLElement {
     const dialog = this.$('dialog')
     render(dialog, details(this, key, id), this.localize)
     if (!dialog.open) dialog.showModal()
+    if (key === 'media' && this.m.C.players?.[id]?.start && this.m.state(id) === 'idle' &&
+        !this.m.S.speakerWake) void mediaAction(this, 'spotifyStart')
     this.checkThoughts?.()
   }
   shiftRoom(delta) {

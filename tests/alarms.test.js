@@ -1,7 +1,7 @@
 import { initHut, hutState, hutTrigger } from '../src/huettchen.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { alarmConfig, alarmMonitor, readOps, airBindings } from '../src/alarms.js'
+import { alarmConfig, alarmMonitor, yellowAirWarning, readOps, airBindings } from '../src/alarms.js'
 import { model } from '../src/model.js'
 import { actions } from '../src/actions.js'
 import { pulseView } from '../src/screens/puls.js'
@@ -195,15 +195,19 @@ test('central air alert replaces the local warning and uses the HA acknowledgeme
   const rows = monitor.list()
   assert.equal(rows.length, 1)
   assert.equal(rows[0].local, false)
+  assert.ok(rows.some(yellowAirWarning))
   monitor.command(rows[0].record.token, true)
   assert.deepEqual(calls, [[id, 'turn_off', {}, 'off']])
   m.S.entities[id].state = 'off'
   assert.match(monitor.card(monitor.list()[0]), /Überall quittiert/)
+  assert.ok(monitor.list().some(yellowAirWarning))
   m.S.entities[id].state = 'idle'
   assert.equal(monitor.list().length, 0)
   m.S.entities[id].state = 'unavailable'
   assert.deepEqual(monitor.list(0), [])
+  assert.equal(monitor.list(1799999).some(yellowAirWarning),false)
   assert.equal(monitor.list(1800000)[0].id, 'air')
+  assert.ok(monitor.list(1800000).some(yellowAirWarning))
 })
 
 test('HAUS-OPS red drives the hut siren until cleared, independently of acknowledgement', () => {
@@ -276,4 +280,29 @@ test('Party pauses both alarm colours and sounds without acknowledgement', () =>
     m.C.homeStatus = original
     monitor.dispose()
   }
+})
+
+test('only yellow air alerts qualify for the green face',()=>{
+  assert.equal(yellowAirWarning({id:'air',severity:'red'}),false)
+  assert.equal(yellowAirWarning({id:'air',severity:'yellow',disabled:true}),false)
+  assert.equal(yellowAirWarning({id:'alert.haus_ops_fenster_gelb',severity:'yellow'}),false)
+  assert.equal(yellowAirWarning({action:'luft',title:'Luft verbraucht'}),false)
+})
+
+test('Puls shows green only during the yellow air episode and yields to red',()=>{
+  const {m,live,send}=fixture()
+  const air='alert.haus_ops_luftqualitaet_gelb'
+  m.C={...m.C,ops:{...m.C.ops,yellow:[alert,air]}}
+  m.alarms=alarmMonitor(m,{})
+  send(level,'gelb')
+  initHut(m,live,{start:'00:00',end:'00:00',life:false})
+  const {puls}=pulseView(m)
+  const green=()=>puls().includes(m.esc('"green":true'))
+  for(const [state,expected] of [['idle',false],['on',true],['off',true],['idle',false]]){
+    send(air,state)
+    assert.equal(green(),expected,state)
+  }
+  send(air,'on')
+  send(level,'rot')
+  assert.equal(green(),false)
 })

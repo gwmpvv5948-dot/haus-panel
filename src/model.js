@@ -1,3 +1,4 @@
+import { currentSession } from './speaker-start.js'
 import { sharedRoutines } from './routines.js'
 import { waterIds } from './water.js'
 import { reading } from './power.js'
@@ -38,16 +39,51 @@ export function model(C, initial = {}) {
     demo: false,
   })
   const rawEntity = (id) => S.draft[id] ?? S.entities[id] ?? {}
+  const switched = Object.entries(C.players || {}).filter(([,p]) => p.start)
+  const sources = new Map()
+  for (const [id, player] of switched) {
+    sources.set(id, id)
+    if (player.music?.entity) sources.set(player.music.entity, id)
+  }
+  const sessionEntity = (id) => {
+    const native = sources.get(id)
+    if (!native) return rawEntity(id)
+    const plug = S.entities[C.players[native].start.plug]
+    const candidate = S.entities[id]
+    // MA can rediscover this exact Connect before native Sonos. Require a
+    // real state transition after power-up, not a metadata-only update.
+    const reconnected = id !== native && ['idle','playing','buffering'].includes(candidate?.state) &&
+      Date.parse(candidate.last_changed) > Date.parse(plug?.last_changed) &&
+      Date.parse(candidate.last_changed) >= (Date.parse(S.entities[native]?.last_changed) || 0)
+    if (!currentSession(candidate, plug) || (!currentSession(S.entities[native], plug) && !reconnected))
+      return {state:'unavailable', attributes:{}}
+    if (candidate.state === 'idle' && id !== native) {
+      const attributes = {...candidate.attributes}
+      for (const key of Object.keys(attributes)) {
+        if (key.startsWith('media_') || key.startsWith('entity_picture')) delete attributes[key]
+      }
+      return {...candidate, attributes}
+    }
+    return rawEntity(id)
+  }
   // A switched Sonos can still be playing through MA while native discovery is down.
   const playbackId = (id) => {
     const player = C.players?.[id]
     const alternate = player?.music?.entity
     if (!player?.wakeActivity || !alternate) return id
+    if (player.start) {
+      const native = sessionEntity(id)
+      const music = sessionEntity(alternate)
+      if (native.state === 'unavailable' && music.state !== 'unavailable') return alternate
+      if (native.state === 'idle' && ['playing','buffering'].includes(music.state) &&
+          Date.parse(music.last_updated) > Date.parse(native.last_updated)) return alternate
+      return id
+    }
     const native = rawEntity(id).state
     if (native && !['unavailable', 'unknown', 'off'].includes(native)) return id
     return ['playing', 'buffering', 'paused'].includes(rawEntity(alternate).state) ? alternate : id
   }
-  const entity = (id) => rawEntity(playbackId(id))
+  const entity = (id) => sessionEntity(playbackId(id))
   const state = (id) => entity(id).state
   const attr = (id) => entity(id).attributes ?? {}
   const missing = (id) => !state(id) || ['unavailable', 'unknown'].includes(state(id))
@@ -154,6 +190,7 @@ export function model(C, initial = {}) {
       C.gate?.contact,
       C.gate?.relay,
       ...Object.keys(C.players || {}),
+      ...switched.flatMap(([,p]) => Object.values(p.start)),
       ...Object.values(C.players || {}).map(p => p.music?.entity),
       ...Object.values(C.players || {}).flatMap(p => Object.values(p.settings)),
       ...(C.radioGroup || []),

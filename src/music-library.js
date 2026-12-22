@@ -80,6 +80,23 @@ export function filterMusic(host,text) {
     },250)
 }
 
+export async function prepareLikes(host,wake) {
+  const {m} = host
+  try {
+    if (!await accountReady(host,true) || m.S.speakerWake !== wake || host.m !== m) return
+    const account = m.C.account
+    const rows = await personalItems(account,account.liked)
+    if (m.S.speakerWake === wake && host.m === m && m.C.account === account)
+      wake.likes = {account,rows}
+  } catch { /* Opening the library retries normally. */ }
+}
+
+export function preparedRows(likes,account) {
+  const a = likes?.account
+  return a && account && a.id === account.id && a.provider === account.provider &&
+    a.liked === account.liked && a.expires > Date.now() ? likes.rows : undefined
+}
+
 export async function libraryAction(host, action, arg) {
   if (action==='filter') {
     const v=host.m.S.library
@@ -260,7 +277,8 @@ async function performLibraryAction(host, action, arg, source) {
     } else if (view.collection || liked) {
       if (m.C.personalMusic) {
         if (view.collection?.media_type === 'album') void fillAlbumYear(host,item)
-        rows = await personalItems(m.C.account, liked ? m.C.likedPlaylist : item.uri)
+        const prepared = liked && action === 'open' ? preparedRows(arg,m.C.account) : undefined
+        rows = prepared ?? await personalItems(m.C.account, liked ? m.C.likedPlaylist : item.uri)
       } else {
       const listing = await host.hass.callWS({
         type: 'media_player/browse_media',

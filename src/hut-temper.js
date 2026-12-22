@@ -141,6 +141,14 @@ export function touchHut(host, action, gesture) {
   }
   figure?.endFall?.()
   figure?.shadowRoot.querySelector('.pet-hearts')?.remove()
+  animateTouch(figure,action,gesture,()=>host.touchThought?.('push',touch))
+  if(action!=='push') host.touchThought?.(action,touch)
+  host.toast(mood + ' · ' + score + '/10')
+  host.queue()
+  return true
+}
+
+export function animateTouch(figure,action,gesture,onPush){
   if (action === 'push' && figure) {
     const layer = document.createElement('div')
     layer.className = 'fallen'
@@ -172,7 +180,7 @@ export function touchHut(host, action, gesture) {
         if(!figure.full || !figure.isConnected || document.hidden)return finish()
         moveCurls(layer,true)
         stopDizzy=dizzy(layer,draw,gesture,finish)
-        host.touchThought?.('push',touch)
+        onPush?.()
       }
     } else timer=setTimeout(finish,850)
   } else if (figure?.full) {
@@ -181,8 +189,4 @@ export function touchHut(host, action, gesture) {
     figure.animate([{transform:'none'},{transform:pose,offset:.35},{transform:'none'}],
       {duration:650,easing:'ease-in-out'})
   }
-  if(action!=='push') host.touchThought?.(action,touch)
-  host.toast(mood + ' · ' + score + '/10')
-  host.queue()
-  return true
 }

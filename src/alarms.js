@@ -56,6 +56,14 @@ export function alarmConfig(states, options, ops = {}) {
   }
 }
 
+const airAlert = 'alert.haus_ops_luftqualitaet_gelb'
+
+// Both a central alert and its delayed local fallback produce a yellow card.
+// Acknowledgement silences the alert while the underlying warning remains.
+export function yellowAirWarning(row) {
+  return row.severity === 'yellow' && !row.disabled && (row.id === airAlert || row.id === 'air')
+}
+
 const airDelay = 30 * 60 * 1000
 
 // Local fallback for installations without the shared HAUS-OPS air alert.
@@ -192,7 +200,7 @@ export function alarmMonitor(m, host) {
     }
     // A configured Home Assistant alert owns the air episode on all clients.
     // Avoid also generating a second, locally acknowledged warning for it.
-    const centralAir = cfg.yellow.find(id => id === 'alert.haus_ops_luftqualitaet_gelb')
+    const centralAir = cfg.yellow.find(id => id === airAlert)
     for (const id of cfg.yellow) {
       const v = live[id]
       if (!['on', 'off'].includes(v?.state)) continue

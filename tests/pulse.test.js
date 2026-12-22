@@ -532,3 +532,31 @@ test('Puls excludes garden at any temperature, including unmarked HA areas and s
   }
   assert.ok(Number.isNaN(indoorAverage([{id:'garten',temp:'outdoor'}], num)))
 })
+
+test('garage icon takes 15 seconds in both directions independently of travel and contact timing', () => {
+  for (const opening of [true, false]) {
+    const m = fixture(), gate = m.S.entities['cover.demo']
+    gate.state = opening ? 'opening' : 'closing'
+    gate.last_changed = at(0)
+    const v = gateView(m, now + 7500)
+    assert.equal(v.iconMotion.open, .5)
+    assert.equal(v.seconds, 8)
+    assert.equal(v.remaining, 1)
+    gate.state = opening ? 'open' : 'closed'
+    const early = gateView(m, now + 9000)
+    assert.equal(early.state, gate.state)
+    assert.equal(early.iconMotion.open, opening ? .6 : .4)
+    assert.equal(gateView(m, now + 15000).iconMotion.active, false)
+  }
+})
+test('restoring the last known garage reading never starts the icon', () => {
+  const m = fixture(), gate = m.S.entities['cover.demo']
+  gateView(m, now)
+  gate.state = 'unavailable'
+  gateView(m, now + 100)
+  gate.state = 'closed'
+  assert.equal(gateView(m, now + 200).iconMotion, undefined)
+  gate.state = 'open'
+  gateView(m, now + 300)
+  assert.equal(gateView(m, now + 7800).iconMotion.open, .5)
+})

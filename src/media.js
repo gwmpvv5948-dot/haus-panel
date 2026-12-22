@@ -1,3 +1,4 @@
+import { startStage } from './speaker-start.js'
 export const clamp = (v, max = 100) => Math.min(max, Math.max(0, v))
 export const limit = (m, id) => {
   const n = m.C.volumeLimits?.[id] ?? m.C.media_options?.max_volume
@@ -10,7 +11,7 @@ export const steps = (m) => {
     : []
   return valid.length ? [...new Set(valid)].slice(0, 8) : [15, 30, 45, 60, 90]
 }
-export const needsPower = (m,id) => !!m.C.players?.[id]?.wakeActivity && (m.missing(id) || m.state(id)==='off')
+export const needsPower = (m,id) => !!startStage(m,id) || (!!m.C.players?.[id]?.wakeActivity && (m.missing(id) || m.state(id)==='off'))
 export const speakers = (m) => Object.keys(m.C.players || {}).filter((id) => !m.C.players[id].onlineOnly || !m.missing(id))
 export function players(rooms, registry, states, order, onlineOnly = {}, activities = {}) {
   const available = rooms.flatMap((r) => r.extras).filter((id) => id.startsWith('media_player.'))
@@ -87,10 +88,10 @@ export function position(a, playing, now = Date.now()) {
   )
 }
 export function group(m, id) {
-  if (m.missing(id)) return [id]
+  if (m.missing(id) || startStage(m,id)) return [id]
   const ids = m.attr(id).group_members
   return Array.isArray(ids) && ids.includes(id)
-    ? [...new Set(ids.filter((k) => k === id || (m.C.players?.[k] && (!m.C.players[k].onlineOnly || !m.missing(k)))))]
+    ? [...new Set(ids.filter((k) => k === id || (!startStage(m,k) && m.C.players?.[k] && (!m.C.players[k].onlineOnly || !m.missing(k)))))]
     : [id]
 }
 export const room = (m, id) => m.C.players?.[id]?.name || m.attr(id).friendly_name || 'Lautsprecher'

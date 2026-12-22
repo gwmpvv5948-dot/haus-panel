@@ -1,3 +1,4 @@
+import { yellowAirWarning } from '../alarms.js'
 import { waterToday } from '../water.js'
 import { roomValves } from '../heating.js'
 import { cardSnapshot } from '../hut-attention.js'
@@ -245,7 +246,7 @@ export function pulseView(m) {
     if (!C.child) m.reportCards?.(cardSnapshot(list, rows, card && gate, hint))
     const count = list.length + rows.length + Number(!!card) + Number(!!hint)
     const combined = [...rows, ...list, ...(card ? [gate] : [])]
-    m.ambience = {air: !hint && Number.isFinite(q?.index) ? level : null,
+    m.ambience = {yellowAir: rows.some(yellowAirWarning), air: !hint && Number.isFinite(q?.index) ? level : null,
       alarms: combined.filter(row => row.severity === 'red' || row.severity === 'yellow').length}
     const alarm = combined.some((row) => row.severity === 'red')
     // A manual bolt reminder stays red, but is not an active alarm.

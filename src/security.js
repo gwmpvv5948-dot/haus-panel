@@ -12,7 +12,7 @@ const paths = {
 }
 function glyph(k, size = 21, closed = 1) {
   if (!paths[k]) return icon(k, size)
-  return `<svg width="${size}" height="${size}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/>${k === 'garage' ? '<path style="transform-origin:50% 40%;transform:scaleY(' + closed + ');transition:transform .25s" d="M5 10h14M5 13h14M5 16h14M5 19h14"/>' : ''}</svg>`
+  return `<svg width="${size}" height="${size}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/>${k === 'garage' ? '<path style="transform-origin:50% 40%;transform:scaleY(' + closed + ');transition:transform .25s linear" d="M5 10h14M5 13h14M5 16h14M5 19h14"/>' : ''}</svg>`
 }
 const aliases = {
   KU: 'Küche',
@@ -158,7 +158,7 @@ function garage(host, v) {
         jammed: 'Tor klemmt',
         unavailable: 'Keine Verbindung',
       }[v.state]
-  const closed =
+  const closed = v.iconMotion ? 1 - v.iconMotion.open :
     v.state === 'closed'
       ? 1
       : v.state === 'open'
