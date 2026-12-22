@@ -58,7 +58,7 @@ def command(speaker, mode, start, shift, version, current):
             return {"stale": True}
         with ThreadPoolExecutor(max_workers=2) as pool:
             return {"images": list(pool.map(lambda t: thumb(speaker.ip_address, t), tracks))}
-    if mode not in (0, 2, 3):
+    if mode not in (0, 2, 3, 4):
         raise ValueError("mode")
     queue = speaker.get_queue(max_items=0 if mode == 0 else 1)
     pos = int(speaker.get_current_track_info()["playlist_position"])
@@ -66,6 +66,19 @@ def command(speaker, mode, start, shift, version, current):
         return {"version": int(queue.update_id), "current": pos, "rows": [
             {"media_title": getattr(t, "title", ""), "media_artist": getattr(t, "creator", ""),
              "media_content_id": t.get_uri()} for t in queue]}
+    if mode == 4:
+        # Keep the playing item in place. Never stop or restart the transport.
+        if pos < 1 or current != pos or int(queue.update_id) != version or pos > queue.total_matches:
+            return {"stale": True}
+        if queue.total_matches > pos:
+            version = speaker.remove_range_from_queue(pos, queue.total_matches - pos, update_id=version)
+        if pos > 1:
+            remaining = speaker.get_queue(max_items=1)
+            if (int(remaining.update_id) != version or remaining.total_matches != pos or
+                    int(speaker.get_current_track_info()["playlist_position"]) != pos):
+                return {"stale": True}
+            speaker.remove_range_from_queue(0, pos - 1, update_id=int(remaining.update_id))
+        return {"trimmed": True}
     if mode == 3:
         if (pos < 1 or current != pos or int(queue.update_id) != version or
                 not pos <= start < queue.total_matches):
@@ -74,7 +87,7 @@ def command(speaker, mode, start, shift, version, current):
         return {"removed": True}
     dest = start + shift
     if (pos < 1 or current != pos or int(queue.update_id) != version or
-            shift not in (-1, 1) or min(start, dest) < pos or max(start, dest) >= queue.total_matches):
+            shift == 0 or min(start, dest) < pos or max(start, dest) >= queue.total_matches):
         return {"stale": True}
     # Sonos uses one-based positions before removal. Preserve the update guard.
     speaker.avTransport.ReorderTracksInQueue([

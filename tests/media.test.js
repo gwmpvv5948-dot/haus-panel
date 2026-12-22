@@ -100,43 +100,14 @@ test('group actions and timer without sending commands from demo', async () => {
   m.entity(a).state = 'unavailable'
   assert.doesNotMatch(mediaView(host, a), /data-mp=/)
 })
-test('Sonos folders, partial failures and direct items appear in radio and music', async () => {
-  const { loadFavorites } = await import('../src/media-actions.js')
-  const { m, host, ids } = fixture()
-  const item = (title) => ({
-    title,
-    media_content_type: 'favorite_item_id',
-    media_content_id: title,
-    can_play: true,
-  })
-  const folder = (id) => ({
-    media_content_type: 'favorites_folder',
-    media_content_id: id,
-    can_play: false,
-  })
-  const list = await loadFavorites(
-    {
-      async callWS(q) {
-        if (q.media_content_id === 'favorites')
-          return {
-            children: [folder('stations'), folder('broken'), folder('playlists'), item('Direct')],
-          }
-        if (q.media_content_id === 'broken') throw Error()
-        return { children: [item(q.media_content_id)] }
-      },
-    },
-    ids[0],
-  )
-  assert.deepEqual(
-    list.map((t) => t.title),
-    ['Direct', 'stations', 'playlists'],
-  )
-  m.C.media_options.favorites = []
-  m.S.favorites = { [ids[0]]: list, [ids[2]]: list }
-  await mediaAction(host, 'favorites')
-  for (const id of [ids[0], ids[2]]) assert.match(mediaView(host, id), /mp:fav:2/)
+test('Sonos hides favorites in both radio and music views', () => {
+  const {m,host,ids}=fixture()
+  for (const id of [ids[0],ids[2]]) {
+    m.S.mpFavOpen=true
+    assert.doesNotMatch(mediaView(host,id),/Favoriten|mp:fav|mp:reloadFavorites/)
+  }
 })
-test('paused Sonos group shows profile favorites even without feature bits and prefers live items', async () => {
+test('paused Sonos hides profile and live favorites', async () => {
   const { configureHousehold } = await import('../src/household.js')
   const { m, host, ids } = fixture()
   const id = ids[0]
@@ -149,12 +120,10 @@ test('paused Sonos group shows profile favorites even without feature bits and p
     media_content_type: 'favorite_item_id',
   }))
   configureHousehold(m.C, { sonosFavorites })
-  assert.match(mediaView(host, id), /Favoriten · 14/)
-  assert.doesNotMatch(mediaView(host, id), /mp:fav:/)
-  await mediaAction(host, 'favorites')
-  assert.match(mediaView(host, id), /mp:fav:13/)
+  assert.doesNotMatch(mediaView(host,id),/Favoriten|mp:fav/)
   m.S.favorites = { [id]: [sonosFavorites[2]] }
-  assert.equal(mediaView(host, id).match(/mp:fav:/g).length, 1)
+  await mediaAction(host, 'favorites')
+  assert.doesNotMatch(mediaView(host,id),/Favoriten|mp:fav/)
 })
 
 test('queue uses HA titles and artists and never renders objects', async () => {
@@ -455,4 +424,29 @@ test('offline speaker can retry after missing SofaBaton activity and never power
   m.entity(living).state='idle'
   openPlayer(host,living)
   assert.equal(calls.length,0)
+})
+
+test('Linked Music Assistant playback ends the wake even without a native Sonos queue', async () => {
+  const {host,m,living,calls}=switchedSpeaker()
+  const ma=living+'_2'
+  m.C.players[living].music={entity:ma}
+  m.S.entities[ma]={state:'idle',attributes:{media_title:'Test Radio',source:'Radio',supported_features:1}}
+  host.detail=['media',living]
+  openPlayer(host,living)
+  try {
+    assert.match(mediaView(host,living),/Warte auf Sonos/)
+    m.S.entities[ma].state='playing'
+    syncMedia(host)
+    assert.equal(m.S.speakerWake,null)
+    assert.doesNotMatch(mediaView(host,living),/Warte auf Sonos|ist offline/)
+    assert.match(mediaView(host,living),/Test Radio/)
+    await mediaAction(host,'play',living)
+    assert.deepEqual(calls.at(-1),['media_player','media_pause',{entity_id:ma}])
+    m.S.entities[ma].state='paused'
+    syncMedia(host)
+    assert.equal(m.state(living),'paused')
+    m.S.entities[living].state='playing'
+    assert.equal(m.playbackId(living),living)
+    assert.equal(calls.length,2)
+  } finally {clearTimeout(m.S.speakerWake?.timer)}
 })

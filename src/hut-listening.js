@@ -20,9 +20,9 @@ export const listeningProps = {
   radio:ear+waves,
   ansage:ear+'<g class="earHand" style="transform-box:view-box;transform-origin:94px 85px">'+
     arm('M94 85Q113 102 108 81')+'<path d="M108 85Q102 81 107 75Q114 77 112 83Z" fill="#60dbb8" stroke="#2f9e86" stroke-width="2"/></g>'+waves,
-  meldung:ear+arm('M94 85Q97 107 69 98')+'<circle cx="68" cy="98" r="5" fill="#379e88"/>',
-  buch:ear+'<g class="storyBook"><path d="M35 88Q46 85 60 92Q72 85 85 88V107Q72 104 60 110Q48 104 35 107Z" fill="#bd5367" stroke="#813850" stroke-width="2"/><path d="M37 89Q47 87 60 93Q73 87 83 89M60 93V107" stroke="#ffedc8" stroke-width="2" fill="none"/>'+arm('M25 86Q20 99 36 99M95 86Q100 99 84 99')+'</g>',
-  reklame:ear+arm('M24 84Q20 101 69 96M96 84Q100 104 50 98'),
+  meldung:ear+arm('M94 85Q97 107 76 99')+'<circle cx="76" cy="99" r="5" fill="#379e88"/>',
+  buch:ear+'<g transform="translate(0 15)"><g class="storyBook"><path d="M35 88Q46 85 60 92Q72 85 85 88V107Q72 104 60 110Q48 104 35 107Z" fill="#bd5367" stroke="#813850" stroke-width="2"/><path d="M37 89Q47 87 60 93Q73 87 83 89M60 93V107" stroke="#ffedc8" stroke-width="2" fill="none"/>'+arm('M25 86Q20 99 36 99M95 86Q100 99 84 99')+'</g></g>',
+  reklame:ear+arm('M24 86Q20 106 69 104M96 86Q100 109 50 106'),
 }
 export const listeningStyle = `
 @media(prefers-reduced-motion:no-preference){
@@ -58,8 +58,6 @@ export const listeningStyle = `
 .buch .body{animation:unwind 5s ease-in-out infinite}
 .buch .storyBook{animation:pageLift 5s ease-in-out infinite}
 .reklame .body{animation:impatient 3.6s ease-in-out infinite}
-.reklame .pupils{animation:rollEyes 3.6s ease-in-out infinite}
-:is(.meldung,.lauschen,.ansage) .pupils{animation:glance 4s ease-in-out infinite}
 .soundWave{animation:listenWave 1.8s infinite}
 @keyframes listenWave{0%,85%,100%{opacity:0;transform:scale(.8)}40%{opacity:.38;transform:translateX(1.6%) scale(1.04)}}
 @keyframes earTilt{30%,53%{transform:rotate(7deg)}80%{transform:rotate(-2deg)}}
@@ -70,6 +68,4 @@ export const listeningStyle = `
 @keyframes unwind{50%{transform:rotate(-4deg) scaleY(.953)}}
 @keyframes pageLift{50%{transform:translateY(-2%)}}
 @keyframes impatient{45%,70%{transform:rotate(-4deg)}}
-@keyframes glance{23%,61%{transform:translate(2.2%,-1.7%)}}
-@keyframes rollEyes{15%{transform:translateX(-2.5%)}32%,50%{transform:translateY(-3%)}66%{transform:translateX(2.5%)}}
 `

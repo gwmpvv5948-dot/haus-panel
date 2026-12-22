@@ -146,7 +146,7 @@ function vehicle(v, esc) {
  ${warning ? '<b class="fwarn">Reifendruck prüfen</b>' : ''}
  ${v.moving ? small(join([esc(state('gear')), has('speed') && fmt(v.num('speed')) + ' ' + esc(v.unit('speed') || 'km/h')])) : ''}
  ${v.c.opts.home_only && !v.home ? small('Öffnen nur zu Hause möglich') : ''}
- ${v.contacts.awake && ['locked', 'unlocked'].includes(state('doors')) ? `<div class="flock ${locked ? 'secured' : ''}" data-gesture="doors"><i>${icon(locked ? 'open' : 'lock')}</i>${locked ? 'Verriegelt · Öffnen ›' : 'Offen · Verriegeln ›'}</div>` : ''}
+ ${v.contacts.awake && ['locked', 'unlocked'].includes(state('doors')) ? `<div class="flock ${locked ? 'secured' : ''}" data-gesture="doors"><i>${icon(locked ? 'open' : 'lock')}</i>${locked ? 'Entriegeln ›' : 'Verriegeln ›'}</div>` : ''}
  <div class="factions">${holds.map((k) => `<button data-gesture="${k}">${icon('vehicle')}${k === 'frunk' ? 'Frunk' : 'Kofferraum'}</button>`).join('')}${has('blink') ? action('blink', icon('bulb') + 'Blinken') : ''}${has('horn') ? action('horn', icon('speaker') + 'Hupen') : ''}</div>
  ${line(small(holds.length ? holds.map((k) => (k === 'frunk' ? 'Frunk' : 'Kofferraum')).join('/') + ' · 1 s halten' : ''), small(join([has('odo') && fmt(v.distance('odo')) + ' km', has('software') && (update || sw.installed_version) ? action('software', update ? 'Update ' + esc(sw.latest_version) + ' ›' : 'SW ' + esc(sw.installed_version) + (state('software') === 'off' ? ' ✓' : '')) : esc(state('version'))])))}
  ${toggle(v, 'sentry', 'Wächter-Modus')}${v.windows && has('windows') ? action('windows', 'Fenster schließen', 'fmain') : ''}`

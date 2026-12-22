@@ -1,3 +1,4 @@
+import { routineEditor } from './routines.js'
 import { securityState } from './security.js'
 import { indoorAverage } from './screens/puls.js'
 import { stages, ventState } from './ventilation.js'
@@ -86,6 +87,7 @@ export function areasView(host) {
  <div class="ar-grid">${cards.map(card).join('')}</div>
  ${host.m.life && host.m.hut.life ? btn('detail:hutLife', icon('house',20) + 'Hüttchens Alltag · ' + esc(host.m.life.mood) + next, '', 'ar-menu') : ''}
  ${btn('hutOptions', icon('house',20) + 'Hüttchen · Puls-Figur' + next, '', 'ar-menu')}
+ ${routineEditor(host.m.C,'morning',true)}${routineEditor(host.m.C,'night',true)}
  ${host.narrow ? btn('menu', icon('menu', 20) + 'Home Assistant-Menü' + next, '', 'ar-menu') : ''}
  <footer>Hüttchen · v${esc(pkg.version)}</footer>${demo}</div></div>`
 }

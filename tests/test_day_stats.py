@@ -77,6 +77,16 @@ class StatsTest(unittest.TestCase):
             self.assertEqual(len(payload["structure"]), 6)
         self.assertIn("Seitenhieb", request({}, "Müde", {})[0]["instructions"])
 
+    def test_deadpan_voice_only_for_diary(self):
+        from diary_writer import cloud_request, request, thought_request
+        for rewrite in (False, True):
+            prompt = cloud_request({}, "Müde", {}, story_only=rewrite)["instructions"]
+            for cue in ("KiKA-Figur Bernd das Brot", "keine Brot- oder Backwitze", "Ich bin das Haus. Mist.", "höchstens einem"):
+                self.assertIn(cue, prompt)
+        for payload in request({}, "Müde", {}):
+            self.assertIn("gepflegte Langeweile", payload["instructions"])
+        self.assertNotIn("Bernd", thought_request({}, "Müde", {})["instructions"])
+
     def test_short_final_twist(self):
         from datetime import datetime
         from diary_writer import addressed, cloud_request, opening

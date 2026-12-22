@@ -1,5 +1,60 @@
-import { partyActive } from './home-status.js'
-import { icon } from './ui.js'
+import { btn, icon } from './ui.js'
+
+export const sharedRoutines = {
+  morning: {title:'Guten Morgen', script:'script.huettchen_guten_morgen', stamp:'input_datetime.huettchen_morgenroutine_abschluss'},
+  night: {title:'Gute Nacht', script:'script.huettchen_gute_nacht', stamp:'input_datetime.huettchen_abendroutine_abschluss'},
+}
+
+export function routineEditor(C, mode, menu=false) {
+  if (!C.routine?.shared || !C.routine.admin || C.child || !Object.hasOwn(sharedRoutines,mode)) return ''
+  const label=sharedRoutines[mode].title+' bearbeiten'
+  return btn('editRoutine:'+mode,icon('gear',21)+(menu?label+icon('next',18):''),label,menu?'ar-menu':'routine-edit')
+}
+
+export function editRoutine(host,mode) {
+  const {C,S}=host.m
+  if (!routineEditor(C,mode) || !host.hass.user?.is_admin || S.demo) return
+  host.close()
+  history.pushState(null,'','/config/script/edit/'+sharedRoutines[mode].script.slice(7))
+  window.dispatchEvent(new CustomEvent('location-changed'))
+}
+
+export function routineStatus(S,mode,zone,now=new Date()) {
+  const {script,stamp}=sharedRoutines[mode]
+  const time=S.entities[stamp]?.attributes?.timestamp
+  const state=S.entities[script]?.state
+  if (!Number.isFinite(time) || !['off','on'].includes(state) ||
+      ['unknown','unavailable'].includes(S.entities[stamp].state)) return 'missing'
+  if (windowKey(zone,mode,new Date(time*1000))===windowKey(zone,mode,now)) return 'done'
+  return state==='on' ? 'busy' : 'ready'
+}
+
+async function startScript(host,m,mode) {
+  const {S,C}=m
+  const status=()=>routineStatus(S,mode,C.routine.zone)
+  if (status()!=='ready') return
+  S.runningRoutine=true
+  S.routineResult=null
+  host.queue()
+  let text='Abschluss nicht bestätigt · Skript prüfen'
+  try {
+    // The script's own service waits for the sequence. Never replay device commands here.
+    await host.hass.callService('script',sharedRoutines[mode].script.slice(7),{})
+    for(let i=0;i<20 && host.isConnected && host.m===m && S.online && status()!=='done';i++)
+      await new Promise(resolve=>setTimeout(resolve,100))
+  } catch {
+    text='Skript nicht bestätigt · Ausführung prüfen'
+  } finally {
+    const ok=status()==='done'
+    S.runningRoutine=false
+    S.routineResult=ok?null:{mode,text}
+    if(host.m===m && host.isConnected){
+      host.toast(ok?sharedRoutines[mode].title+' abgeschlossen':text)
+      host.haptic(ok?'success':'warning')
+      host.queue()
+    }
+  }
+}
 
 // HAUS-OPS uses the 80 V stage for Low. Never substitute another fan.
 export function routineConfig(c, p, areas, zone, states = {}) {
@@ -12,6 +67,8 @@ export function routineConfig(c, p, areas, zone, states = {}) {
   }
   const lowButton = single('input_button', /_(80v?|low)$/)
   const voltage = single('number', /volt(age)?$/)
+  if (Object.values(sharedRoutines).some(({script,stamp})=>states[script] || states[stamp]))
+    return {shared:true,zone,admin:c.routineAdmin,lowButton,voltage,timer:p?.timer}
   if (!c.curated || !Array.isArray(p?.blinds)) return
   const ground = areas.filter((a) => /^(erdgeschoss|eg|ground_floor)$/i.test(a.floor_id))
   const lights = [
@@ -90,23 +147,33 @@ function mark(S, key, value) {
     localStorage.setItem('haus-panel:' + key, value)
   } catch {}
 }
+function routineAllowed(C, S, mode) {
+  if (!C.homeStatus) return true
+  const required = mode === 'morning' ? 'Schlafen' : 'Zuhause'
+  return S.entities?.[C.homeStatus]?.state === required
+}
+
 export function routineCard(C, S) {
   const cfg = C.routine
-  if (!cfg || partyActive(C, S)) return ''
+  if (!cfg || C.child) return ''
   const mode = period(cfg.zone)
-  if (!mode || marked(S, 'completed', windowKey(cfg.zone, mode))) return ''
+  if (!mode || !routineAllowed(C, S, mode)) return ''
+  const status=cfg.shared ? routineStatus(S,mode,cfg.zone) : null
+  if (cfg.shared ? status==='done' : marked(S,'completed',windowKey(cfg.zone,mode))) return ''
+  const running=S.runningRoutine || status==='busy'
+  const disabled=!!running || !S.online || status==='missing'
   const night = mode === 'night',
     title = night ? 'Gute Nacht' : 'Guten Morgen',
     symbol = night ? 'moon' : 'sun'
   const description = night
     ? 'EG &amp; Garten aus · Lüftung Low'
     : S.entities[C.sun]?.state === 'below_horizon'
-      ? 'Esstisch · Küchenschrank · Fado Esszimmer'
+      ? 'Esstisch · Küchenschrank · Fado Esszimmer · 100 %'
       : 'Licht und Lüftung unverändert'
   const result = S.routineResult?.mode === mode ? S.routineResult.text : ''
   return `<article class="glass notice routine" data-key="routine-${mode}">
- <div class="row"><i class="badge">${icon(symbol)}</i><div><b>${title}</b><small>Küche &amp; Terrasse · Rollos ${night ? 'schließen' : 'öffnen'}</small><small>${description}</small>${!night && cfg.radio ? '<small>RadioEins · Küche</small>' : ''}${C.homeStatus ? '<small>Home-Status → ' + (night ? 'Schlafen' : 'Zuhause') + '</small>' : ''}</div></div>
- <div class="slide" data-slide="routine-${mode}" role="slider" tabindex="0" aria-label="${title} starten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="${!!S.runningRoutine || !S.online}"><span>${S.runningRoutine ? 'Wird ausgeführt …' : 'Zum Starten schieben ›'}</span><i>${icon(symbol)}</i></div>
+ <div class="row"><i class="badge">${icon(symbol)}</i><div><b>${title}</b>${cfg.shared ? '<small>'+(status==='missing'?'HA-Skript oder Abschlusszeit nicht verfügbar':'Routine in Home Assistant')+'</small>' : `<small>Küche &amp; Terrasse · Rollos ${night ? 'schließen' : 'öffnen'}</small><small>${description}</small>${!night && cfg.radio ? '<small>RadioEins · Küche</small>' : ''}${C.homeStatus ? '<small>Home-Status → ' + (night ? 'Schlafen' : 'Zuhause') + '</small>' : ''}`}</div>${routineEditor(C,mode)}</div>
+ <div class="slide" data-slide="routine-${mode}" role="slider" tabindex="0" aria-label="${title} starten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="${disabled}"><span>${running ? 'Wird ausgeführt …' : 'Zum Starten schieben ›'}</span><i>${icon(symbol)}</i></div>
  ${result ? '<small role="status">' + result + '</small>' : ''}</article>`
 }
 
@@ -143,8 +210,8 @@ export function steps(m, mode) {
         add(
           id,
           'turn_on',
-          { brightness_pct: 30 },
-          () => state(id) === 'on' && Math.abs(attr(id).brightness - 76.5) < 3,
+          { brightness_pct: 100 },
+          () => state(id) === 'on' && Math.abs(attr(id).brightness - 255) < 3,
         )
       else add(id, 'turn_on', {}, () => state(id) === 'on')
     }
@@ -174,7 +241,7 @@ export async function runRoutine(host, mode) {
     { S, C, state, missing } = m,
     cfg = C.routine
   if (
-    !cfg ||
+    !cfg || C.child || !routineAllowed(C, S, mode) ||
     S.settingMode ||
     S.runningRoutine ||
     S.demo ||
@@ -183,6 +250,7 @@ export async function runRoutine(host, mode) {
     mode !== period(cfg.zone)
   )
     return
+  if (cfg.shared) return startScript(host,m,mode)
   const key = windowKey(cfg.zone, mode)
   if (marked(S, 'completed', key)) return
   S.runningRoutine = true

@@ -64,11 +64,38 @@ test('Hüttchen: selected players, alarm panel and first five night minutes', ()
   m.hut.players = [speaker]
   m.S.entities[speaker].state = 'paused'
   assert.equal(scene(), '')
-  assert.equal(scene(at(22, 30)), 'wegnicken')
-  assert.equal(scene(at(22, 34)), 'wegnicken')
+  assert.match(hutCore(m,0,'',at(22,30)),/seite/)
+  assert.equal(scene(at(22, 30)), '')
+  assert.equal(scene(at(22, 34)), '')
   assert.equal(scene(at(22, 35)), '')
   m.S.entities[water].state = 'on'
   assert.equal(scene(), '')
   m.S.entities[panel].state = 'triggered'
   assert.equal(scene(), 'sirene')
+})
+
+test('Home sleep lasts past the schedule, with alerts and morning routine',()=>{
+  const m=fixture()
+  const id=m.C.homeStatus='input_select.home_status'
+  const mode=m.S.entities[id]={state:'Schlafen'}
+  m.life={activity:'tanzen'}
+  m.hut.life=true
+  assert.equal(hutState(m,0,at(9)).mood,'nacht')
+  assert.equal(hutState(m,1,at(9)).mood,'hinweis')
+  assert.match(hutCore(m,1,'',at(9)),/data-night-notice/)
+  m.ambience={critical:true}
+  assert.equal(hutState(m,1,at(9)).mood,'hinweis')
+  m.S.entities[water].state='on'
+  assert.equal(hutState(m,1,at(9)).mood,'alarm')
+  m.S.entities[water].state='off'
+  m.ambience.critical=false
+  assert.equal(hutState(m,0,at(10)).mood,'nacht')
+  mode.state='Zuhause'
+  assert.equal(hutState(m,0,at(10)).mood,'fein')
+  m.life.activity='traeumen'
+  mode.last_changed=at(5,15).toISOString()
+  assert.equal(hutState(m,0,at(5,16)).mood,'fein')
+  assert.equal(hutState(m,0,at(23)).mood,'nacht')
+  mode.state='unavailable'
+  assert.equal(hutState(m,0,at(5,16)).mood,'nacht')
 })

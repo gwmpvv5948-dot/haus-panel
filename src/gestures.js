@@ -7,6 +7,7 @@ export function bindGestures(root, host, signal) {
   function cancel() {
     clearTimeout(hold)
     if (!g) return
+    clearTimeout(g.volumeTimer)
     g.el.classList.remove('gripped')
     if (g.slide) {
       g.el.style?.removeProperty('--drag')
@@ -60,7 +61,8 @@ export function bindGestures(root, host, signal) {
       start: id ? host.m.level(id) : 0,
     }
     host.dragging = true
-    g.directSlider = tile?.matches(':is(.light,.cover)[role="slider"]')
+    g.liveVolume = tile?.matches('.sonos-volume[role="slider"]')
+    g.directSlider = g.liveVolume || tile?.matches(':is(.light,.cover)[role="slider"]')
     if (room && !tile) return
     if (!tile || g.directSlider) {
       el.setPointerCapture(e.pointerId)
@@ -97,11 +99,24 @@ export function bindGestures(root, host, signal) {
       const step = host.m.kind(g.id) === 'cover' ? 5 : 1
       const n = (g.n = host.m.clamp(
         Math.round((g.start - (dy * 100) / g.el.offsetHeight) / step) * step,
+        0, g.liveVolume ? +g.el.ariaValueMax : 100,
       ))
       g.el.ariaValueNow = String(n)
       g.el.ariaValueText = host.m.formatLevel(g.id, n)
       g.el.querySelector('strong').textContent = g.el.ariaValueText
       g.el.style.setProperty('--level', n / 100)
+      if (g.liveVolume) {
+        const gesture = g
+        clearTimeout(g.volumeTimer)
+        const flush = () => {
+          if (g !== gesture || !g.el.isConnected || host.m.missing(g.id) || !host.m.S.online) return
+          g.lastVolumeTime = performance.now()
+          host.changeLevel(g.id, g.start, n)
+        }
+        const wait = 150 - (performance.now() - (g.lastVolumeTime ?? -Infinity))
+        if (wait <= 0) flush()
+        else g.volumeTimer = setTimeout(flush, wait)
+      }
     } else if (g.dial) {
       const b = g.el.getBoundingClientRect()
       const x = e.clientX - b.left - b.width / 2,
@@ -125,7 +140,7 @@ export function bindGestures(root, host, signal) {
   })
   listen('pointerup', (e) => {
     if (!g || g.pointer !== e.pointerId) return
-    const { slide, tile, wheel, mode, id, n, start, f, x, y, time, habit } = g
+    const { slide, tile, wheel, mode, id, n, start, liveVolume, f, x, y, time, habit } = g
     cancel()
     if (habit) {
       if (x - e.clientX > 120 && x - e.clientX > Math.abs(y - e.clientY) * 1.3) {
@@ -158,7 +173,7 @@ export function bindGestures(root, host, signal) {
     }
     if (slide && f >= 0.85 && slide.isConnected && slide.ariaDisabled!=='true' &&
       e.clientX-x >= (slide.clientWidth-48)*.85 && Math.abs(e.clientY-y)<55) host.secure(slide.dataset.slide)
-    else if (n != null && n !== start && !host.m.missing(id)) host.changeLevel(id, start, n)
+    else if (n != null && (liveVolume || n !== start) && !host.m.missing(id)) host.changeLevel(id, start, n)
     else if (wheel) host.wheel(wheel, e)
     else if (tile && !mode && e.timeStamp - time < 250 && Math.hypot(e.clientX - x, e.clientY - y) < 8)
       host.tap(id)

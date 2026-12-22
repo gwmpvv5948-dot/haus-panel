@@ -1,8 +1,11 @@
+import { lyricsView } from './live-lyrics.js'
+import { partyView } from './music-party.js'
 import { defaultLikedPlayback } from './music-account.js'
 import { albumTitle, albumYear } from './album-year.js'
 import { artistLinks } from './music-artist.js'
 import { playerHeart } from './music-save.js'
-import { arrows, queueArt, swipeRow } from './queue-order.js'
+import { playlistView } from './queue-playlist.js'
+import { clearQueueButton, queueGrip, queueArt, swipeRow } from './queue-order.js'
 import { beats, queueModePlayer } from './player-queue.js'
 import { flipCover } from './album-flip.js'
 import { libraryView } from './music-library.js'
@@ -220,7 +223,7 @@ export function mediaView(host, id) {
   const status = playing ? 'Spielt' : m.state(id) === 'paused' ? 'Pausiert' : 'Bereit'
   const source = a.source || (/^spotify/i.test(a.media_content_id) ? 'Spotify' : sonos ? 'Sonos' : '')
   const header =
-    tab === 'library' ? 'Meine Musik' : tab === 'mix'
+    tab === 'saveQueue' ? 'Spotify-Playlist' : tab === 'lyrics' ? 'Live-Lyrics' : tab === 'karaoke' ? 'Karaoke' : tab === 'party' ? 'Party' : tab === 'library' ? 'Meine Musik' : tab === 'mix'
       ? 'Lautsprecher'
       : tab === 'queue'
         ? 'Warteschlange'
@@ -252,10 +255,8 @@ export function mediaView(host, id) {
       ? Number(a.queue_position) - 1
       : queue.findIndex((item) => queueTrack(item).title === a.media_title)
   const isSonos = sonos || C.radioGroup?.includes(id)
-  const fav = C.child ? [] : favorites(m, id).filter(
-    (t) =>
-      (isSonos && (t.source || t.media_content_type === 'favorite_item_id')) ||
-      (t.source ? f & 2048 : f & 512),
+  const fav = C.child || isSonos ? [] : favorites(m, id).filter(
+    t => t.source ? f & 2048 : f & 512,
   )
   S.mpFav = fav
   const tiles = fav.length
@@ -281,15 +282,7 @@ export function mediaView(host, id) {
             })
             .join('') +
           '</div>')
-    : isSonos && !C.child
-      ? '<h3>Favoriten</h3>' +
-        btn(
-          'mp:reloadFavorites',
-          S.loadingFav === id ? 'Wird geladen …' : 'Keine Favoriten geladen · Erneut versuchen',
-          '',
-          'chip',
-        )
-      : ''
+    : ''
   const old = esc(S.mpLast?.[id] || a.media_title || '')
   let body = ''
   if (offline && S.online && needsPower(m,id) && tab !== 'mix') {
@@ -300,6 +293,9 @@ export function mediaView(host, id) {
       (starting ? '' : btn('mp:wake','Einschalten','','ml-open'))
   } else if (offline && tab !== 'mix')
     body = `<p class="mp-error">Lautsprecher nicht erreichbar${since}</p><div style="filter:grayscale(1)">${art}<b>${old}</b></div>`
+  else if (tab === 'lyrics' || tab === 'karaoke') body = lyricsView(m,id,play)
+  else if (tab === 'party' && host.hass.user?.is_admin) body = partyView(m,id)
+  else if (tab === 'saveQueue') body = playlistView(m)
   else if (tab === 'library') body = libraryView(m)
   else if (tab === 'mix') body = mixer(m, id, x)
   else if (tab === 'queue') {
@@ -307,13 +303,13 @@ export function mediaView(host, id) {
     const rows = queue.slice(current + 1)
     if (now) rows.unshift(now)
     const upcoming = queue.slice(current+1)
-    body = rows.map((item, i) => {
+    body = (queue.length ? clearQueueButton(m,upcoming.length>0) : '') + rows.map((item, i) => {
         const track = queueTrack(item)
         const active = now && i === 0
         const index = i - (now ? 1 : 0)
         const controls = active ? playing ? beats : icon('pause', 17) :
-          arrows(m, upcoming, index, esc(track.title), current+1)
-        const html = `<div class="mp-song" ${active ? 'aria-current="true"' : ''}>${queueArt(m,item,active && (a.entity_picture_local || a.entity_picture))}<div class="q-title"><b>${esc(track.title)}</b>${track.artist ? '<small>' + artistText(track.artist,item.artists) + '</small>' : ''}</div>${controls}</div>`
+          queueGrip(m, upcoming, index, esc(track.title))
+        const html = `<div class="mp-song" data-similar="${active && !S.mpQueueMA ? 'player' : 'queue:'+(active?0:current+1+index)}" ${active ? 'aria-current="true"' : ''}>${queueArt(m,item,active && (a.entity_picture_local || a.entity_picture))}<div class="q-title"><b>${esc(track.title)}</b>${track.artist ? '<small>' + artistText(track.artist,item.artists) + '</small>' : ''}</div>${controls}</div>`
         return active ? html : swipeRow(m,item,current+1+index,esc(track.title),html)
       }).join('') + (S.mpQueueMore ? btn('mp:moreQueue', 'Mehr laden', '', 'chip') : '')
   }
@@ -345,7 +341,7 @@ export function mediaView(host, id) {
       const albumLabel = albumTitle(album) || a.media_album_name || ''
       body =
         flipCover(m,id,art) +
-        `<div class="mp-track">${playerHeart(m,id,a)}${playing ? beats : ''}${scrollText('h2', title)}${scrollText('small', [artistText(a.media_artist,artists),esc(albumLabel)].filter(Boolean).join(' · '),esc([a.media_artist,albumLabel].join(' · ')))}</div>` +
+        `<div class="mp-track">${playerHeart(m,id,a)}${C.personalMusic && !C.child && !S.demo && C.players[id]?.music && a.media_artist && a.media_title ? btn('mp:similar',icon('spark',22),'Ähnliche Songs','mp-similar'):''}${playing ? beats : ''}${scrollText('h2', title)}${scrollText('small', [artistText(a.media_artist,artists),esc(albumLabel)].filter(Boolean).join(' · '),esc([a.media_artist,albumLabel].join(' · ')))}</div>` +
         (a.media_duration > 0
           ? `<div class="mp-seek"><input type="range" data-mp="seek" style="--pos:${(p / a.media_duration) * 100}%" aria-label="Position" max="${+a.media_duration}" value="${p}" ${f & 2 ? '' : 'disabled'}><small>${time(p)}</small><small>-${time(Math.floor(a.media_duration - p))}</small></div>`
           : '') +
@@ -371,7 +367,11 @@ export function mediaView(host, id) {
     const next = queue[current + 1]
     body += `<div class="mp-foot">${next ? btn('mp:queue', 'Als Nächstes: ' + esc(queueTrack(next).title)) : queue.length || (music && C.players?.[id]?.music) ? btn('mp:queue', 'Warteschlange') : ''}${C.child ? '' : btn('mp:mix', icon('speaker', 16) + (ids.length > 1 ? name.replaceAll(' + ', ' · ') + ' ›' : '+ Räume'))}${timer && (!next || remaining) ? btn('mp:sleep', icon('moon', 15) + (remaining ? 'Aus in ' + remaining + ' min' : 'Timer')) : ''}</div>`
   }
-  if (!tab && !offline && C.players?.[id]?.music)
-    body = btn('ml:open', icon('music', 18) + ' Meine Musik · Suche  ›', 'Meine Musik öffnen', 'ml-open') + body
+  if (!tab && !offline && C.players?.[id]?.music) {
+    const extra = !C.child && !S.demo
+    const lyrics = extra && a.media_title ? btn('mp:lyrics',icon('mic',17)+' Lyrics','Live-Lyrics','ml-open') : ''
+    const party = extra && host.hass.user?.is_admin ? btn('mp:party',icon('confetti',17)+' Party','Party','ml-open') : ''
+    body = '<div class="mp-apps">'+btn('ml:open', icon('music', 17) + (lyrics || party ? ' Meine Musik' : ' Meine Musik · Suche  ›'), 'Meine Musik öffnen', 'ml-open') + lyrics + party + '</div>' + body
+  }
   return `<section class="mp ${kind} ${tab || ''} ${x.sampled ? 'sampled' : ''} ${art ? '' : 'text-only'}" style="${style}"><header>${tab ? btn('mp:back', '‹', 'Zurück', 'glass') : ''}<div><h2 id="heading">${header}</h2><small>${sub}</small></div>${btn('close', icon('close'), 'Schließen', 'glass')}</header><div class="mp-body" data-key="${tab || kind}">${body}</div><div class="mp-alert" role="status"></div></section>`
 }

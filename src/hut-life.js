@@ -1,3 +1,4 @@
+import { houseSleep } from './hut-sleep.js'
 import { temper } from './hut-temper.js'
 const activities = {
   pfeifen: 'Pfeift ein Lied', kraftsport: 'Macht Sport', tanzen: 'Tanzt',
@@ -70,8 +71,10 @@ export async function syncLife(host, action = {}) {
 }
 
 export function lifeSheet(m) {
-  const l = m.life
-  if (!l) return ''
+  if (!m.life) return ''
+  const sleep = houseSleep(m)
+  const l = sleep ? {...m.life, activity:'traeumen'} :
+    sleep===false && m.life.activity==='traeumen' ? {...m.life, activity:'ruhen'} : m.life
   const feeling = temper(m)
   const scene = ['pfeifen', 'kraftsport', 'tanzen', 'traeumen'].includes(l.activity) ? l.activity : ''
   return `<div class="ar"><header><h2 id="heading">Hüttchens Alltag</h2>

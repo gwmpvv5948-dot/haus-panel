@@ -98,6 +98,7 @@ nav .selected{background:#ffffff35;opacity:1}
 .ops:nth-of-type(n+3){backdrop-filter:none;-webkit-backdrop-filter:none}
 
 .routine .row{justify-content:flex-start}
+.routine .routine-edit{margin-left:auto;display:grid;place-items:center;flex:0 0 44px;height:44px;background:#ffffff16;border-radius:50%;color:inherit}
 .routine small{margin-top:3px}
 .routine .badge,.routine .slide i{color:#ffe7ab;background:#ffffff24}
 .routine .slide i{background:#58439b}
@@ -219,7 +220,7 @@ nav .selected{background:#ffffff35;opacity:1}
 @container (min-width:510px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (min-width:695px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tile{height:clamp(130px,18vh,162px);flex-direction:column;position:relative;align-items:flex-start;justify-content:flex-end;isolation:isolate;overflow:hidden;border-radius:28px;gap:2px;padding:15px;touch-action:pan-y;text-shadow:0 1px 5px #0003}
-.tile:is(.light,.cover)[role=slider],.wheel{touch-action:none}
+.tile:is(.light,.cover,.sonos-volume)[role=slider],.wheel{touch-action:none}
 .tile.cover strong{font-size:clamp(16px,5.4cqw,22px)}
 .tile span{font-size:14px;opacity:.87}
 .tile>svg:not(.arc),.dot{position:absolute;top:16px;left:16px}
@@ -234,7 +235,38 @@ nav .selected{background:#ffffff35;opacity:1}
 .contact{color:#ffe7bd;font-size:14px}
 footer{justify-content:space-between;gap:2px;font-size:12px;text-align:center}
 footer button{padding:8px}
-.energy{gap:12px}
+/* Keep the iPhone scroll range independent of live values and SVG intrinsic sizing. */
+.energy{gap:12px;overflow-anchor:none;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+.energy>header>div{flex:1}
+.energy>header>div small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.energy .day{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 50px 36px}
+.energy .day>svg{width:100%;height:36px}
+.energy .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.energy .metrics strong{font-size:clamp(18px,5.5vw,24px)}
+.energy .metrics small{font-size:clamp(10px,2.85vw,12px)}
+.energy .day>small{grid-row:2/4;align-self:center;text-align:center}
+.energy .flow{overflow:clip}
+.energy .node{white-space:nowrap}
+.energy .pv-card{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto 32px 18px 88px 20px 19px 19px}
+.energy .pv-card>svg{height:83px}
+.energy .pv-card>.pv-missing{grid-row:6/10;align-self:center;text-align:center}
+.energy .pv-card>small{align-self:center}
+.energy:has([data-forecast]) .tip{height:56px;flex-wrap:nowrap;padding:6px 12px}
+.energy:has([data-forecast]) .tip b{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.energy [data-forecast]{min-width:0;contain:layout style}
+.energy .pv-card{backdrop-filter:none;-webkit-backdrop-filter:none}
+.pv-card{padding:16px 12px;display:grid;gap:7px;min-width:0;font-variant-numeric:tabular-nums}
+.pv-card header,.pv-axis{display:flex;align-items:center;justify-content:space-between}
+.pv-card header{font-size:16px}
+.pv-card strong{font-size:26px;color:var(--light)}
+.pv-card svg{width:100%;fill:var(--light);margin-top:5px;border-bottom:1px solid #fff3}
+.pv-axis{font-size:11px;opacity:.72;margin-bottom:5px}
+.pv-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid #fff2;padding:4px 0 14px;margin-bottom:7px}
+.pv-week button{flex-direction:column;border-radius:12px;padding:8px 0;font-size:clamp(10px,2.9vw,12px);letter-spacing:-.3px}
+.pv-week b{font-size:12px}
+.pv-week button[aria-pressed=true]{color:var(--light);background:#ffcf6520;box-shadow:inset 0 0 0 1px #ffcf6566}
+.pv-week span{display:flex;align-items:flex-end;width:42%;height:68px;border-radius:6px;background:#ffffff0d}
+.pv-week i{width:100%;border-radius:6px;background:linear-gradient(#ffe69b,#ff994c)}
 .flow{position:relative;height:clamp(306px,45vh,420px)}
 .flow>svg{position:absolute;width:100%;height:100%;fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:1 12}
 .flow path{animation:flow linear infinite}
@@ -316,7 +348,7 @@ dialog .undo{position:sticky;bottom:0;left:0;transform:none;width:100%}
 
 /* Keep the native overlay indicator outside the visible edge on touch screens. */
 @media (pointer:coarse), (hover:none){
-  .page:not(.stack){
+  .page:not(.stack,.energy){
     width:min(calc(100% + 12px),452px);margin-right:-12px;
     padding-right:28px;clip-path:inset(0 12px 0 0)
   }
@@ -326,7 +358,7 @@ dialog .undo{position:sticky;bottom:0;left:0;transform:none;width:100%}
   .scenes aside{clip-path:inset(0 10px 0 0)}
 }
 @media (max-width:375px) and (pointer:coarse),(max-width:375px) and (hover:none){
-  .page:not(.stack){padding-right:23px}
+  .page:not(.stack,.energy){padding-right:23px}
 }
 
 .tile.cover>svg{color:#fff;background:#11254285;padding:4px;width:34px;height:34px;top:10px;left:11px;border-radius:10px}

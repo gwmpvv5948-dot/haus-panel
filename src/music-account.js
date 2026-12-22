@@ -77,6 +77,7 @@ export async function personalItems(account, uri, refresh = false) {
     ...(refresh && type === 'playlist' ? {force_refresh:true,strict_provider_instance:true} : {})})
   return rows.map(t => ({
     name:t.name, uri:t.uri, media_type:t.media_type, artists:t.artists,
+    ...(t.added_at ? {added_at:t.added_at} : {}),
     image:t.metadata?.images?.find(i => i.type === 'thumb')?.path,
   }))
 }

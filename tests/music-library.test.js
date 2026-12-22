@@ -282,3 +282,29 @@ test('automatic queue paging appends to current items without duplicate requests
   assert.deepEqual(S.mpQueue.map(t=>t.name),['Jetzt','A','B'])
   assert.equal(S.mpQueueMore,false)
 })
+
+test('list search finds later liked tracks and keeps original play index',async()=>{
+  const {host,calls}=mock()
+  const {filterMusic}=await import('../src/music-library.js')
+  const {S,C}=host.m
+  C.likedPlaylist='spotify://playlist/liked'
+  const songs=Array.from({length:152},(_,i)=>({media_type:'track',uri:'spotify://track/'+i,name:'Song '+i,artists:[{name:i===151?'Björk':'Other'}]}))
+  S.mpTab='library'
+  S.library={id,category:'liked',items:songs.slice(0,120),songs,more:true,filterOpen:true}
+  filterMusic(host,'bjork 151')
+  const html=libraryView(host.m)
+  assert.match(html,/ml:play:151/)
+  assert.doesNotMatch(html,/Song 11/)
+  await libraryAction(host,'play','151')
+  assert.equal(calls[0][2].start_item,songs[151].uri)
+})
+test('album and playlist filter retain cover and browse index',()=>{
+  const {host}=mock()
+  for (const category of ['album','playlist']){
+    host.m.S.library={category,id,filterOpen:true,filter:'licht',items:['Tag','Mondlicht'].map(name=>({name,media_type:category,uri:name}))}
+    const html=libraryView(host.m)
+    assert.match(html,/ml:browse:1/)
+    assert.doesNotMatch(html,/ml:browse:0/)
+    assert.match(html,/ml-grid/)
+  }
+})

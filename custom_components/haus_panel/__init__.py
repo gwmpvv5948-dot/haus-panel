@@ -52,6 +52,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ])
         # Register the icon even when a different dashboard opens first.
         frontend.add_extra_js_url(hass, "/haus_panel_files/huettchen-icon.js?v=1")
+        from .party_catalog import register
+        register(hass)
         data["registered"] = True
 
     version = (await async_get_integration(hass, DOMAIN)).version

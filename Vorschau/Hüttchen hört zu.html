@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hüttchen hört zu</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#faf8ff;background:radial-gradient(ellipse at 60% 38%,#2c2342,transparent 58%),#100e1b;min-height:100svh;display:grid;place-items:center;font:15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{width:min(100vw,414px);text-align:center;padding:24px 18px max(24px,env(safe-area-inset-bottom))}
+header{font-weight:680;letter-spacing:2.4px;font-size:11px;color:#7ce6cb;display:flex;align-items:center;justify-content:center;gap:8px}
+header i{background:currentColor;width:3px;height:7px;border-radius:4px;box-shadow:-5px 0,5px 0}header i:nth-child(2){height:18px;margin-right:10px;box-shadow:-10px 0}
+h1{font-size:clamp(26px,7vw,32px);letter-spacing:-1px;margin:10px 0 22px}
+.orb{position:relative;margin:auto;width:min(87vw,43svh,332px);aspect-ratio:1;border:1px solid #a2fae15c;border-radius:50%;background:radial-gradient(ellipse at 40% 15%,#ffffff15,transparent 65%),linear-gradient(150deg,#ffffff06,#11102299);box-shadow:inset 0 1px 3px #ffffff22,0 20px 70px #08071050;display:grid;place-items:center}
+svg{width:93%;overflow:visible}.subdued,.hut-solar{display:none}
+.body{transform-origin:60px 106px;animation:tilt 3.6s ease-in-out infinite}
+@keyframes tilt{0%,100%{transform:none}30%,65%{transform:rotate(3deg)}}
+.eyes{transform-origin:60px 74px;animation:blink 3.6s infinite}
+@keyframes blink{0%,82%,88%,100%{transform:none}85%{transform:scaleY(.06)}}
+.pupils{animation:follow 3.6s ease-in-out infinite}
+@keyframes follow{0%,100%{transform:none}14%,41%{transform:translate(4px,-1px)}54%,75%{transform:translate(2px,1px)}}
+.brows path,.brows,.mouth,.eyes,.extra{transition:opacity .1s,transform .25s}
+.brows path{transform-box:fill-box;transform-origin:center}
+.mouth path{transform-origin:60px 94px;animation:curl 3.6s ease-in-out infinite}
+.mouth .mr{animation-direction:reverse}
+@keyframes curl{0%,100%{transform:none}28%,56%{transform:rotate(-12deg)}75%{transform:rotate(5deg)}}
+.extra{opacity:0}
+.think .body{animation-name:ponder}
+@keyframes ponder{0%,100%{transform:none}25%,72%{transform:rotate(-5deg)}}
+.think .pupils{animation-name:consider}
+@keyframes consider{0%,100%{transform:none}15%,41%{transform:translate(-3px,-3px)}51%,78%{transform:translate(2px,-4px)}}
+.think .brows path:first-child,.doubt .brows path:first-child{transform:translateY(-4px) rotate(-13deg)}
+.think .mouth{transform:translate(-2px,-1px) scaleX(.78);transform-origin:60px 94px}
+.think .ml{animation-name:press}
+@keyframes press{0%,100%{transform:none}20%,55%{transform:rotate(-26deg)}70%{transform:rotate(8deg)}}
+:is(.shock,.laugh,.doubt,.love) .mouth,:is(.laugh,.love) .eyes,.laugh .brows{opacity:0}
+.shock .surprise,.laugh .grin,.doubt .skeptic,.love .hearts{opacity:1}
+.shock .body{animation-name:startle}
+@keyframes startle{0%,100%{transform:none}6%{transform:translateY(-6px) scale(.96,1.05)}12%{transform:scale(1.04,.96)}19%,60%{transform:translateY(-2px)}}
+.shock .eyes{animation:none;transform:scale(1.1)}
+.shock .pupils{transform-origin:60px 74px;animation:freeze 3.6s both}
+@keyframes freeze{0%,100%{transform:none}9%,55%{transform:translate(1px,-1px)}}
+.shock .pupils circle{transform-box:fill-box;transform-origin:center;transform:scale(.7)}
+.shock .brows{transform:translateY(-6px)}
+.surprise ellipse{transform-origin:60px 94px}
+.shock .surprise ellipse{animation:gasp 3.6s both}
+@keyframes gasp{0%,100%{transform:scale(.5)}9%,39%{transform:scale(1.16)}72%{transform:scale(.85)}}
+.shock .rays{animation:flash 1.4s both;transform-origin:60px 60px}
+@keyframes flash{0%{opacity:0;transform:scale(.7)}15%,63%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
+.laugh .body{animation:chuckle 1.2s ease-in-out infinite}
+@keyframes chuckle{0%,100%{transform:none}17%,48%{transform:translateY(-4px) rotate(-2deg)}31%,63%{transform:scale(1.04,.94) rotate(2deg)}}
+.laugh .smile{transform-origin:60px 88px;animation:ha .6s ease-in-out infinite}
+@keyframes ha{50%{transform:scale(1.08,.65)}}
+.doubt .body{animation-name:ponder}
+.doubt .brows path+path{transform:translateY(3px) rotate(15deg)}
+.doubt .pupils{animation:side 3.6s infinite}
+@keyframes side{0%,100%{transform:none}14%,58%{transform:translate(-4px,1px)}66%,82%{transform:translate(3px,1px)}}
+.doubt .skeptic{transform-origin:60px 92px;animation:skew 3.6s infinite}
+@keyframes skew{45%,70%{transform:translateX(3px) rotate(-10deg)}}
+.love .body{animation:sway 1.8s ease-in-out infinite}
+@keyframes sway{25%{transform:rotate(4deg)}75%{transform:rotate(-4deg)}}
+.love .hearts path{transform-box:fill-box;transform-origin:center;animation:beat 1.2s infinite}
+@keyframes beat{0%,40%,100%{transform:none}10%,26%{transform:scale(1.16)}18%{transform:scale(.98)}}
+.listeningEar{animation:ear 2.4s ease-in-out infinite}
+@keyframes ear{0%,55%,100%{transform:none}17%{transform:rotate(6deg) scale(1.08)}29%{transform:rotate(-5deg)}39%{transform:rotate(2deg)}}
+.soundWave{animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.15}45%{opacity:.9;transform:translateX(2px)}}
+.chatter{transform-box:fill-box;transform-origin:center;animation:word 3.2s ease-in-out infinite both}
+.rightWord{animation-name:reply}
+@keyframes word{0%,14%{opacity:0;transform:translate(-66px,-67px) rotate(-10deg)}26%{opacity:1}46%{transform:translate(-25px,-58px) rotate(9deg)}65%{opacity:1;transform:translate(6px,-38px) scale(.93)}80%,100%{opacity:0;transform:translate(0,0) scale(.16)}}
+@keyframes reply{0%,21%{opacity:0;transform:translate(25px,-42px) rotate(9deg)}34%{opacity:1}53%{transform:translate(17px,-28px) rotate(-12deg)}65%{opacity:1;transform:translate(9px,-13px) scale(.75)}79%,100%{opacity:0;transform:translate(0,0) scale(.16)}}
+h2{font-size:20px;margin:22px 0 4px;letter-spacing:-.4px}p{margin:0 auto 21px;color:#bcb6d0;line-height:1.45;font-size:14px;max-width:310px;min-height:42px}
+button{color:inherit;background:none;border:0;font:inherit;min-height:44px;cursor:pointer;border-radius:24px;touch-action:manipulation}
+nav{display:flex;padding:4px;background:#ffffff0b;border:1px solid #ffffff17;border-radius:27px}
+nav button{flex:1;font-size:13px;font-weight:600;color:#c5bfd7;padding:0 3px}
+nav button[aria-pressed=true]{color:#102d29;background:#7de6cc}
+#play{display:flex;align-items:center;justify-content:center;gap:10px;margin:13px auto 0;color:#e5e0f6;font-weight:550;font-size:14px}
+#play i{width:12px;height:14px;border:solid currentColor;border-width:0 4px}
+#play.stop i{width:0;border:solid transparent;border-width:8px 0 8px 12px;border-left-color:currentColor}
+nav{display:grid;grid-template-columns:repeat(3,1fr);border-radius:24px;gap:3px}
+nav button{min-height:44px;font-size:clamp(11px,3.3vw,14px)}
+main{padding-top:16px;padding-bottom:12px}.orb{width:min(83vw,39svh,322px)}
+h1{margin-bottom:14px}h2{margin-top:16px}p{margin-bottom:14px}
+#play{margin-top:6px}.paused *{animation-play-state:paused!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main><header><i></i><i></i>HÜTTCHEN · PULS</header><h1>Hüttchen hört zu</h1>
+<div class="orb"><svg class="fein lauschen" viewBox="-10 -10 140 140" role="img" fill="#24203A" stroke-linecap="round" stroke-linejoin="round">
+ <defs><linearGradient id="body-fein" x2="0" y2="1"><stop stop-color="#66E4C2"/><stop offset=".72" stop-color="#5ED3B4"/><stop offset="1" stop-color="#49A58C"/></linearGradient></defs>
+
+
+ <g data-plane="sq"><ellipse cx="60" cy="112" rx="40" ry="4" fill="#060510" opacity=".24"/>
+ <g class="outer "><g class="body">
+ <rect x="76" y="24" width="12" height="24" rx="3" fill="#2F9E86"/>
+ <g fill="#387F6C"><ellipse cx="45" cy="108" rx="9" ry="5"/><ellipse cx="75" cy="108" rx="9" ry="5"/></g>
+ <path d="M24 58H96V98Q96 106 88 106H32Q24 106 24 98Z" fill="url(#body-fein)"/>
+ <g class="roof"><path d="M14 60L60 22L106 60" fill="#2F9E86" stroke="#2F9E86" stroke-width="13"/>
+ <g class="roof-tiles" opacity=".42" fill="none"><g style="transform-box:view-box;transform-origin:0 0" transform="matrix(1 0 0 1 60 47)">
+    <g class="curl-row" style="transform-box:view-box;transform-origin:0 0"><g style="transform-box:view-box;transform-origin:0 0" transform="translate(-27 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-right,none)">
+        <g class="wind-lock" style="--lag:-321ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g><g style="transform-box:view-box;transform-origin:0 0" transform="translate(-9 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-left,none)">
+        <g class="wind-lock" style="--lag:-404ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g><g style="transform-box:view-box;transform-origin:0 0" transform="translate(9 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-right,none)">
+        <g class="wind-lock" style="--lag:-487ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g><g style="transform-box:view-box;transform-origin:0 0" transform="translate(27 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-left,none)">
+        <g class="wind-lock" style="--lag:-570ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g></g>
+  </g><g style="transform-box:view-box;transform-origin:0 0" transform="matrix(1 0 0 1 60 39)">
+    <g class="curl-row" style="transform-box:view-box;transform-origin:0 0"><g style="transform-box:view-box;transform-origin:0 0" transform="translate(-18 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-left,none)">
+        <g class="wind-lock" style="--lag:-214ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g><g style="transform-box:view-box;transform-origin:0 0" transform="translate(0 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-right,none)">
+        <g class="wind-lock" style="--lag:-297ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g><g style="transform-box:view-box;transform-origin:0 0" transform="translate(18 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-left,none)">
+        <g class="wind-lock" style="--lag:-380ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g></g>
+  </g><g style="transform-box:view-box;transform-origin:0 0" transform="matrix(1 0 0 1 60 31)">
+    <g class="curl-row" style="transform-box:view-box;transform-origin:0 0"><g style="transform-box:view-box;transform-origin:0 0" transform="translate(-9 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-right,none)">
+        <g class="wind-lock" style="--lag:-107ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g><g style="transform-box:view-box;transform-origin:0 0" transform="translate(9 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-left,none)">
+        <g class="wind-lock" style="--lag:-190ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g></g>
+  </g><g style="transform-box:view-box;transform-origin:0 0" transform="matrix(1 0 0 1 60 23)">
+    <g class="curl-row" style="transform-box:view-box;transform-origin:0 0"><g style="transform-box:view-box;transform-origin:0 0" transform="translate(0 0)">
+      <g class="roof-lock" style="transform-box:fill-box;transform-origin:center;transform:var(--curl-left,none)">
+        <g class="wind-lock" style="--lag:-0ms">
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#8AF1CA" stroke-width="1.25" transform="translate(0 1.4)"/>
+        <path d="M-9 2 C-9 10 1 13 6 8 C11 3 6 -1 2 1 C-1 2 -1 6 2 5" stroke="#105F52" stroke-width="1.55"/>
+        </g></g></g></g>
+  </g></g><g class="hut-solar" style="transform-box:view-box;transform-origin:0 0" transform="matrix(0.7709617516270896 -0.6368814469962913 0.6368814469962913 0.7709617516270896 33.16666666666667 44.166666666666664)">
+  <rect x="-15" y="-6" width="30" height="13" rx="2" fill="#204866"/>
+  <rect x="-15" y="-7" width="30" height="12" rx="1.8" fill="#284685" stroke="#C1E8FF" stroke-width="1.3"/>
+  <path d="M-14 -1H14M-7.5 -6V4M0 -6V4M7.5 -6V4" stroke="#8AC7FA" stroke-width=".95" fill="none"/>
+
+</g></g>
+ <g data-plane="restFace"><g class="subdued"><path d="M38 61L54 57M66 57L82 61" stroke="#24203A" stroke-width="2.4" fill="none"/><path d="M49 98Q60 87 71 98" stroke="#24203A" stroke-width="3" fill="none"/></g><g fill="#FF8FA8" opacity=".8"><circle cx="34" cy="88" r="5"/><circle cx="86" cy="88" r="5"/></g>
+ <g class="eyes"><circle cx="47" cy="74" r="11" fill="white"/><circle cx="73" cy="74" r="11" fill="white"/>
+ <g class="pupils"><circle cx="47" cy="74" r="6.1"/><circle cx="49.44" cy="71.56" r="2.074" fill="white"/><circle cx="73" cy="74" r="6.1"/><circle cx="75.44" cy="71.56" r="2.074" fill="white"/></g></g><g class="lids"></g><g class="brows" stroke="#24203A" stroke-width="2.5" fill="none"><path d="M39 60Q47 55 54 60"/><path d="M66 59Q74 53 81 58"/></g><g class="extra surprise"><ellipse cx="60" cy="94" rx="5.6" ry="6.8"/><ellipse cx="60" cy="98" rx="3.3" ry="2" fill="#ff859a"/><path class="rays" stroke="#ffe199" stroke-width="2.7" d="M12 43l-7-7M9 53H0M21 36l-4-9"/></g>
+<g class="extra grin"><path d="M38 77Q47 64 56 77M64 77Q73 64 82 77" stroke="#24203a" stroke-width="4" fill="none"/><g class="smile"><path d="M44 87H76Q73 102 60 102Q47 102 44 87"/><path d="M49 87H71Q69 91 60 91Q51 91 49 87" fill="white"/><path d="M51 99Q59 92 69 99Q60 105 51 99" fill="#ff859a"/></g></g>
+<path class="extra skeptic" d="M50 94Q58 91 69 92" stroke="#24203a" stroke-width="3.3" fill="none"/>
+<g class="extra hearts" fill="#ff5883"><path d="M47 84C24 68 42 60 47 69C53 60 70 68 47 84"/><path d="M73 84C50 68 68 60 73 69C79 60 96 68 73 84"/><path d="M49 91Q60 103 71 91" stroke="#24203a" stroke-width="3.4" fill="none"/></g>
+<g class="mouth" fill="none" stroke="#24203A" stroke-width="3.3"><path class="ml" d="M49 91Q54 94 60 94"/><path class="mr" d="M60 94Q66 94 71 91"/></g></g><g class="earEntrance" style="transform-box:view-box;transform-origin:93px 76px"><g class="listeningEar" style="transform-box:view-box;transform-origin:93px 76px">
+  <g style="transform-box:view-box;transform-origin:0 0" transform="translate(93 76) scale(.66) translate(-92 -76)">
+  <path d="M89 81C86 64 92 52 105 53C120 54 122 70 113 81C108 87 111 97 100 98C92 99 89 92 90 87Z" fill="#287e70" opacity=".38"/>
+  <path d="M89 82C85 67 91 51 104 51C119 51 121 68 111 80C106 87 110 95 99 96C92 96 89 91 90 86" fill="#76e6c6" stroke="#288d79" stroke-width="2.6"/>
+  <path d="M95 73C94 64 98 57 105 58C114 59 113 69 106 76C102 80 104 88 99 88C95 88 94 84 96 80Q100 76 95 73Z" fill="#ffb5ab"/>
+  <path d="M95 72C94 63 99 56 106 58Q113 60 111 67M95 72Q104 72 102 79Q101 83 98 83" fill="none" stroke="#b65d66" stroke-width="2.7"/>
+  <path d="M94 61Q97 55 103 55" stroke="#c1ffea" stroke-width="2.5" fill="none"/>
+</g><text class="chatter leftWord" x="99" y="75" text-anchor="middle" fill="#CFC1FF" font-family="system-ui,sans-serif" font-weight="800" font-size="12" style="animation-delay:-0s">bla</text><text class="chatter rightWord" x="99" y="75" text-anchor="middle" fill="#FFDF88" font-family="system-ui,sans-serif" font-weight="800" font-size="12" style="animation-delay:-0.8s">bla</text><text class="chatter leftWord" x="99" y="75" text-anchor="middle" fill="#CFC1FF" font-family="system-ui,sans-serif" font-weight="800" font-size="12" style="animation-delay:-1.6s">bla</text><text class="chatter rightWord" x="99" y="75" text-anchor="middle" fill="#FFDF88" font-family="system-ui,sans-serif" font-weight="800" font-size="12" style="animation-delay:-2.4000000000000004s">bla</text></g></g><g class="soundWave" stroke="#ffe59a" stroke-width="2.6" fill="none"><path d="M111 59q5 4 3 10M115 54q9 7 6 17"/></g>
+ <g class="front"></g></g></g></g>
+ <g class="front"></g>
+ <g class="front">
+ </g></svg></div>
+<h2>Ganz Ohr</h2><p></p>
+<nav aria-label="Gefühlsausdruck auswählen"></nav>
+<button id="play"><i></i><span>Pause</span></button></main>
+<script>
+const orb=document.querySelector('.orb'), toggle=document.querySelector('#play')
+const moods=[
+ ['listen','Lauschen','Ganz Ohr','Die Pupillen folgen den Worten. Ein Mundwinkel hebt sich.'],
+ ['think','Nachdenklich','Hm, mal überlegen …','Der Blick wandert nach oben. Der Mund zieht sich ein wenig zur Seite.'],
+ ['shock','Erschrocken','Huch!','Hüttchen zuckt zurück, reißt die Augen auf und schnappt kurz nach Luft.'],
+ ['laugh','Lachen','Hahaha!','Die Augen kneifen sich zusammen und das ganze Dach wippt vor Lachen.'],
+ ['doubt','Skeptisch','Wirklich jetzt?','Eine Braue geht hoch. Hüttchen schaut zur Seite und verzieht den Mund.'],
+ ['love','Begeistert','Ach, wie schön!','Hüttchen bekommt Herzchenaugen und wiegt sich hin und her.']
+]
+let current=0,timer,bag=[5,4,1,3,2],paused=false
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+const buttons=moods.map((m,i)=>{
+ const b=document.createElement('button')
+ b.textContent=m[1]
+ b.onclick=()=>{show(i);mode(reduced)}
+ document.querySelector('nav').append(b)
+ return b
+})
+function show(i){
+ current=i
+ orb.className='orb '+moods[i][0]+(paused?' paused':'')
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+ document.querySelector('h2').textContent=moods[i][2]
+ document.querySelector('p').textContent=moods[i][3]
+}
+function next(){
+ if(!bag.length)bag=[1,2,3,4,5].sort(()=>Math.random()-.5)
+ show(current?0:bag.pop())
+ schedule()
+}
+function schedule(){
+ clearTimeout(timer)
+ if(!paused)timer=setTimeout(next,current===2?2100:3600)
+}
+function mode(stop){
+ paused=stop
+ orb.classList.toggle('paused',paused)
+ toggle.classList.toggle('stop',paused)
+ toggle.querySelector('span').textContent=paused?'Weiter':'Pause'
+ schedule()
+}
+toggle.onclick=()=>mode(!paused)
+show(0);mode(reduced)
+</script></html>

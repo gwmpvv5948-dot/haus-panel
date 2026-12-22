@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Hüttchen · Musikwünsche</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:520px;min-height:100dvh;color:#fff;background:radial-gradient(ellipse at 8% 0%,#48306c,transparent 58%),radial-gradient(ellipse at 95% 70%,#164649,transparent 60%),#111027 fixed;font:16px system-ui;padding:42px 18px}h1{font-size:30px;margin:6px 0 24px}small{color:#8eebd8;font-weight:650}form,article{display:flex;align-items:center;gap:10px}input,button{font:inherit;border:0;border-radius:20px;min-height:44px;padding:10px 14px}input{min-width:0;flex:1;background:#ffffff1a;color:white}input::placeholder{color:#ffffffba}button{background:#a4f5dc;color:#181527;font-size:14px;font-weight:700}button:disabled{opacity:.55}article{justify-content:space-between;padding:15px 0;border-bottom:1px solid #fff2}article div{overflow-wrap:anywhere}span{display:block;color:#fffb;font-size:14px;margin-top:3px}p{color:#fffd;font-size:14px;line-height:1.55}
+
+[hidden]{display:none!important}
+nav,footer{display:flex;gap:6px;margin:18px 0}
+nav{border-radius:24px;padding:4px;background:#ffffff12}
+nav button,footer button{flex:1;background:transparent;color:#fff;font-size:14px;padding:8px 4px}
+nav button[aria-pressed=true]{background:#faf8ff;color:#241e39}
+#now{padding:16px;border:1px solid #fff3;border-radius:20px;background:linear-gradient(115deg,#ab73ff40,#51f2cc20)}
+#now strong{display:block;font-size:21px;margin-top:8px;overflow-wrap:anywhere}
+#queue article button{flex:none;padding:9px 13px}
+#queue article small{font-size:13px}
+#feedback{color:#affcde}
+footer button{border:1px solid #fff4}
+</style>
+<small>HÜTTCHEN · PARTY</small><h1>Deine Musik</h1>
+<nav aria-label="Party"><button id="find" aria-pressed="true">Spotify-Suche</button><button id="show" aria-pressed="false">Warteschlange ↑</button></nav>
+<section id="search">
+<form><input type="search" required minlength="2" maxlength="90" placeholder="Titel oder Künstler" aria-label="Spotify durchsuchen"><button>Suchen</button></form>
+<p role="status">Suche in Spotify und füge einen Song zur Party hinzu.</p>
+<main></main>
+</section>
+<section id="lineup" hidden>
+<div id="now"></div>
+<p id="feedback" role="status"></p><p id="hint"></p>
+<div id="queue"></div>
+<footer><button id="prev">‹ Zurück</button><button id="next">Weiter ›</button></footer>
+</section>
+<script src="party-guest.js?v=2"></script>
+</html>

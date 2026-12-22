@@ -1,3 +1,4 @@
+import { pvIds } from './pv.js'
 import {boundedRead} from './startup.js'
 import { linkMusic } from './music-library.js'
 import {fleet} from './fleet.js'
@@ -236,7 +237,9 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
           !states[id]?.attributes?.entity_id?.some?.((key) => reserved.has(key)),
       ),
     )
+  config.routineAdmin = hass.user?.is_admin === true
   config.routine = routineConfig(config, ops?.profile, areas, hass.config?.time_zone, states)
+  config.pvIds = pvIds(status, states)
   return sources(config, ops?.profile, o, status)
 }
 export async function loadPlan(file, rooms) {

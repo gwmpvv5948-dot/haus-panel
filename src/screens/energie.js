@@ -67,7 +67,8 @@ export function annualYears(annual) {
   }
   return years
 }
-export function energyView({ C, S, num, watts, fmt, weather, name, esc, clamp }) {
+export function energyView(model) {
+  const { C, S, num, watts, fmt, weather, name, esc, clamp } = model
   const labels = ['Erzeugt', 'Verbraucht', 'Eingespeist', 'Vom Netz']
   function years() {
     const records = C.live?.annual ? annualYears(C.live.annual) : S.years
@@ -122,7 +123,10 @@ export function energyView({ C, S, num, watts, fmt, weather, name, esc, clamp })
     <svg viewBox="0 0 312 34" aria-label="PV-Tageskurve"><polyline fill="none" stroke="var(--light)" stroke-width="2" points="${points}"/><path stroke="white" stroke-dasharray="2 3" d="M${minute} 0v34"/></svg>`
         : '<small>Keine Zählerdaten verfügbar</small>'
     }</article>
-    ${grid < -C.ueberschuss_schwelle_w ? `<div class="glass pill tip">${icon('bulb', 17)} Jetzt gut: <b>${tip}</b></div>` : ''}</section>`
+    ${grid < -C.ueberschuss_schwelle_w || C.pvIds?.length ? `<div class="glass pill tip">${grid < -C.ueberschuss_schwelle_w
+      ? `${icon('bulb', 17)} Jetzt gut: <b>${tip}</b>`
+      : `${icon('sun',17)} Solar aktuell <b>${power(pv)}</b>`}</div>` : ''}
+    ${C.pvIds?.length ? '<div data-forecast data-key="pv"></div>' : ''}</section>`
   }
   return { energy, years }
 }

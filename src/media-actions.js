@@ -1,7 +1,11 @@
+import { playlistAction } from './queue-playlist.js'
+import { openSimilar, songSeed, bindSimilar } from './music-discover.js'
+import { syncLyrics, tickLyrics, seekTarget } from './live-lyrics.js'
+import { partyAction } from './music-party.js'
 import { accountReady, asUser, defaultLikedPlayback } from './music-account.js'
 import { likeCurrent } from './music-save.js'
-import { movePair, loadQueueArt, removeSong, bindQueueSwipe } from './queue-order.js'
-import { refreshQueue, queueKey, queueModePlayer } from './player-queue.js'
+import { keepPlaying, nativeRows, moveSong, loadQueueArt, removeSong, bindQueueSwipe, bindQueueSort } from './queue-order.js'
+import { libraryQueue, readQueue, musicPageSize, refreshQueue, queueKey, queueModePlayer } from './player-queue.js'
 import { libraryAction } from './music-library.js'
 import {
   needsPower,
@@ -17,7 +21,11 @@ import {
   steps,
 } from './media.js'
 const service = (host, id, action, data = {}, domain = id.split('.')[0]) =>
-  host.hass.callService(domain, action, { entity_id: id, ...data })
+  host.hass.callService(domain, action, {
+    entity_id: domain === 'media_player' && /^(media_play|media_pause|media_next_track|media_previous_track|media_seek|volume_set|volume_mute|shuffle_set|repeat_set)$/.test(action)
+      ? (host.m.playbackId?.(id) ?? id) : id,
+    ...data,
+  })
 function error(host) {
   const target = host.$('dialog[open] .mp-alert')
   if (!target) return host.toast('Sonos hat nicht reagiert')
@@ -155,10 +163,13 @@ function finishWake(host) {
 }
 
 export function syncMedia(host) {
+  for (const [id,entry] of host.m.S.volumeTargets || [])
+    confirmVolume(host,host.m,id,entry)
   finishWake(host)
+  syncLyrics(host)
   const m = host.m
   const player = host.detail?.[0] === 'media' && host.detail[1]
-  if (player && !m.S.demo && host.queueTrackKey !== queueKey(m, player)) {
+  if (player && !m.S.demo && !m.S.moving && host.queueTrackKey !== queueKey(m, player)) {
     void refreshQueue(host, player)
     if (m.S.mpTab === 'library' && m.S.library?.category === 'queue' && !m.S.library.query)
       void libraryAction(host, 'category', 'queue')
@@ -180,57 +191,6 @@ export function syncMedia(host) {
       host.mpPending.delete(key)
       host.mpChecks.delete(key)
     }
-}
-export async function loadFavorites(hass, id) {
-  const browse = async (media_content_type, media_content_id) => {
-    try {
-      const result = await hass.callWS({
-        type: 'media_player/browse_media',
-        entity_id: id,
-        ...(media_content_type ? { media_content_type, media_content_id } : {}),
-      })
-      return Array.isArray(result?.children) ? result.children : []
-    } catch {
-      return []
-    }
-  }
-  let root = await browse('favorites', 'favorites')
-  if (!root.length) {
-    const menu = await browse()
-    const folder = menu.find((t) => t.media_content_type === 'favorites')
-    root = folder
-      ? await browse(folder.media_content_type, folder.media_content_id)
-      : menu.filter((t) => ['favorites_folder', 'favorite_item_id'].includes(t.media_content_type))
-  }
-  const folders = root.filter((t) => t.media_content_type === 'favorites_folder')
-  const groups = await Promise.all(folders.map((t) => browse(t.media_content_type, t.media_content_id)))
-  const items = [...root, ...groups.flat()].filter(
-    (t) =>
-      t.can_play !== false &&
-      t.media_content_type !== 'favorites_folder' &&
-      t.media_content_id &&
-      t.media_content_type,
-  )
-  return [...new Map(items.map((t) => [t.media_content_id, t])).values()]
-}
-async function refreshFavorites(host, id) {
-  const m = host.m,
-    { S } = m
-  if (S.loadingFav === id || S.demo) return
-  S.loadingFav = id
-  host.queue()
-  try {
-    for (const player of group(m, id)) {
-      const list = await loadFavorites(host.hass, player)
-      if (list.length) {
-        ;(S.favorites ??= {})[id] = list
-        break
-      }
-    }
-  } finally {
-    if (S.loadingFav === id) S.loadingFav = null
-    if (host.m === m) host.queue()
-  }
 }
 export function openPlayer(host, id) {
   const { S, C } = host.m
@@ -273,24 +233,115 @@ export function openPlayer(host, id) {
         host.queue()
       })
       .catch(() => {})
-  if (!C.child && (C.personalMusic || !C.media_options?.favorites?.length)) void refreshFavorites(host, id)
   queueMicrotask(() => refreshQueue(host, id))
 
 }
-export function setVolumes(host, rows, value) {
-  const m = host.m
-  for (const [id, v] of shift(rows, value, (id) => limit(m, id))) {
-    send(
-      host,
-      id,
-      'volume_set',
-      { volume_level: v / 100 },
-      () => Math.abs(m.attr(id).volume_level * 100 - v) < 1,
-      { volume_level: v / 100 },
-    )
+// One in-flight write per speaker. Replace intermediate targets while HA
+// is busy, and keep the last requested value visible until the state catches up.
+function finishVolume(host,m,id,entry,failed=false) {
+  if (m.S.volumeTargets.get(id)!==entry) return
+  clearTimeout(entry.timer)
+  m.S.volumeTargets.delete(id)
+  if (host.m!==m) return
+  host.queue()
+  if (failed && m.S.online) error(host)
+}
+function confirmVolume(host,m,id,entry) {
+  if (!entry.busy && Math.round(m.attr(id).volume_level*100)===entry.value)
+    finishVolume(host,m,id,entry)
+}
+async function writeVolume(host,m,id,entry) {
+  const targets=m.S.volumeTargets
+  while (targets.get(id)===entry) {
+    if (host.m!==m || !m.S.online || m.missing(id)) return finishVolume(host,m,id,entry)
+    const value=entry.value
+    entry.busy=true
+    clearTimeout(entry.timer)
+    entry.timer=setTimeout(()=>finishVolume(host,m,id,entry,true),5000)
+    try {
+      await service(host,id,'volume_set',{volume_level:value/100})
+    } catch {
+      if (value===entry.value) return finishVolume(host,m,id,entry,true)
+    }
+    if (value!==entry.value) continue
+    entry.busy=false
+    confirmVolume(host,m,id,entry)
+    return
   }
 }
-export async function mediaAction(host, action, arg) {
+export function setVolumes(host, rows, value) {
+  const m=host.m
+  if (!m.S.online || !Number.isFinite(value)) return
+  const targets=m.S.volumeTargets ??= new Map()
+  for (const [id,v] of shift(rows,value,id=>limit(m,id))) {
+    if (m.missing(id)) continue
+    if (m.S.demo) {
+      m.entity(id).attributes.volume_level=v/100
+      host.queue()
+      continue
+    }
+    const current=targets.get(id)
+    if ((current?.value ?? Math.round(m.attr(id).volume_level*100))===v) continue
+    const entry=current || {}
+    entry.value=v
+    targets.set(id,entry)
+    if (!entry.busy) void writeVolume(host,m,id,entry)
+  }
+}
+// Keep the dropped order visible until the speaker reports the new revision.
+async function reorderQueue(host,id,library,rows,from,to) {
+  const {m,hass,detail} = host, {S,C} = m
+  const owner = library ? S.library : S, key = library ? 'items' : 'mpQueue'
+  const preview = rows.slice(), row = rows[from]
+  preview.splice(from,1)
+  preview.splice(to,0,row)
+  const active = () => host.m === m && host.detail === detail && owner[key] === preview &&
+    (library ? S.library === owner && S.mpTab === 'library' : S.mpTab === 'queue')
+  S.moving = true
+  host.queueRequest = {}
+  owner[key] = preview
+  host.queue()
+  try {
+    await moveSong(hass,row,rows[to],to-from)
+    const limit = Math.max(musicPageSize,rows.length-(library ? 0 : 1))
+    for (const delay of [0,160,360]) {
+      if (delay) await new Promise(resolve=>setTimeout(resolve,delay))
+      if (!active()) return
+      let fresh,page
+      if (library) {
+        page = await libraryQueue(host,id,0,limit)
+        fresh = page?.upcoming
+      } else if (row.order.room != null) {
+        fresh = await nativeRows(hass,id,C.queuePlayers)
+      } else {
+        page = await readQueue(hass,C.players[id].music.entity,0,limit,C.account?.username)
+        if (page) fresh = [page.current,...page.upcoming]
+      }
+      if (!active()) return
+      const after = fresh?.[to]?.order
+      const confirmed = row.order.item ? after?.item === row.order.item :
+        after?.room === row.order.room && after.version !== row.order.version
+      if (!confirmed && delay !== 360) continue
+      if (!fresh) throw Error('queue')
+      owner[key] = fresh
+      if (library) {
+        owner.current = page.current
+        owner.more = page.more
+        void refreshQueue(host,id)
+      } else S.mpQueueMore = !!page?.more
+      if (!confirmed) host.toast('Die Warteschlange hat sich geändert. Bitte erneut prüfen.')
+      return
+    }
+  } catch {
+    if (active()) host.toast('Titel konnte nicht verschoben werden.')
+  } finally {
+    if (owner[key] === preview) owner[key] = rows
+    S.moving = false
+    if (host.m === m) host.queue()
+  }
+}
+
+export async function mediaAction(host, action, arg, destination) {
   const m = host.m,
     { S, C } = m
   const id = action === 'play' ? arg : host.detail?.[1]
@@ -300,6 +351,64 @@ export async function mediaAction(host, action, arg) {
   const a = m.attr(id),
     ids = group(m, id)
   const run = (key, data, check, patch) => send(host, id, key, data, check, patch)
+  if (action === 'saveQueue' || S.mpTab === 'saveQueue') return playlistAction(host,id,action,arg)
+  if (action === 'clearQueue') {
+    const view = S.mpTab === 'library' ? S.library : null
+    if (C.child || S.demo || S.moving || (view
+      ? view.id !== id || view.category !== 'queue' || view.query || view.loading || !view.current
+      : S.mpTab !== 'queue' || !S.mpQueue?.length)) return
+    const ma = view ? view.queueMA : S.mpQueueMA
+    const entity = C.players[id]?.music?.entity
+    const rows = view ? view.items : S.mpQueue
+    const order = ma ? rows[view ? 0 : 1]?.order : (view ? view.current : rows[Number(a.queue_position)-1])?.order
+    if (ma ? !order?.queue || !entity || m.attr(entity).active_queue !== order.queue :
+        order?.room == null || C.queuePlayers?.[order.room] !== id || (entity && m.attr(entity).active_queue)) {
+      host.toast('Warteschlange hat sich geändert. Bitte erneut öffnen.')
+      return
+    }
+    const room = C.players[id]?.name || a.friendly_name || id
+    if (!window.confirm('Warteschlange leeren?\n\n' + room +
+      (ids.length > 1 ? ' und alle gruppierten Lautsprecher' : '') +
+      ' · Der aktuelle Song läuft weiter. Alle anderen Titel werden aus der Warteschlange entfernt.')) return
+    const detail = host.detail
+    S.moving = true
+    host.queueRequest = {}
+    host.queue()
+    try {
+      await keepPlaying(host.hass,order)
+      if (host.m !== m || host.detail !== detail) return
+      if (view && S.library === view) {
+        Object.assign(view,{items:[],more:false,note:'Warteschlange geleert',error:''})
+      }
+      S.mpQueue = (ma ? S.mpQueue?.slice(0,1) : S.mpQueue?.slice(order.current-1,order.current)) || []
+      S.mpQueueMore = false
+      if (!ma) await refreshQueue(host,id)
+    } catch {
+      host.toast('Warteschlange konnte nicht geleert werden.')
+    } finally {
+      S.moving = false
+      if (host.m === m) host.queue()
+    }
+    return
+  }
+  if (action==='guestPreview' && host.hass.user?.is_admin && S.mpTab==='party' && S.party?.catalog) {
+    S.party.preview=!S.party.preview
+    return host.queue()
+  }
+  if (['party','partyStart','partyStop','partyScreen'].includes(action)) return partyAction(host,id,action)
+  if (['lyrics','karaoke','lyricsRetry','line'].includes(action)) {
+    if (C.child || S.demo || !C.players[id]?.music) return
+    if (action==='line') {
+      const row=S.lyric?.lines?.[Number(arg)], target=seekTarget(m,id)
+      if (!target || !row || !['lyrics','karaoke'].includes(S.mpTab)) return
+      return send(host,target,'media_seek',{seek_position:Math.floor(row.time)})
+    }
+    if (action==='lyricsRetry') S.lyric=null
+    else S.mpTab=action
+    syncLyrics(host)
+    return host.queue()
+  }
+  if (action === 'similar') return openSimilar(host,songSeed(a))
   if (action === 'saveSong') return likeCurrent(host,id)
   if (action === 'detach') {
     if (host.mpRoom !== id || !C.players[id]?.sonos || ids.length < 2) return
@@ -313,25 +422,27 @@ export async function mediaAction(host, action, arg) {
       return run('unjoin', {}, () => group(m, id).length === 1)
     return
   }
+  if ((action === 'favorites' || action === 'fav') && (C.players?.[id]?.sonos || C.radioGroup?.includes(id))) return
   if (action === 'favorites') {
     S.mpFavOpen = !S.mpFavOpen
     return host.queue()
   }
-  if (['remove','raise','lower'].includes(action)) {
+  if (['remove','move'].includes(action)) {
     const removing = action === 'remove'
     const library = S.mpTab === 'library' && S.library?.category === 'queue' && !S.library.query
     if ((!library && S.mpTab !== 'queue') || S.moving) return
     const rows = library ? S.library.items : S.mpQueue
-    const index = Number(arg), shift = action === 'raise' ? -1 : 1
+    const index = Number(arg), shift = removing ? 0 : Number(destination) - index
+    if (!Number.isInteger(shift) || (!removing && !shift)) return
     const row = rows[index], neighbor = rows[index+shift]
-    if (!row?.order || (!removing && !neighbor?.order) || (!library && index <= (S.mpQueueMA ? 0 : Number(a.queue_position)-1))) return
+    if (!row?.order || (!removing && !neighbor?.order) || (!library && Math.min(index,index+shift) <= (S.mpQueueMA ? 0 : Number(a.queue_position)-1))) return
+    if (!removing) return reorderQueue(host,id,library,rows,index,index+shift)
     const detail = host.detail, view = S.library, tab = S.mpTab
     S.moving = true
     host.queue()
     let moved = false
     try {
-      if (removing) await removeSong(host.hass,row)
-      else await movePair(host.hass,row,neighbor,shift)
+      await removeSong(host.hass,row)
       moved = true
     } catch {}
     try {
@@ -343,9 +454,7 @@ export async function mediaAction(host, action, arg) {
       else await refreshQueue(host,id)
       if (host.m !== m || host.detail !== detail || S.mpTab !== tab) return
       const fresh = library ? S.library?.items : S.mpQueue
-      const after = fresh?.[index+shift]?.order
-      if (!moved || (removing ? !fresh || (row.order.item && fresh.some(r=>r.order?.item === row.order.item)) :
-          !after || (row.order.item && row.order.item !== after.item)))
+      if (!moved || !fresh || (row.order.item && fresh.some(r=>r.order?.item === row.order.item)))
         host.toast('Titel bereits vorgeladen oder Liste geändert. Bitte erneut prüfen.')
     } finally {
       S.moving = false
@@ -451,7 +560,6 @@ export async function mediaAction(host, action, arg) {
     }
     return
   }
-  if (action === 'reloadFavorites') return refreshFavorites(host, id)
   if (action === 'fav') {
     const t = S.mpFav[+arg]
     if (!t) return
@@ -547,6 +655,7 @@ export async function mediaAction(host, action, arg) {
 // Share the guard between automatic loading and the manual queue button.
 export async function loadMoreMusic(host,list) {
   const {S} = host.m
+  if (host.mpDrag) return
   if (list && (list.scrollTop <= 0 || list.scrollHeight-list.clientHeight-list.scrollTop > 360)) return
   if (S.mpTab === 'library' && list?.matches('.ml-list')) {
     if (!S.library?.more || S.library.moreError || S.moving) return
@@ -568,11 +677,23 @@ export function bindPlayer(host, signal) {
       void loadMoreMusic(host,e.target)
     }
   }, true)
+  const draftInput = e => {
+    const v=host.m.S.playlistDraft
+    if (!v || v.busy || host.m.S.mpTab!=='saveQueue') return
+    if (e.target.matches('.qs-name')) v.name=e.target.value
+    else if (e.target.matches('.qs-choice')) v.choice=e.target.value
+    else return
+    host.queue()
+  }
+  on('input',draftInput)
+  on('change',draftInput)
+  bindSimilar(host,on)
   bindQueueSwipe(host,on)
+  bindQueueSort(host,on,signal)
   let start, drag
   on('pointerdown', (e) => {
     const target = e.target.closest('.mp-mini,.mp')
-    if (!target || e.target.closest('input,.mp-fav,.mp-faders,.ml,.mp-back,.q-swipe')) return
+    if (!target || e.target.closest('input,select,.party-card,.mp-vol,.mp-fav,.mp-faders,.ml,.mp-back,.q-swipe')) return
     start = { target, x: e.clientX, y: e.clientY }
   })
   on('pointerup', (e) => {
@@ -599,6 +720,7 @@ export function bindPlayer(host, signal) {
   )
   on('pointercancel', () => {
     start = null
+    clearTimeout(drag?.timer)
     drag = null
     host.mpDrag = false
     host.queue()
@@ -610,8 +732,10 @@ export function bindPlayer(host, signal) {
     const m = host.m,
       id = host.detail?.[1]
     if (!id || host.detail[0] !== 'media') return
-    if (drag?.input !== input)
+    if (drag?.input !== input) {
+      clearTimeout(drag?.timer)
       drag = { input, rows: levels(m, key === 'all' ? group(m, id) : [key]), last: -Infinity }
+    }
     host.mpDrag = !end
     const v = +input.value
     if (key === 'seek') {
@@ -633,16 +757,30 @@ export function bindPlayer(host, signal) {
       input.parentNode.style.setProperty('--v', value + '%')
       input.previousElementSibling.textContent =
         value + (input.parentNode.matches('.vertical') ? '' : ' %')
-      if (end || performance.now() - drag.last >= 250) {
-        drag.last = performance.now()
-        setVolumes(host, drag.rows, v)
+      const gesture = drag
+      const flush = () => {
+        if (gesture !== drag || host.m !== m || host.detail?.[1] !== id || !end && !host.mpDrag) return
+        gesture.last = performance.now()
+        setVolumes(host, gesture.rows, v)
       }
+      clearTimeout(gesture.timer)
+      const wait = 150 - (performance.now() - gesture.last)
+      if (end || wait <= 0) flush()
+      else gesture.timer = setTimeout(flush, wait)
     }
     if (end) {
       drag = null
       host.queue()
     }
   }
+  // A range ending at its original value may never emit change.
+  on('pointerup', e => {
+    const gesture = drag
+    if (!gesture || gesture.input.dataset.mp === 'seek' || e.target !== gesture.input) return
+    setTimeout(() => {
+      if (drag === gesture && host.mpDrag) slide({target:gesture.input}, true)
+    }, 0)
+  })
   on('input', (e) => slide(e, false))
   on('change', (e) => slide(e, true))
   on(
@@ -683,6 +821,9 @@ export function bindPlayer(host, signal) {
     },
     true,
   )
+  const lyricsClock = setInterval(() => {
+    if (!document.hidden && host.detail?.[0]==='media' && ['lyrics','karaoke'].includes(host.m?.S.mpTab)) tickLyrics(host)
+  },250)
   const interval = setInterval(() => {
     if (document.hidden || host.detail?.[0] !== 'media' || drag) return
     const id = host.detail[1]
@@ -690,6 +831,7 @@ export function bindPlayer(host, signal) {
       host.queue()
   }, 1000)
   signal.addEventListener('abort', () => {
+    clearInterval(lyricsClock)
     clearInterval(interval)
     if (host.m?.S.speakerWake) {
       clearTimeout(host.m.S.speakerWake.timer)

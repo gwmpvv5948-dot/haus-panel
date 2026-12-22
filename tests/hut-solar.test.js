@@ -1,3 +1,4 @@
+import {sleepNames} from '../src/hut-night.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { figure, scenes, standard } from '../src/hut-scenes.js'
@@ -6,6 +7,11 @@ test('Every standard and special scene carries exactly one roof panel',()=>{
   for(const [mood,variants] of Object.entries(scenes)){
     for(const scene of [standard[mood],...variants]){
       const svg=figure(mood,scene)
+      if(Object.hasOwn(sleepNames,scene)){
+        assert.equal(svg.match(/class="hut-solar"/g)?.length,1,scene)
+        assert.match(svg,/translate\(84 44\) rotate\(40\)/)
+        continue
+      }
       assert.equal(svg.match(/class="roof-lock"/g)?.length,10,scene)
       assert.equal(svg.match(/class="curl-row"/g)?.length,4,scene)
       assert.equal(svg.match(/class="hut-solar"/g)?.length,1,scene)

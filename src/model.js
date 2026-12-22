@@ -1,3 +1,4 @@
+import { sharedRoutines } from './routines.js'
 import { waterIds } from './water.js'
 import { reading } from './power.js'
 export function model(C, initial = {}) {
@@ -36,7 +37,17 @@ export function model(C, initial = {}) {
     last: {},
     demo: false,
   })
-  const entity = (id) => S.draft[id] ?? S.entities[id] ?? {}
+  const rawEntity = (id) => S.draft[id] ?? S.entities[id] ?? {}
+  // A switched Sonos can still be playing through MA while native discovery is down.
+  const playbackId = (id) => {
+    const player = C.players?.[id]
+    const alternate = player?.music?.entity
+    if (!player?.wakeActivity || !alternate) return id
+    const native = rawEntity(id).state
+    if (native && !['unavailable', 'unknown', 'off'].includes(native)) return id
+    return ['playing', 'buffering', 'paused'].includes(rawEntity(alternate).state) ? alternate : id
+  }
+  const entity = (id) => rawEntity(playbackId(id))
   const state = (id) => entity(id).state
   const attr = (id) => entity(id).attributes ?? {}
   const missing = (id) => !state(id) || ['unavailable', 'unknown'].includes(state(id))
@@ -83,7 +94,7 @@ export function model(C, initial = {}) {
   const clamp = (n, a = 0, b = 100) => Math.min(b, Math.max(a, n))
   const level = (id) =>
     kind(id) === 'media_player'
-      ? Math.round((attr(id).volume_level ?? 0) * 100)
+      ? S.volumeTargets?.get(id)?.value ?? Math.round((attr(id).volume_level ?? 0) * 100)
       : kind(id) === 'fan'
         ? state(id) === 'off'
           ? 0
@@ -138,6 +149,7 @@ export function model(C, initial = {}) {
         .flat()
         .filter((id) => typeof id === 'string'),
       ...Object.values(C.live?.ids || {}),
+      ...(C.pvIds || []),
       C.gate?.cover,
       C.gate?.contact,
       C.gate?.relay,
@@ -145,6 +157,7 @@ export function model(C, initial = {}) {
       ...Object.values(C.players || {}).map(p => p.music?.entity),
       ...Object.values(C.players || {}).flatMap(p => Object.values(p.settings)),
       ...(C.radioGroup || []),
+      ...(C.routine?.shared ? Object.values(sharedRoutines).flatMap(({script,stamp})=>[script,stamp]) : []),
       C.routine?.radio,
       C.routine?.lowButton,
       C.routine?.voltage,
@@ -176,6 +189,7 @@ export function model(C, initial = {}) {
     contacts,
     all,
     entity,
+    playbackId,
     state,
     attr,
     missing,

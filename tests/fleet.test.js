@@ -70,6 +70,10 @@ test('Puls always shows the vehicle charge and vehicle always opens first', () =
     v = readCar(m)
   assert.match(carCard(m), /Demoauto/)
   assert.match(carView(m), /fc:tab:0" *>Fahrzeug/)
+  assert.match(carView(m), /data-gesture="doors".*<\/i>Entriegeln ›/)
+  v.raw('doors').state = 'unlocked'
+  assert.match(carView(m), /data-gesture="doors".*<\/i>Verriegeln ›/)
+  v.raw('doors').state = 'locked'
   assert.doesNotMatch(carView(m), /class="fside"|viewBox="0 0 160 300"/)
   v.raw('charge').state = 'off'
   v.raw('status').state = 'disconnected'

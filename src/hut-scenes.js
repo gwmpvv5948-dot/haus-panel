@@ -1,3 +1,7 @@
+import { listeningFace } from './hut-emotions.js'
+import { washArt } from './hut-wash.js'
+import { sleepArt } from './hut-dreams.js'
+import { sleepNames } from './hut-night.js'
 import { listeningProps } from './hut-listening.js'
 import { festive, garland } from './hut-festive.js'
 import { occasions } from './hut-occasions.js'
@@ -9,7 +13,7 @@ export const standard = {
   nacht: 'schnarchen',
 }
 export const scenes = {
-  fein: [
+  fein: [...Object.keys(washArt),
     'sonne',
     'kalt',
     'regen',
@@ -23,7 +27,7 @@ export const scenes = {
   ],
   hinweis: ['fenster', 'klopfen', 'zeigen', 'lupe'],
   alarm: ['lampe', 'eis', 'sirene', 'verstecken'],
-  nacht: ['decke', 'muetze', 'stern', 'saegen', 'traeumen', 'wegnicken', 'sabbern'],
+  nacht: [...Object.keys(sleepNames), 'decke', 'muetze', 'stern', 'saegen', 'traeumen', 'wegnicken', 'sabbern'],
 }
 
 const line = (d, w = 3.3, color = '#24203A') =>
@@ -60,17 +64,15 @@ function face(s, happy, warning, night) {
   const r =
     { paket: 6.4, klopfen: 6.6, kalt: 5.6, eis: 5.6, lampe: 5, sirene: 3.8, wegnicken: 5.2 }[s] ??
     (warning ? 4.8 : happy ? 6.1 : 5.4)
+  const listening = Object.hasOwn(listeningProps, s)
+  const gaze = listening ? 'data-plane="hearGaze" class="hearGaze"' : 'class="pupils"'
   let eyes = `<g class="eyes">${pair((x) => `<circle cx="${x}" cy="74" r="11" fill="white"/>`)}
- <g class="pupils">${pair((x) => `<circle cx="${x}" cy="74" r="${r}"/><circle cx="${x + r * 0.4}" cy="${74 - r * 0.4}" r="${r * 0.34}" fill="white"/>`)}</g></g>`
+ <g ${gaze}>${pair((x) => `<circle cx="${x}" cy="74" r="${r}"/><circle cx="${x + r * 0.4}" cy="${74 - r * 0.4}" r="${r * 0.34}" fill="white"/>`)}</g></g>`
   let lids = '',
     brows = '',
     mouth = ''
-  if (Object.hasOwn(listeningProps,s)) {
-    if (s==='buch') eyes=line('M39 74Q47 82 55 74M65 74Q73 82 81 74')
-    brows=line(s==='reklame'?'M38 61L54 64M66 64L82 61':'M39 60Q47 55 54 60M66 59Q74 53 81 58',2.4)
-    mouth=s==='ansage'?'<ellipse cx="60" cy="93" rx="4" ry="5"/>':
-      line(s==='reklame'?'M50 95L70 92':s==='meldung'?'M49 93Q58 87 67 92':'M50 91Q60 99 70 91')
-  } else if (s === 'pfeifen') {
+  if (listening) return listeningFace(eyes)
+  if (s === 'pfeifen') {
     brows = line('M39 60q8-6 16 0M65 60q8-6 16 0', 2.5)
     mouth =
       line('M62 83C55 80 54 88 61 86', 1.9) +
@@ -188,8 +190,9 @@ function front(s) {
   }
 }
 export function figure(mood, s, rain = false, context = {}) {
-  const occasion = Object.hasOwn(occasions,s) ? festive(s,context.snow,context.midnight) : null
-  const extra = props[s] || {}
+  if(mood==="nacht" && Object.hasOwn(sleepNames,s))return sleepArt(s,context)
+  const occasion = washArt[s] || (Object.hasOwn(occasions,s) ? festive(s,context.snow,context.midnight) : null)
+  const extra = washArt[s] ? {defs:washArt[s].defs,roof:washArt[s].roof} : props[s] || {}
   const night = mood === 'nacht',
     warning = mood === 'hinweis',
     roof = night ? '#1D6253' : '#2F9E86'
@@ -204,7 +207,7 @@ export function figure(mood, s, rain = false, context = {}) {
  ${occasion?.behind || ''}${extra.behind || ''}${extra.chim || ''}
  ${s === 'rauchringe' ? '<circle class="ring" cx="82" cy="21" r="5" stroke="white" stroke-width="2.2" fill="none"/>'.repeat(3) : s === 'huepfen' ? '<circle class="puff" cx="82" cy="20" r="4.5" fill="white"/>'.repeat(2) : ''}
  <g data-plane="sq"><ellipse cx="60" cy="112" rx="40" ry="4" fill="#060510" opacity=".24"/>
- <g class="outer ${extra.outer || ''}"><g class="body">
+ <g ${Object.hasOwn(listeningProps,s) ? 'data-plane="hearBody"' : ''} class="outer ${extra.outer || ''}"><g class="body">
  <rect x="76" y="24" width="12" height="24" rx="3" fill="${roof}"/>
  <g fill="${night ? '#234F43' : '#387F6C'}"><ellipse cx="45" cy="108" rx="9" ry="5"/><ellipse cx="75" cy="108" rx="9" ry="5"/></g>
  <path d="M24 58H96V98Q96 106 88 106H32Q24 106 24 98Z" fill="url(#body-${mood})"/>

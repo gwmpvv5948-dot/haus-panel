@@ -269,6 +269,7 @@ export function bindPress(hut, signal) {
     stage.removeAttribute('data-swipe')
     stage = null
     hut.pressing = false
+    if(!signal.aborted && hut.mood==='nacht' && hut.context.night && hut.current==='schnarchen' && hut.base!==hut.current)hut.show(hut.base,false)
     if (!signal.aborted) hut.schedulePoint()
   }
   function pop() {
@@ -292,8 +293,10 @@ export function bindPress(hut, signal) {
   button.addEventListener('pointerdown', e => {
     if (!e.isPrimary || e.button !== 0) return
     swiped = false
-    if (!hut.hasAttribute('squish') || !hut.svg?.matches('.stage')) return
+    if (!hut.hasAttribute('squish'))return
     reset()
+    if(hut.mood==='nacht' && hut.context.night)hut.show('schnarchen',false)
+    if(!hut.svg?.matches('.stage'))return
     stage = hut.svg
     const svg = stage.querySelector('svg')
     const matrix = svg?.getScreenCTM()
@@ -312,7 +315,7 @@ export function bindPress(hut, signal) {
   button.addEventListener('pointermove', e => {
     if (!pointer || pointer.pointerId !== e.pointerId) return
     if (Math.hypot(e.clientX - pointer.clientX, e.clientY - pointer.clientY) > 10) {
-      swiped = true
+      swiped = hut.mood!=='nacht'
       end(e)
     }
   }, { signal })

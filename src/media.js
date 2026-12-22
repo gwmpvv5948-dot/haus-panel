@@ -100,7 +100,7 @@ export const levels = (m, ids) =>
       (k) =>
         !m.missing(k) && Number.isFinite(m.attr(k).volume_level) && m.attr(k).supported_features & 4,
     )
-    .map((k) => [k, Math.round(m.attr(k).volume_level * 100)])
+    .map((k) => [k, m.S?.volumeTargets?.get(k)?.value ?? Math.round(m.attr(k).volume_level * 100)])
 export const average = (rows) => Math.floor(rows.reduce((n, [, v]) => n + v, 0) / rows.length) || 0
 export const shift = (rows, value, max) =>
   rows.map(([k, v]) => [k, clamp(v + value - average(rows), typeof max === 'function' ? max(k) : max)])

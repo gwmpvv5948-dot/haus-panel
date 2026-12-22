@@ -71,3 +71,68 @@ test('offline volume sends nothing', () => {
   move(60, true)
   assert.equal(calls.length, 0)
 })
+
+import { setVolumes, syncMedia } from '../src/media-actions.js'
+import { levels } from '../src/media.js'
+
+test('Sonos coalesces writes, masks stale feedback and releases on confirmation', async () => {
+  const calls = [], pending = []
+  const a = {volume_level:0.1,supported_features:4}
+  const m = {C:{},S:{online:true},missing:()=>false,attr:()=>a}
+  const host = {m,queue(){},hass:{callService(domain,action,data){
+    calls.push(data.volume_level)
+    return new Promise(resolve=>pending.push(resolve))
+  }}}
+  const read=()=>levels(m,['media_player.test'])
+  for (const n of [20,30,40,40]) setVolumes(host,read(),n)
+  assert.deepEqual(calls,[0.2])
+  a.volume_level=0.2
+  syncMedia(host)
+  assert.equal(read()[0][1],40)
+  pending.shift()()
+  await Promise.resolve()
+  assert.deepEqual(calls,[0.2,0.4])
+  pending.shift()()
+  await Promise.resolve()
+  syncMedia(host)
+  assert.equal(read()[0][1],40)
+  a.volume_level=0.4
+  syncMedia(host)
+  assert.equal(m.S.volumeTargets.size,0)
+  a.volume_level=0.25
+  assert.equal(read()[0][1],25)
+})
+
+import { bindGestures } from '../src/gestures.js'
+
+test('room Sonos drag sends live, caps volume, flushes return to start and preserves swipes', async () => {
+  const calls = [], ctrl = new AbortController()
+  const tile = Object.assign(new EventTarget(), {
+    dataset:{id:'media_player.room'}, isConnected:true, offsetHeight:100, ariaValueMax:'60',
+    closest:s=>s==='[data-id]:not(:disabled)' || s==='.room' ? tile : null,
+    matches:s=>s.includes('.sonos-volume'), setPointerCapture(){},
+    classList:{add(){},remove(){}}, style:{setProperty(){}}, querySelector:()=>({})
+  })
+  const host={m:{S:{online:true},level:()=>20,missing:()=>false,kind:()=>'media_player',
+    clamp:(n,min,max)=>Math.max(min,Math.min(n,max)),formatLevel:(_,n)=>n+' %'},
+    haptic(){},queue(){},$:()=>({}),changeLevel:(_,before,n)=>calls.push(n),
+    shiftRoom:n=>calls.push('room'+n),tap:()=>calls.push('tap')}
+  bindGestures(tile,host,ctrl.signal)
+  const fire=(type,y,x=0)=>tile.dispatchEvent(Object.assign(new Event('pointer'+type),
+    {button:0,isPrimary:true,pointerId:1,clientX:x,clientY:y}))
+  fire('down',100)
+  fire('move',40)
+  assert.deepEqual(calls,[60])
+  fire('move',80)
+  assert.equal(tile.ariaValueNow,'40')
+  fire('move',100)
+  fire('up',100)
+  fire('down',100)
+  fire('move',100,-70)
+  fire('up',100,-70)
+  fire('down',100)
+  fire('up',100)
+  await new Promise(resolve=>setTimeout(resolve,170))
+  assert.deepEqual(calls,[60,20,'room1','tap'])
+  ctrl.abort()
+})

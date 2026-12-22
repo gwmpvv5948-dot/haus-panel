@@ -15,7 +15,8 @@ function reconcile(old, node) {
   }
   for (const a of node.attributes)
     if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value)
-  children(old, node)
+  // The forecast has its own render cycle, independent of the live power values.
+  if (!node.hasAttribute('data-forecast')) children(old, node)
 }
 function children(parent, source) {
   const before = [...parent.childNodes],

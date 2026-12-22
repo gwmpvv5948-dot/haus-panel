@@ -1,4 +1,7 @@
+import { chores } from './hut-appliances.js'
+import { sleepNames } from './hut-night.js'
 export const additions = {
+  ...sleepNames, ...chores,
   sonne: 'Sonnenbrille',
   kalt: 'Schal & Mütze',
   regen: 'Regenschirm',
@@ -51,7 +54,7 @@ export function conditions(m, now = new Date()) {
   const time = now.getHours() * 60 + now.getMinutes()
   const evening = sun === 'below_horizon'
   const coffee = time >= 360 && time < 600 && (!p.machine || m.state(p.machine) === 'on')
-  return { cold, rain, sunny, evening, coffee, clear: state === 'clear-night' && !rain }
+  return { frost: value != null && value !== "" && temp < 5, cold, rain, sunny, evening, coffee, clear: state === 'clear-night' && !rain }
 }
 export function contextScenes(p, c, mood, trigger, windows, now) {
   const enabled = (s) => s && !p.disabled.includes(s)

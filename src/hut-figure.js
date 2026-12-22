@@ -1,3 +1,4 @@
+import { emotionStyle, listeningDeck } from './hut-emotions.js'
 import { listeningStyle } from './hut-listening.js'
 import { listening } from './hut-media.js'
 import { festiveStyle } from './hut-festive.js'
@@ -8,6 +9,9 @@ import { dancePlayer } from './hut-dances.js'
 import { welcome } from "./hut-welcome.js"
 import { animateIdle } from './hut-rig.js'
 import { bindPress, pressStyle } from './hut-press.js'
+import { washStyle } from './hut-wash.js'
+import { nightStyle } from './hut-dreams.js'
+import { scheduleNight } from './hut-night.js'
 import { randomScene } from './hut-context.js'
 import { composite } from './hut-layers.js'
 import { figure, standard, scenes } from './hut-scenes.js'
@@ -76,8 +80,9 @@ export function registerHut() {
       ]
       constructor() {
         super()
-        this.attachShadow({ mode: 'open' }).innerHTML = '<style>' + style + listeningStyle + pressStyle + festiveStyle + '</style>'
+        this.attachShadow({ mode: 'open' }).innerHTML = '<style>' + style + washStyle + nightStyle + listeningStyle + emotionStyle + pressStyle + festiveStyle + '</style>'
         this.queue = []
+        this.nextReaction = listeningDeck()
         this.media = matchMedia('(prefers-reduced-motion: reduce)')
         this.visibility = e => {
           if (e.type === 'pagehide') this.pageHidden = true
@@ -104,6 +109,7 @@ export function registerHut() {
             this.reminder = this.time() + (this.context.window ? 30000 : pointInterval)
             this.noticeAt = this.time() + noticeInterval
             this.resetIdle()
+            this.nightOpening = this.mood === 'nacht'
             this.show(this.trigger || this.base, false)
           } else this.pause()
         }
@@ -120,6 +126,10 @@ export function registerHut() {
             this.paused
           )
             return
+          // Use the existing body beat, so freezing or pressing also pauses reactions.
+          if (this.svg.dataset.listen && !this.pressing && e.animationName === cycle[this.current]) {
+            this.svg.dataset.listen = this.svg.dataset.listen === 'listen' ? this.nextReaction() : 'listen'
+          }
           if (this.current === 'lupe' && !e.target.classList.contains('glass')) return
           if (this.current === 'traeumen' && !e.target.dataset.first) return
           this.advance()
@@ -128,7 +138,8 @@ export function registerHut() {
       connectedCallback() {
         const root = this.getRootNode()
         this.opening = !sessions.has(root) && !this.hasAttribute('preview')
-        sessions.add(root)
+        this.nightOpening = this.opening
+        if (!this.hasAttribute('preview')) sessions.add(root)
         this.visible = false
         this.pageHidden = false
         this.suspended = document.hidden
@@ -136,7 +147,7 @@ export function registerHut() {
         this.offset = 0
         this.observer = new IntersectionObserver(([e]) => {
           this.visible = e.isIntersecting
-          if (this.visible && this.full && this.svg?.localName === 'svg') this.show(this.current)
+          if (this.visible && this.full && this.svg?.localName === 'svg' && !this.svg.matches('.nsArt')) this.show(this.current)
           this.pause()
         })
         this.observer.observe(this)
@@ -159,6 +170,8 @@ export function registerHut() {
         this.render()
       }
       disconnectedCallback() {
+        clearTimeout(this.demoWashTimer)
+        clearTimeout(this.nightTimer)
         this.endFall?.()
         this.endThought?.()
         this.endWelcome?.()
@@ -194,6 +207,14 @@ export function registerHut() {
           for (const a of svg.getAnimations({ subtree: true }))
             if (paused) a.pause()
             else if (a.playState === 'paused' && !this.hasAttribute('freeze')) a.play()
+        if(this.hasAttribute('wash-demo')){
+          clearTimeout(this.demoWashTimer)
+          if(!paused && this.full){
+            const both=this.getAttribute('wash-demo')==='both'
+            this.demoWashTimer=setTimeout(()=>this.show(this.current==='spuelen'?(both?'waschen':'huepfen'):'spuelen'),4800)
+          }
+        }
+        scheduleNight(this)
         this.dancer?.sync()
         this.rig?.sync()
         if (paused) this.resetPress?.()
@@ -267,6 +288,7 @@ export function registerHut() {
         this.starAt = this.time() + 300000 * (1 + Math.random())
       }
       get trigger() {
+        if(this.context.chore && this.mood==='fein' && !this.context.notice)return this.context.chore
         if (this.mood === 'fein' && !this.context.notice && Object.hasOwn(occasions,this.context.special)) return this.context.special
         const scene = this.context.media != null && this.mood==='fein'
           ? (this.context.notice ? '' : this.context.media) : this.getAttribute('scene')
@@ -280,7 +302,8 @@ export function registerHut() {
         this.context = JSON.parse(this.getAttribute('context') || '{}')
         if (mood === 'alarm' || mood === 'nacht' || !this.full) this.endFall?.()
         if (!this.hasAttribute('preview')) welcome(this, previous, mood)
-        const changeFest = ['special','snow','advent','midnight'].some(k => previous[k] !== this.context[k])
+        const choreChanged=previous.chore!==this.context.chore
+        const changeFest = ['chore','special','snow','advent','midnight'].some(k => previous[k] !== this.context[k])
         if (changeFest) {
           this.event = null
           this.remaining = 0
@@ -335,15 +358,20 @@ export function registerHut() {
         if (previous.motionScore !== this.context.motionScore) this.applyExpression()
         const switchMedia=(mediaChanged || previous.notice!==this.context.notice) && !this.context.special && !this.event && !this.pressing &&
           (this.context.media || previous.media) && (this.current!=='zeigen')
-        if (switchMedia || changeFest || dismissed || rigChanged || changed || this.animated !== this.full || !this.svg || (!this.full && !this.pressing)) {
+        const idle=this.getAttribute('idle')
+        const sleepChanged=mood==='nacht' && (idle!==this.sleepIdle || previous.night?.min!==this.context.night?.min ||
+          previous.night?.max!==this.context.night?.max || previous.base!==this.context.base || previous.night?.began!==this.context.night?.began ||
+          (this.current==='mond' && !this.context.night?.moon && !this.hasAttribute('preview')) || !this.allowed(this.current))
+        this.sleepIdle=idle
+        if (sleepChanged || switchMedia || changeFest || dismissed || rigChanged || changed || this.animated !== this.full || !this.svg || (!this.full && !this.pressing)) {
           this.animated = this.full
           const inspect =
             this.opening && !this.context.window && mood === 'hinweis' && this.allowed('lupe')
           this.opening = false
-          const liveNotice=switchMedia && this.full && mood==='fein' && this.context.notice &&
+          const liveNotice=!this.context.chore && switchMedia && this.full && mood==='fein' && this.context.notice &&
             this.allowed(this.context.media) && (this.context.music || Object.hasOwn(listening,this.context.media))
           if(liveNotice) this.danceAt=this.time()+20000
-          const next = liveNotice ? this.context.media : this.full || this.context.special
+          const next = liveNotice ? this.context.media : this.full || this.context.special || this.context.chore
             ? this.trigger || (inspect ? 'lupe' : this.base)
             : (this.media.matches
                 ? this.trigger ||
@@ -352,15 +380,16 @@ export function registerHut() {
                     : '')
                 : null) || this.base
           this.remaining = next === 'lupe' && !this.trigger ? 2 : 0
-          if (!changeFest && !this.context.special && this.svg && this.full && !this.paused && changed && !this.rig && !this.dancer && mood !== 'alarm') {
+          if (!changeFest && !this.context.special && this.svg && this.full && !this.paused && changed && mood!=='nacht' && this.drawnMood!=='nacht' && !this.rig && !this.dancer && mood !== 'alarm') {
             this.remaining = 0
             return
           }
-          this.show(next, !changeFest)
+          this.show(next, !changeFest || (choreChanged && mood==='fein' && !this.context.notice))
         }
       }
       advance() {
-        if (this.context.special || this.pressing || this.hasAttribute('preview') || this.hasAttribute('preview-idle')) return
+        if(this.context.night && this.mood==='nacht')return
+        if (this.context.chore || this.context.special || this.pressing || this.hasAttribute('preview') || this.hasAttribute('preview-idle')) return
         const now = this.time(),
           base = this.base,
           c = this.context
@@ -450,7 +479,8 @@ export function registerHut() {
           this.greeting = false
         }
       }
-      show(scene, fadeScene = true) {
+      show(scene, fadeScene = true, duration=0) {
+        this.nightDue=duration?this.time()+duration:0
         this.retiring?.remove()
         this.retiring = null
         this.dancer?.stop()
@@ -468,8 +498,10 @@ export function registerHut() {
         template.innerHTML = figure(scene === 'zeigen' ? 'hinweis' : this.event || scene === 'tanzen' ? 'fein' : this.mood, scene, this.drawnRain, this.context)
         this.svg = template.content.firstElementChild
         this.shadowRoot.append(this.svg)
-        if (this.full ? this.svg.getAnimations({ subtree: true }).length : this.hasAttribute('squish'))
+        if (!this.svg.matches('.nsArt') && (this.full ? this.svg.getAnimations({ subtree: true }).length : this.hasAttribute('squish')))
           this.svg = composite(this.svg)
+        if (this.full && Object.hasOwn(listening, scene) && this.svg.classList.contains('stage'))
+          this.svg.dataset.listen = 'listen'
         if (scene === 'tanzen' && this.full) {
           this.svg.classList.add('studio-dance')
           this.dancer = dancePlayer(this)
@@ -485,9 +517,10 @@ export function registerHut() {
         if (old) {
           old.setAttribute('aria-hidden', 'true')
           if (fadeScene && this.full && !this.paused) {
+            const fadeMs=[old,this.svg].some(node=>node.matches('.spuelen,.waschen'))?600:200
             this.retiring = old
-            this.svg.animate([{ opacity: 0 }, { opacity: 1 }], 200)
-            const fade = old.animate([{ opacity: 1 }, { opacity: 0 }], 200)
+            this.svg.animate([{ opacity: 0 }, { opacity: 1 }], fadeMs)
+            const fade = old.animate([{ opacity: 1 }, { opacity: 0 }], fadeMs)
             fade.onfinish = () => {
               old.remove()
               if (this.retiring === old) this.retiring = null

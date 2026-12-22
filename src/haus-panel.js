@@ -1,3 +1,4 @@
+import { pvView } from './pv.js'
 import {loadRooms,authFailure,startGate} from './startup.js'
 import {openSofa,showSofa,lookupSofa,updateSofa} from './sofabaton.js'
 import { loadQueueArt } from './queue-order.js'
@@ -12,8 +13,9 @@ import { syncLife, lifeStyle, trialStyle } from './hut-life.js'
 import { eventScene } from './hut-context.js'
 import { nextBoundary } from './hut-occasions.js'
 import { registerHut } from './hut-figure.js'
+import { observeMachines, choreTimer } from './hut-appliances.js'
 import { hutStyle, initHut, tapHut, saveHut } from './huettchen.js'
-import { libraryAction } from './music-library.js'
+import { filterMusic, libraryAction } from './music-library.js'
 import { splash, auroraStyle, startSplash } from './aurora.js'
 import fleetStyle from './fleet-style.js'
 import {carContacts,carLids,carSoc,demoFleet} from './fleet.js'
@@ -46,7 +48,7 @@ import { gateDirect, gateCheck, gateBackup, gateCommand, confirmGate, gateView }
 import { sceneIcon } from './ui.js'
 import { resolveNotice, recordWater, waterHistory } from './attention.js'
 import { chooseMode } from './home-status.js'
-import { runRoutine } from './routines.js'
+import { editRoutine, runRoutine } from './routines.js'
 import { bindViewport } from './viewport.js'
 import { updateReports } from './power.js'
 import { alarmMonitor } from './alarms.js'
@@ -157,6 +159,7 @@ export class HausPanel extends HTMLElement {
         this.action('ml:spotify:key')
         return
       }
+      if (event.key === 'Enter' && event.target.matches('.ml-filter')) event.target.blur()
       if (event.key === 'Enter' && event.target.matches('.ml-input') && !event.isComposing) {
         event.preventDefault()
         event.target.blur()
@@ -197,6 +200,7 @@ export class HausPanel extends HTMLElement {
       { signal },
     )
     this.shadowRoot.addEventListener('input', (e) => {
+      if (e.target.matches('.ml-filter')) return filterMusic(this,e.target.value)
       if (e.target.matches('.sp-key') && e.inputType === 'insertFromPaste') {
         this.action('ml:spotify:key')
         return
@@ -271,6 +275,7 @@ export class HausPanel extends HTMLElement {
     this.abort.abort()
     this.observer.disconnect()
     this.unsub?.()
+    clearTimeout(this.applianceTick)
     clearTimeout(this.gateTick)
     this.ops?.dispose()
     this.alarms?.dispose()
@@ -305,6 +310,7 @@ export class HausPanel extends HTMLElement {
       this.quickGate = null
     }
     this.unsub?.()
+    clearTimeout(this.applianceTick)
     clearTimeout(this.gateTick)
     this.ops?.dispose()
     this.alarms?.dispose()
@@ -537,7 +543,9 @@ export class HausPanel extends HTMLElement {
   draw() {
     const { S, C, esc } = this.m,
       p = S.page
+    observeMachines(this)
     const gate = gateView(this.m)
+    clearTimeout(this.applianceTick)
     clearTimeout(this.gateTick)
     if (gate?.moving && !gate.timeout) this.gateTick = setTimeout(() => this.queue(), 250)
     else if (gate?.impulse?.refresh)
@@ -596,7 +604,12 @@ export class HausPanel extends HTMLElement {
         180,
       ).onfinish = () => copy.remove()
     }
+    choreTimer(this)
     render(main, content, this.localize)
+    if (p === 'energie') {
+      const forecast = main.querySelector('[data-forecast]')
+      if (forecast) render(forecast, pvView(this.m, new Date()), this.localize)
+    }
     this.checkThoughts?.()
     main.querySelector('haus-huettchen')?.updateGreeting()
     fitRoom(this)
@@ -642,7 +655,7 @@ export class HausPanel extends HTMLElement {
           ? btn('sofabaton', icon('tv') + 'TV', 'SofaBaton X', 'sofa-open')
           : '') +
         '</nav>' +
-        (C.child ? '' : btn('scenes', icon('spark', 26), 'Szenen', 'glass sparkle')),
+        (C.child ? '' : btn('scenes', icon('layers', 26), 'Szenen', 'glass sparkle')),
       this.localize,
     )
     if (this.boot && S.online) this.boot.ready(C.startCounts)
@@ -835,15 +848,17 @@ export class HausPanel extends HTMLElement {
       })
     }
     if (value === 'sofabaton' && !this.m?.S.demo) return openSofa(this)
+    if (value.startsWith('editRoutine:')) return editRoutine(this,value.split(':')[1])
     if (value === 'menu') {
       this.close()
       return this.emit('hass-toggle-menu')
     }
     if (!this.m) return
     const { S, C, name, esc, attr } = this.m
-    if (C.child && value.startsWith('mp:') && !/^mp:(remove|raise|lower|play|prev|next|mute|repeat|shuffle|queue|moreQueue|back)(:|$)/.test(value)) return
-    if (C.child && !/^(media|album|ml|mp):/.test(value) && value !== 'detail:hutLife' && !/^(?:heat|water|waterDay|security|sc:history|sc:event|puls|mute|raeume|energie|years|room|nextRoom|prevRoom|expandRoom|roomClimate|airMetric|airDays|luft|aqTab|aqRoom|aqMore|aqTable|aqCell|weather|close|color|dial|minus|plus|toggle|fanSheet|fan|hut|hutLife|hutPet|hutPress|hutPush|hutOptions|hutSave|trial|studio|studioBack|book|thought)(?:$|:)/.test(value)) return
+    if (C.child && value.startsWith('mp:') && !/^mp:(remove|move|play|prev|next|mute|repeat|shuffle|queue|moreQueue|back)(:|$)/.test(value)) return
+    if (C.child && !/^(media|album|ml|mp):/.test(value) && value !== 'detail:hutLife' && !/^(?:heat|water|waterDay|security|sc:history|sc:event|puls|mute|raeume|energie|pvDay|years|room|nextRoom|prevRoom|expandRoom|roomClimate|airMetric|airDays|luft|aqTab|aqRoom|aqMore|aqTable|aqCell|weather|close|color|dial|minus|plus|toggle|fanSheet|fan|hut|hutLife|hutPet|hutPress|hutPush|hutOptions|hutSave|trial|studio|studioBack|book|thought)(?:$|:)/.test(value)) return
     if (/^ac(?:Set|Reload|Resume|Step)?(?:$|:)/.test(value)) return acAction(this,value)
+    if (value.startsWith('pvDay:')) { S.pvDate = value.slice(6); return this.queue() }
     if(value.startsWith('fc:'))return carAction(this,...value.split(':').slice(1))
     if(C.fleet?.length&&(value==='car'||value==='detail:car'||value.startsWith('car:'))){
       S.carIndex=Number(value.split(':')[1])||0

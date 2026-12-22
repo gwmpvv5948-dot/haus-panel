@@ -1,3 +1,7 @@
+import {completionSensors} from './hut-finished.js'
+import { applianceDefaults, choreScene, chores } from './hut-appliances.js'
+import { nightContext, dreamSignal } from './hut-night.js'
+import { houseSleep } from './hut-sleep.js'
 import { partyActive } from './home-status.js'
 import { playback, listening } from './hut-media.js'
 import { occasion, occasions, birthdayHelper, birthdayValue } from './hut-occasions.js'
@@ -39,6 +43,8 @@ const extras = {
   sabbern: 'Sabbern',
 }
 const defaults = {
+  sleepBase:'seite',sleepMin:10,sleepMax:20,moon:'',deliverySignal:'',guestSignal:'',dayDream:true,
+  choreMinutes:2,dishesAtNight:false,
   outdoor: '',
   solar: '',
   rainSensor: '',
@@ -69,7 +75,7 @@ export function initHut(m, states, options) {
   try {
     saved = JSON.parse(localStorage.getItem(storageKey))
   } catch {}
-  const prefs = (m.hut = { ...defaults, ...saved, ...options })
+  const prefs = (m.hut = { ...defaults, ...applianceDefaults(states), ...saved, ...options })
   if (!['gentle', 'normal', 'strong'].includes(prefs.strength)) prefs.strength = 'normal'
   if (!Array.isArray(prefs.classes)) prefs.classes = defaults.classes
   if (!['full', 'blink', 'off'].includes(prefs.motion)) prefs.motion = defaults.motion
@@ -93,7 +99,8 @@ export function initHut(m, states, options) {
   for (const id of [
     ...prefs.sensors,
     ...prefs.available,
-    prefs.mode, prefs.eventWeather, prefs.calendar, prefs.partyEntity, prefs.holidayEntity,
+    ...completionSensors(prefs), prefs.spuelen?.id, prefs.waschen?.id,
+    prefs.moon || 'sensor.moon_phase', prefs.deliverySignal, prefs.guestSignal, prefs.mode, prefs.eventWeather, prefs.calendar, prefs.partyEntity, prefs.holidayEntity,
     'zone.home', m.C.homeStatus, ...prefs.personIds, ...prefs.personIds.map(birthdayHelper),
     m.C.weather,
     'sun.sun',
@@ -118,6 +125,9 @@ export function hutState(m, count, now = new Date()) {
   }
   const opsAlarm = redOpsAlarm(m)
   if (opsAlarm) return { mood: 'alarm', text: 'Alarm · HAUS-OPS', alarm: opsAlarm }
+  const sleep = houseSleep(m, now)
+  if (sleep && !count && !m.ambience?.critical)
+    return { mood: 'nacht', text: 'Gute Nacht', sleepingHome: true }
   if (count) return { mood: 'hinweis', text: count + ' Hinweis' + (count === 1 ? '' : 'e') }
   const time =
     String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
@@ -132,28 +142,13 @@ export function hutState(m, count, now = new Date()) {
     mode &&
     (mode.startsWith('scene.') ? Date.parse(m.state(mode)) > cutoff : m.state(mode) === 'on')
   const asleep = m.hut.life && m.life && !m.S.demo ? m.life.activity === 'traeumen' : night
-  return asleep || active
+  return (sleep ?? asleep) || active
     ? { mood: 'nacht', text: 'Gute Nacht' }
     : { mood: 'fein', text: 'Alles fein' }
 }
 
 export function hutTrigger(m, mood, now) {
   const p = m.hut
-  const time = now.getHours() * 60 + now.getMinutes()
-  const [h, min] = p.start.split(':').map(Number)
-  const elapsed = (time - h * 60 - min + 1440) % 1440
-  const scheduled =
-    p.start !== p.end &&
-    elapsed < (Number(p.end.slice(0, 2)) * 60 + Number(p.end.slice(3)) - h * 60 - min + 1440) % 1440
-  const active =
-    p.mode &&
-    (p.mode.startsWith('scene.') ? Date.parse(m.state(p.mode)) > 0 : m.state(p.mode) === 'on')
-  if (active && p.mode.startsWith('scene.')) m.hutSince = Date.parse(m.state(p.mode))
-  else if (active && !m.hutActive)
-    m.hutSince = Date.parse(m.S.entities[p.mode]?.last_changed) || +now
-  m.hutActive = active
-  if (mood === 'nacht' && (scheduled ? elapsed < 5 : active && now - m.hutSince < 300000))
-    return 'wegnicken'
   if (
     mood === 'alarm' &&
     (redOpsAlarm(m) ||
@@ -169,22 +164,29 @@ export function hutTrigger(m, mood, now) {
 
 export function hutCore(m, count, fallback, now = new Date()) {
   if (!m.hut?.enabled || (!m.S.online && !Object.keys(m.S.entities).length)) return fallback
-  let { mood, text, alarm } = hutState(m, count, now)
-  const event = occasion(m, mood, now)
+  let { mood, text, alarm, sleepingHome } = hutState(m, count, now)
+  if(count && mood==='hinweis')sleepingHome=houseSleep(m,now)
+  const event = sleepingHome && count ? {} : occasion(m, mood, now)
   if (event.special && mood === 'nacht') { mood = 'fein'; text = 'Alles fein' }
+  const chore=choreScene(m,mood,event,now)
+  if(chore && mood==='nacht'){mood='fein';text='Alles fein'}
   const figureMood = mood === 'hinweis' ? 'fein' : mood
+  const weatherNow=conditions(m,now)
   const context = contextScenes(
     m.hut,
-    conditions(m, now),
+    weatherNow,
     figureMood,
     hutTrigger(m, mood, now),
     [],
     now,
   )
+  if(mood==='nacht')Object.assign(context,nightContext(m,now,weatherNow,sleepingHome))
+  else dreamSignal(m,now)
   Object.assign(context,event)
+  if(chore){context.chore=chore;context.trigger=chore}
   if (event.snow && !event.special) context.weather = 'schnee'
   context.notice = mood === 'hinweis'
-  if (figureMood==='fein' && !m.ambience?.critical) {
+  if (!chore && figureMood==='fein' && !m.ambience?.critical) {
     context.media=playback(m)
     context.music=context.media==='tanzen'
   }
@@ -205,7 +207,7 @@ export function hutCore(m, count, fallback, now = new Date()) {
   const { trigger } = context
   const prefs = m.hut
   const label = m.esc(event.greeting || text.replace('Alarm · ', 'Alarm: '))
-  return `<div class="glass core hut" ${activity ? 'data-life="' + m.esc(activity) + '"' : ''} data-mood="${mood}" aria-live="polite">
+  return `<div class="glass core hut" ${sleepingHome && count ? 'data-night-notice' : ''} ${activity ? 'data-life="' + m.esc(activity) + '"' : ''} data-mood="${mood}" aria-live="polite">
     <button data-action="hut" ${feeling && ['fein','hinweis'].includes(mood) ? 'data-touch' : ''} data-source="${alarm || ''}" aria-label="${label}">
     <haus-huettchen ${context.hairDay ? 'bad-hair' : ''} ${prefs.squish ? 'squish' : ''} ${prefs.vibration ? 'vibration' : ''} ${prefs.sound ? 'sound' : ''} strength="${prefs.strength}" context="${m.esc(JSON.stringify(context))}" mood="${figureMood}" scene="${trigger}" idle="${prefs.random ? m.esc(prefs.frequency) : 'off'}" disabled-scenes="${m.esc(prefs.disabled.join(' '))}" motion="${m.hut.motion}" label="${label}"></haus-huettchen>
     <strong>${alarm ? 'Alarm ·<small>' + m.esc(text.slice(8)) + '</small>' : event.greeting ? label : mood === 'fein' && feeling ? feeling.mood : text}</strong>${feeling && ['fein','hinweis'].includes(mood) ? `<span class="hut-score">Laune ${feeling.score}/10</span>` : ''}</button>
@@ -222,6 +224,7 @@ export const hutStyle = festiveCircles + `
 .hut[data-mood=hinweis]{border-color:#f0b450;--c:#f0b45088}
 .hut[data-mood=alarm]{border-color:#f0645a;background:radial-gradient(#ff716333,#90292e88);--c:#f0645a}
 .hut[data-mood=nacht]{border-color:#8c96f0;background:radial-gradient(#344481aa,#111735cc);--c:#8c96f088}
+.hut[data-night-notice]{border-color:#f0b450}
 .hut>button{position:absolute;inset:0;border-radius:50%;display:flex;flex-direction:column;gap:0}
 .hut>button.hut-diary{inset:calc(100% + 1px) auto auto 50%;translate:-50% -50%;width:44px;height:44px;align-items:center;justify-content:center;z-index:2;color:#fff4db}
 .hut-diary:before{content:'';position:absolute;inset:5px;border:1px solid #ffe6bc85;background:linear-gradient(145deg,#62483e,#30273d);border-radius:50%;box-shadow:0 3px 9px #19112050;z-index:-1}
@@ -376,7 +379,32 @@ export function hutOptions(host) {
   ${source('weather','Wetter','weather')}
   ${source('solar','PV-Tagesertrag','sensor')}
   ${source('music','Musik','media_player')}` : ''}
+  <details><summary>Haushalt · Spülen und Waschen</summary>
+  <small>Kurze Auftritte während des Programms. Bei zwei aktiven Geräten wechseln sie sich ab. Szenen einzeln unter „Szenen auswählen“ aktivieren.</small>
+  ${Object.entries(chores).map(([k,label])=>{
+    const a=p[k]
+    const ids=Object.entries(host.hass.states).filter(([id])=>/^(sensor|binary_sensor|input_boolean)\./.test(id))
+      .map(([id,e])=>[id,e.attributes?.friendly_name||id])
+    if(a.id&&!ids.some(([id])=>id===a.id))ids.push([a.id,a.id])
+    return `<h3>${label}</h3>
+    <label>Entität<select name="${k}Id">${options([['','Aus'],...ids],a.id)}</select></label>
+    <label>Signal<select name="${k}Type">${options([['status','Status'],['power','Leistung']],a.power?'power':'status')}</select></label>
+    <small>Nur für Leistungssensoren</small>
+    ${Object.entries({start:'Start über (W)',delay:'Start nach (Sek.)',end:'Ende unter (W)',stop:'Ende nach (Sek.)'}).map(([key,title])=>
+      `<label>${title}<input type="number" min="0" name="${k}-${key}" value="${a[key]}"></label>`).join('')}`
+  }).join('')}
+  <label>Abstand (Min.)<input type="number" min="1" max="120" name="choreMinutes" value="${p.choreMinutes}"></label>
+  ${check('dishesAtNight','Spülen auch nachts',p.dishesAtNight)}</details>
   <h3>Nachtruhe</h3>
+  <label>Schlafposition<select name="sleepBase">${options([['seite','Seitenlage'],['muetze','Schlafmütze']],p.sleepBase)}</select></label>
+  <label>Wechsel frühestens (Min.)<input type="number" min="1" max="720" name="sleepMin" value="${p.sleepMin}"></label>
+  <label>Wechsel spätestens (Min.)<input type="number" min="1" max="720" name="sleepMax" value="${p.sleepMax}"></label>
+  ${select('moon','Mondphase',/^sensor\./,'Automatisch')}
+  ${check('dayDream','Tagesereignisse im Traum',p.dayDream)}
+  ${select('deliverySignal','Paket erhalten',/^(binary_sensor|input_boolean|input_button)\./,'Kein Signal')}
+  ${select('guestSignal','Besuch',/^(binary_sensor|input_boolean|input_button)\./,'Kein Signal')}
+  <small>Schlafszenen einzeln unter „Szenen auswählen“ aktivieren. Bei weniger als 5 °C ersetzt die Kuscheldecke die Schlafmütze.</small>
+  ${host.m.C.homeStatus ? '<small>Bei „Schlafen“ bleibt Hüttchen bis zum Wechsel des Home-Status im Nachtmodus. „Guten Morgen“ setzt ihn auf „Zuhause“.</small>' : ''}
   ${host.m.life?.plan ? `<small>Für alle Geräte · Zeiten in der Zeitzone von Home Assistant. Die Raumtemperatur beeinflusst das Wohlbefinden.</small>
   <label>Schlafbeginn<input type="time" name="lifeStart" value="${host.m.life.plan.start}"></label>
   <label>Aufwachen<input type="time" name="lifeEnd" value="${host.m.life.plan.end}"></label>
@@ -384,7 +412,7 @@ export function hutOptions(host) {
   ${host.m.life && !host.m.S.demo ? '<small>Auf diesem Gerät · Die folgenden Uhrzeiten gelten bei deaktivierter oder nicht verfügbarer Simulation.</small>' : ''}
   <label>Von<input type="time" name="start" value="${p.start}"></label>
   <label>Bis<input type="time" name="end" value="${p.end}"></label>
-  <label>Nachtmodus<select name="mode">${options([['', 'Nur Uhrzeit'], ...modes.map(([id, e]) => [id, e.attributes.friendly_name || id])], p.mode)}</select></label>
+  <label>Nachtmodus<select name="mode">${options([['', host.m.C.homeStatus ? 'Uhrzeit und Home-Status' : 'Nur Uhrzeit'], ...modes.map(([id, e]) => [id, e.attributes.friendly_name || id])], p.mode)}</select></label>
   <small>Gleiche Zeiten deaktivieren den Zeitplan. Eine Szene gilt bis zur nächsten Endzeit.</small>
   <h3>Alarm anzeigen bei</h3><small>Die Alarmanlage zählt immer. Diese Auswahl betrifft nur die Figur.</small>
   ${Object.entries(hazards)
@@ -412,7 +440,19 @@ export async function saveHut(host) {
       return host.toast('Geburtstag wurde geändert. Bitte Einstellungen neu öffnen.')
     updates.push({entity_id,value})
   }
+  const machines={}
+  for(const k of Object.keys(chores)){
+    const a=machines[k]={id:field(k+'Id').value,power:field(k+'Type').value==='power'}
+    for(const key of ['start','delay','end','stop']){
+      const v=a[key]=field(k+'-'+key).valueAsNumber
+      if(!Number.isFinite(v)||v<0||v>86400)return host.toast('Bitte die Haushaltswerte prüfen')
+    }
+    if(a.power && a.end>=a.start)return host.toast('Endleistung muss unter der Startleistung liegen')
+  }
+  const choreMinutes=field('choreMinutes').valueAsNumber
+  if(!(choreMinutes>=1&&choreMinutes<=120))return host.toast('Abstand von 1 bis 120 Minuten wählen')
   const opts = {
+    ...machines,choreMinutes,dishesAtNight:field('dishesAtNight').checked,
     ...(Object.keys(legacy).length ? {birthdays:legacy} : {}),
     advent:field('advent').checked, birthdayNames:field('birthdayNames').checked,
     autoHoliday:field('autoHoliday').checked,
@@ -425,6 +465,9 @@ export async function saveHut(host) {
     ...Object.fromEntries(
       ['outdoor', 'solar', 'rainSensor', 'machine','eventWeather','calendar','partyEntity','holidayEntity'].map((k) => [k, field(k).value]),
     ),
+    sleepBase:field('sleepBase').value,sleepMin:field('sleepMin').valueAsNumber,sleepMax:field('sleepMax').valueAsNumber,
+    deliverySignal:field('deliverySignal').value,guestSignal:field('guestSignal').value,
+    moon:field('moon').value,dayDream:field('dayDream').checked,
     squish: field('squish').checked,
     vibration: field('vibration').checked,
     sound: field('sound').checked,
@@ -443,6 +486,8 @@ export async function saveHut(host) {
     mode: field('mode').value,
     classes: Object.keys(hazards).filter((k) => field(k).checked),
   }
+  if(![opts.sleepMin,opts.sleepMax].every(v=>Number.isInteger(v)&&v>=1&&v<=720)||opts.sleepMax<opts.sleepMin)
+    return host.toast('Bitte ein aufsteigendes Intervall von 1 bis 720 Minuten angeben')
   if (!Number.isFinite(opts.coldAt) || !Number.isFinite(opts.solarAt))
     return host.toast('Bitte Grenzwerte angeben')
   if (!opts.start || !opts.end) return host.toast('Bitte beide Uhrzeiten angeben')
@@ -473,7 +518,7 @@ export function tapHut(host) {
   const button = core.querySelector('button')
   if (!host.m.hut.squish) core.querySelector('haus-huettchen').jump()
   if (button.dataset.source) return host.action('info:' + button.dataset.source)
-  if (core.dataset.mood === 'hinweis') {
+  if (core.dataset.mood === 'hinweis' || core.hasAttribute('data-night-notice')) {
     if (host.m.hutWindows?.length) return host.show('hutWindows')
     const first = host.$('.attention-list h3 + *')
     const action = first?.dataset.hutAction || first?.querySelector('[data-action]')?.dataset.action

@@ -2,6 +2,18 @@ import { additions, conditions, contextScenes, eventScene } from './hut-context.
 
 // Isolated fixtures use the same condition and priority rules as the live orb.
 export const demos = [
+  ['Spülmaschine an','fein',{idle:'spuelen'}],
+  ['Waschmaschine an','fein',{idle:'waschen'}],
+  ['Spülmaschine · Fenster offen','hinweis',{minutes:2}],
+  ['Spülmaschine · Nacht','nacht',{idle:'seite'}],
+  ['Nachtbeginn', 'nacht', {idle:'schafe'}],
+  ['Standard nachts', 'nacht', {idle:'seite'}],
+  ['Tiefer Schlaf', 'nacht', {idle:'rotz'}],
+  ['Kuschelzeit', 'nacht', {idle:'teddy'}],
+  ['Nach einem sonnigen Tag', 'nacht', {idle:'traum'}],
+  ['Vollmond', 'nacht', {idle:'mond'}],
+  ['02:30 Uhr', 'nacht', {idle:'wandeln'}],
+  ['03:00 Uhr · Fenster offen', 'hinweis', {minutes:2,hour:3}],
   ['Sonne · 24 °C', 'fein', { weather: 'sunny', temp: 24 }],
   ['Kälte · 3 °C', 'fein', { temp: 3 }],
   ['Regen bei jeder Temperatur', 'fein', { weather: 'rainy', temp: 3 }],
@@ -71,11 +83,14 @@ export function demoScene([
   }
 }
 export function demoCards(moodFilter) {
-  return demos
+  const household = moodFilter && moodFilter!=='fein' ? '' :
+    [['both','Beide Geräte','Wechsel · Zeitraffer'],['end','Programmende','Zurück zu Alles fein']].map(([key,title,caption])=>
+      `<article data-mood="fein"><span><haus-huettchen preview wash-demo="${key}" mood="fein" scene="spuelen" label="${title}"></haus-huettchen></span><b>${title}</b><small>${caption}</small></article>`).join('')
+  return household+demos
     .filter(([, mood]) => !moodFilter || mood === moodFilter)
     .map((demo) => {
       const { label, mood, scene, caption, rain } = demoScene(demo)
-      return `<article data-mood="${mood}"><span><haus-huettchen preview mood="${mood}" scene="${scene}" context='{"rain":${rain}}' label="${caption}"></haus-huettchen></span><b>${caption}</b><small>${label}</small></article>`
+      return `<article data-mood="${mood}"><span><haus-huettchen preview mood="${mood}" scene="${scene}" context='{"rain":${rain}${scene==="traum"?',"night":{"dream":"sun"}':""}}' label="${caption}"></haus-huettchen></span><b>${caption}</b><small>${label}</small></article>`
     })
     .join('')
 }

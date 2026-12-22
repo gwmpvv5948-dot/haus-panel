@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="360"><foreignObject width="390" height="360"><div xmlns="http://www.w3.org/1999/xhtml" style="height:360px"><style>.md-search{display:grid;justify-items:center;align-content:center;min-height:100%;gap:12px;padding:8px 0 16px;text-align:center;line-height:1.45;font-weight:600}
+.md-orbit{position:relative;width:clamp(124px,24dvh,208px);aspect-ratio:1;display:grid;place-items:center;isolation:isolate}
+.md-orbit:before{content:"";position:absolute;inset:-12%;background:radial-gradient(ellipse at 37% 40%,#ae55ff66,transparent 50%),radial-gradient(ellipse at 64% 60%,#39ffd644,transparent 46%)}
+.md-spectrum,.md-stars{position:absolute;inset:0}
+.md-spectrum i{position:absolute;top:6%;left:49%;width:2%;height:44%;transform:rotate(var(--spin));transform-origin:50% 100%}
+.md-spectrum i:before{content:"";display:block;width:100%;height:32%;border-radius:8px;background:hsl(var(--tone) 96% 74%);transform-origin:bottom;transform:scaleY(.65)}
+.md-vinyl{position:absolute;inset:22%;border-radius:50%;border:1px solid #fff4;box-shadow:0 0 14px #b881ff66;background:repeating-radial-gradient(circle,transparent 0 3px,#ffffff17 3px 4px),conic-gradient(#100d22,#463962 12%,#100d22 24% 49%,#304858 62%,#100d22 75%)}
+.md-label{position:absolute;inset:37%;background:linear-gradient(135deg,#affff1,#c8acff 60%,#ffb4de);color:#171433;display:grid;place-items:center;border-radius:50%}
+.md-stars span{position:absolute;color:#fff;text-shadow:0 0 9px #ffa6eb;left:8%;top:9%;font-size:21px}
+.md-stars span:nth-child(2){left:85%;top:73%;font-size:26px}
+.md-stars span:last-child{left:79%;top:2%;font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+ .md-spectrum{animation:md-turn 14s linear infinite}
+ .md-spectrum i:before{animation:md-beat var(--beat) ease-in-out var(--delay) infinite}
+ .md-vinyl{animation:md-turn 2.6s linear infinite reverse}
+ .md-label{animation:md-pulse .86s ease-in-out infinite}
+ .md-stars{animation:md-turn 9s linear reverse infinite}
+ .md-stars span{animation:md-flash 1.7s ease-in-out infinite alternate}
+ .md-stars span:nth-child(2){animation-delay:-1s}
+ .md-stars span:last-child{animation-delay:-.5s}
+}
+@keyframes md-turn{to{transform:rotate(360deg)}}
+@keyframes md-beat{0%,100%{transform:scaleY(.24)}32%{transform:scaleY(1.14)}55%{transform:scaleY(.4)}76%{transform:scaleY(.83)}}
+@keyframes md-pulse{40%{transform:scale(1.12) rotate(-10deg)}}
+@keyframes md-flash{from{opacity:.3;transform:scale(.5)}to{opacity:1;transform:scale(1.12) rotate(90deg)}}
+ .md-search{box-sizing:border-box;height:100%;color:#fff;font:600 14px system-ui;background:radial-gradient(ellipse at 18% 0%,#362145,transparent 70%),radial-gradient(ellipse at 98% 90%,#153741,transparent 64%),#100e21;border-radius:26px}.md-orbit{width:202px}</style><div class="md-search" role="status">
+    <div class="md-orbit" aria-hidden="true">
+      <div class="md-spectrum"><i style="--spin:0deg;--delay:-0ms;--beat:640ms;--tone:170"></i><i style="--spin:11.25deg;--delay:-137ms;--beat:720ms;--tone:172"></i><i style="--spin:22.5deg;--delay:-274ms;--beat:800ms;--tone:176"></i><i style="--spin:33.75deg;--delay:-411ms;--beat:880ms;--tone:184"></i><i style="--spin:45deg;--delay:-548ms;--beat:960ms;--tone:194"></i><i style="--spin:56.25deg;--delay:-685ms;--beat:640ms;--tone:207"></i><i style="--spin:67.5deg;--delay:-822ms;--beat:720ms;--tone:221"></i><i style="--spin:78.75deg;--delay:-39ms;--beat:800ms;--tone:236"></i><i style="--spin:90deg;--delay:-176ms;--beat:880ms;--tone:252"></i><i style="--spin:101.25deg;--delay:-313ms;--beat:960ms;--tone:269"></i><i style="--spin:112.5deg;--delay:-450ms;--beat:640ms;--tone:284"></i><i style="--spin:123.75deg;--delay:-587ms;--beat:720ms;--tone:298"></i><i style="--spin:135deg;--delay:-724ms;--beat:800ms;--tone:311"></i><i style="--spin:146.25deg;--delay:-861ms;--beat:880ms;--tone:321"></i><i style="--spin:157.5deg;--delay:-78ms;--beat:960ms;--tone:329"></i><i style="--spin:168.75deg;--delay:-215ms;--beat:640ms;--tone:333"></i><i style="--spin:180deg;--delay:-352ms;--beat:720ms;--tone:335"></i><i style="--spin:191.25deg;--delay:-489ms;--beat:800ms;--tone:333"></i><i style="--spin:202.5deg;--delay:-626ms;--beat:880ms;--tone:329"></i><i style="--spin:213.75deg;--delay:-763ms;--beat:960ms;--tone:321"></i><i style="--spin:225deg;--delay:-900ms;--beat:640ms;--tone:311"></i><i style="--spin:236.25deg;--delay:-117ms;--beat:720ms;--tone:298"></i><i style="--spin:247.5deg;--delay:-254ms;--beat:800ms;--tone:284"></i><i style="--spin:258.75deg;--delay:-391ms;--beat:880ms;--tone:269"></i><i style="--spin:270deg;--delay:-528ms;--beat:960ms;--tone:253"></i><i style="--spin:281.25deg;--delay:-665ms;--beat:640ms;--tone:236"></i><i style="--spin:292.5deg;--delay:-802ms;--beat:720ms;--tone:221"></i><i style="--spin:303.75deg;--delay:-19ms;--beat:800ms;--tone:207"></i><i style="--spin:315deg;--delay:-156ms;--beat:880ms;--tone:194"></i><i style="--spin:326.25deg;--delay:-293ms;--beat:960ms;--tone:184"></i><i style="--spin:337.5deg;--delay:-430ms;--beat:640ms;--tone:176"></i><i style="--spin:348.75deg;--delay:-567ms;--beat:720ms;--tone:172"></i></div>
+      <div class="md-vinyl"></div>
+      <div class="md-label"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-3v13M9 18a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3"/></svg></div>
+      <div class="md-stars"><span>✦</span><span>✧</span><span>✦</span></div>
+    </div>
+    <div>GPT-6.2 Sol sucht passende Songs …</div>
+  </div></div></foreignObject></svg>

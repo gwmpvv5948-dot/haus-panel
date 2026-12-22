@@ -70,7 +70,7 @@ test('three morning lights, no garden, no ventilation, no dimming of relay', () 
   )
   assert.deepEqual(
     list.slice(2).map((c) => c.data),
-    [{}, { brightness_pct: 30 }, { brightness_pct: 30 }],
+    [{}, { brightness_pct: 100 }, { brightness_pct: 100 }],
   )
 })
 test('manual confirmation sends only planned commands and reports failed targets', async () => {
@@ -145,4 +145,17 @@ test('morning ends at 11 on local weekends and at 10 on weekdays', () => {
     assert.equal(at(end + ':00:00'), null)
     assert.equal(at('05:00:00'), 'morning')
   }
+})
+
+test('Morning raises already lit dimmers to full brightness', () => {
+  let brightness = 77
+  const commands = steps({
+    ...m,
+    state: id => id === 'sun.sun' ? 'below_horizon' : 'on',
+    attr: () => ({ supported_color_modes: ['brightness'], brightness }),
+  }, 'morning').filter(c => c.id.startsWith('light.'))
+  assert.equal(commands.length, 2)
+  assert.ok(commands.every(c => c.data.brightness_pct === 100 && !c.done()))
+  brightness = 255
+  assert.ok(commands.every(c => c.done()))
 })

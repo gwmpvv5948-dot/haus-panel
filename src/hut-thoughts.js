@@ -1,3 +1,5 @@
+import {acknowledged,dismissTask,dueTask,markTask,finishedKey,finishedLines} from './hut-finished.js'
+import { washKey, washPools } from './hut-wash-lines.js'
 import { audioKey, audioLines } from './hut-listening-lines.js'
 import { listening, playback } from './hut-media.js'
 import { library } from './hut-library.js'
@@ -97,6 +99,8 @@ export function previewThought(host) {
   const lines = {Müde:'Mein Gähnen hat schon ein Echo.',Glücklich:'Noch einmal kraulen und ich schnurre!',Geborgen:'Zzz … Solarstrom …',Unbehaglich:'Ich hätte gern ein bisschen mehr Gemütlichkeit.'}
   t.thought?.clear?.()
   const key=tone(t.motionScore ?? t.presetMood)
+  const wash=washKey(t.scene,t.motionScore ?? Number(host.$('.hut-test [data-trial=motionScore]')?.value || 5))
+  if(wash)return show(host,t,washPools[wash][t.index%washPools[wash].length])
   if(Object.hasOwn(listening,t.scene)) {
     const lines=audioLines[audioKey(t.scene,tone(t.motionScore ?? Number(host.$('.hut-test [data-trial=motionScore]')?.value || 5)))]
     return show(host,t,lines[t.index%lines.length])
@@ -110,7 +114,7 @@ function show(host, target, text, reply=false) {
   requestAnimationFrame(()=>{
     if (target.thought !== item || !host.isConnected) return
     const el = host.$(target===host.m ? '.hut haus-huettchen' : '.hut-test haus-huettchen')
-    if (!el?.full || Object.hasOwn(listening,el.current) || el.dataset?.fest || el.dancer || el.mood==='alarm' || el.mood==='nacht' || el.endFall || el.endWelcome) return
+    if (!el?.full || washKey(el.current) || Object.hasOwn(listening,el.current) || el.dataset?.fest || el.dancer || el.mood==='alarm' || el.mood==='nacht' || el.endFall || el.endWelcome) return
     // Let the bubble coexist with the scheduled badge without covering the figure.
     if (el.context?.notice && (el.current !== 'huepfen' || el.noticeAt-el.time()<500)) return
     el.endThought?.()
@@ -145,6 +149,12 @@ export function replyThought(host) {
   const target=host.detail?.[0]==='hutTest' ? host.detail[1] : host.m
   if(!target.thought)return
   target.thought.clear?.()
+  if(target.thought.task){
+    const {task,stamp}=target.thought
+    target.thought=null
+    host.queue()
+    return dismissTask(host,target,task,stamp)
+  }
   if(target.thought.reply){ target.thought=null; host.queue(); return }
   show(host,target,pick(replies[tone(target.motionScore ?? target.ambience?.mood ?? target.presetMood)] || [...library.tap,'Ihr hört mir ja wirklich zu! ♥','Das bleibt aber unter uns, ja?','Ha! Ich wusste, ihr seid neugierig.']),true)
 }
@@ -205,7 +215,7 @@ export function startThoughts(host, signal) {
   }
   const personal=host.personalDecks ??= personalDecks()
   const local = host.localThoughtDecks ??= new Map()
-  const pools={...audioLines,wind:hairLines,night:nightLines,music:[...library.music,...reminders.music]}
+  const pools={...finishedLines,...washPools,...audioLines,wind:hairLines,night:nightLines,music:[...library.music,...reminders.music]}
   function deckFor(key) {
     if(!local.has(key)) local.set(key,thoughtDeck(pools[key] ?? library[key]))
     return local.get(key)
@@ -213,9 +223,22 @@ export function startThoughts(host, signal) {
   function namedDeck(touch){
     return touch?.name && touch.name!=='Jemand' ? personal[touch.action] : null
   }
+  let lastChore
   function spontaneous() {
     if(!ready() || host.m.thought || Date.now()-last<10000) return schedule(1000)
     const m=host.m, el=host.$('.hut haus-huettchen')
+    const chore=el.context?.chore
+    if(chore && chore===el.current){
+      const key=washKey(chore,el.context.motionScore ?? m.ambience?.mood)
+      if(key){
+        const deck=deckFor(key)
+        if(emit(deck.peek())){
+          deck.shown()
+          m.thought.chore=chore
+        }
+        return
+      }
+    }
     const topics=Object.keys(reminders).filter(key=>(key!=='music'||playback(m)==='tanzen') && m.ambience?.reminders?.includes(key))
     if(reminderTurn && topics.length){
       const topic=topics[(topics.indexOf(lastTopic)+1)%topics.length]
@@ -234,6 +257,16 @@ export function startThoughts(host, signal) {
       return
     }
     reminderTurn=true
+    const task=el.mood==='fein' && !el.context?.special && dueTask(m)
+    if(task){
+      const deck=deckFor(finishedKey(task,el.context?.motionScore ?? m.ambience?.mood))
+      if(emit(deck.peek())){
+        deck.shown()
+        Object.assign(m.thought,{task,stamp:m.machines[task].finished})
+        markTask(m,task)
+      }
+      return
+    }
     if(host.$('.hut').dataset.mood==='nacht'){
       const deck=deckFor('night')
       if(emit(deck.peek())) deck.shown()
@@ -290,6 +323,19 @@ export function startThoughts(host, signal) {
       clearTimeout(pending)
       schedule(10000)
     }
+    if(m.thought?.task && (acknowledged(m,m.thought.task,m.thought.stamp) || m.machines?.[m.thought.task]?.finished!==m.thought.stamp || el?.mood!=='fein')){
+      m.thought.clear?.()
+      m.thought=null
+      host.queue()
+    }
+    const chore=visible && el.context?.chore
+    if(m.thought?.chore && m.thought.chore!==chore){
+      m.thought.clear?.()
+      m.thought=null
+      host.queue()
+    }
+    if(chore && chore!==lastChore)schedule(900)
+    lastChore=chore
     const topics=(a?.reminders || []).filter(key=>key!=='music'||playback(m)==='tanzen')
     if(a?.hairDay===false){
       host.lastHairDay=false
@@ -325,6 +371,7 @@ export function startThoughts(host, signal) {
       rain?'Immerhin wird mein Dach gewaschen.':
       el.context?.trigger==='tanzen' && playback(m)==='tanzen'?'Endlich mal Musik mit Geschmack!':
       a.count?'Ein Blick auf „Braucht dich“ wäre nett.':''
+    if(chore){clearTimeout(pending);previous={event,topics};return}
     if(previous && topics.some(key=>!previous.topics.includes(key))){
       reminderTurn=true
       lastTopic=null

@@ -1,3 +1,4 @@
+import {taskHelpers} from './hut-finished.js'
 // Hüttchen UI policy. HA permissions outside this panel remain independent.
 export function childRoom(hass, rooms = {}) {
   const user = hass.user
@@ -71,6 +72,10 @@ export function childHass(hass, child) {
           ['media_play','media_pause','media_next_track','media_previous_track','media_seek',
             'volume_mute','volume_set','shuffle_set','repeat_set'].includes(service))
         return hass.callService(domain, service, data)
+      if(target==null && domain==='input_text' && service==='set_value' &&
+          Object.values(taskHelpers).includes(id) && typeof data.value==='string' &&
+          /^\d{13}$/.test(data.value) && Object.keys(data).length===2)
+        return hass.callService(domain,service,data)
       const ops = child.ops
       const state = hass.states[id]
       if (ops && target == null && typeof id === 'string' && Object.keys(data).length === 1 &&

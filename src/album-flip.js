@@ -72,7 +72,7 @@ export async function albumAction(host, action, index) {
       if (m.C.personalMusic) void fillAlbumYear(host,album)
       if (m.C.personalMusic) {
         const songs = await personalItems(m.C.account, album.uri)
-        view.tracks = songs.map(t => ({title:t.name,media_content_id:t.uri}))
+        view.tracks = songs.map(t => ({title:t.name,media_content_id:t.uri,artists:t.artists}))
       } else {
       const result = await hass.callWS({
         type: 'media_player/browse_media',
@@ -138,7 +138,7 @@ export function flipCover(m, id, art) {
         const title = a.media_artist && raw.startsWith(prefix) ? raw.slice(prefix.length) : raw
         const current =
           norm(title) === norm(a.media_title) || norm(title).endsWith(' - ' + norm(a.media_title))
-        return `<div class="mp-album-row"><button data-action="album:play:${i}" ${current ? 'aria-current="true"' : ''} ${view.sending ? 'disabled' : ''}><span>${current ? icon('music', 16) : i + 1}</span><b>${esc(title)}</b>${icon('play', 13)}</button><button data-action="album:next:${i}" aria-label="${esc(title)} als Nächstes spielen" ${view.sending ? 'disabled' : ''}>${view.ack?.index === i ? checkmark : icon('trackNext', 17)}</button></div>`
+        return `<div class="mp-album-row" data-similar="album:${i}"><button data-action="album:play:${i}" ${current ? 'aria-current="true"' : ''} ${view.sending ? 'disabled' : ''}><span>${current ? icon('music', 16) : i + 1}</span><b>${esc(title)}</b>${icon('play', 13)}</button><button data-action="album:next:${i}" aria-label="${esc(title)} als Nächstes spielen" ${view.sending ? 'disabled' : ''}>${view.ack?.index === i ? checkmark : icon('trackNext', 17)}</button></div>`
       })
       .join('') || ''
   return `<div class="mp-flip ${open ? 'turned' : ''}">

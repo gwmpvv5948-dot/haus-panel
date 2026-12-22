@@ -55,21 +55,36 @@ export function loadQueueArt(host) {
   })
 }
 
-export function arrows(m, rows, index, label, base = 0) {
-  const row = rows[index]
-  if (!row?.order) return ''
-  return '<div class="q-arrows">' + [-1,1].map(shift => {
-    const dir = shift < 0 ? 'oben' : 'unten'
-    const disabled = m.S.moving || !rows[index+shift]?.order
-    return `<button data-action="mp:${shift < 0 ? 'raise' : 'lower'}:${index+base}" aria-label="${label} nach ${dir}" ${disabled?'disabled':''}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="${shift<0?'M5 15l7-7 7 7':'M5 9l7 7 7-7'}"/></svg></button>`
-  }).join('') + '</div>'
+export async function keepPlaying(hass, order) {
+  if (order?.room != null) {
+    const result = await native(hass,order.room,4,0,0,order.version,order.current)
+    if (!result.trimmed) throw Error('stale')
+  } else {
+    if (!order?.queue) throw Error('stale')
+    const call = await connect(hass)
+    const result = await call('player_queues/clear',{queue_id:order.queue,skip_stop:true})
+    if (result?.error || result?.error_code) throw Error('clear')
+  }
 }
 
-export async function movePair(hass, row, neighbor, shift) {
+export function clearQueueButton(m,canClear=true) {
+  if (m.S.demo || m.C.child) return ''
+  const save=m.C.personalMusic ? `<button data-action="mp:saveQueue" aria-label="Als Spotify-Playlist speichern" ${m.S.moving||m.S.playlistBusy?'disabled':''}>＋ Speichern</button>` : ''
+  const clear=canClear ? `<button class="q-clear" data-action="mp:clearQueue" aria-label="Warteschlange leeren" ${m.S.moving?'disabled':''}>Leeren</button>` : ''
+  return save || clear ? '<div class="q-tools">'+save+clear+'</div>' : ''
+}
+
+export function queueGrip(m, rows, index, label) {
+  if (!rows[index]?.order || (!rows[index-1]?.order && !rows[index+1]?.order)) return ''
+  return `<button type="button" class="q-grip" aria-label="${label} verschieben" aria-keyshortcuts="ArrowUp ArrowDown" ${m.S.moving?'disabled':''}>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>`
+}
+
+export async function moveSong(hass, row, neighbor, shift) {
   const a = row?.order, b = neighbor?.order
-  if (!a || !b || Math.abs(shift)!==1 || a.index+shift !== b.index) throw Error('stale')
+  if (!a || !b || !Number.isInteger(shift) || !shift || a.index+shift !== b.index) throw Error('stale')
   if (a.room != null) {
-    if (a.room !== b.room || a.version !== b.version || Math.min(a.index,b.index)<a.current)
+    if (a.room !== b.room || a.version !== b.version || a.current !== b.current || Math.min(a.index,b.index)<a.current)
       throw Error('stale')
     const result = await native(hass,a.room,2,a.index,shift,a.version,a.current)
     if (!result.moved) throw Error('stale')
@@ -111,7 +126,7 @@ export function bindQueueSwipe(host, on) {
     const row = e.target.closest('.q-swipe')
     const open = host.$('.q-swipe.revealed')
     if (open && open !== row) close(open)
-    if (!row || !e.isPrimary || e.button !== 0 || e.target.closest('.q-remove') || host.m.S.moving) return
+    if (!row || !e.isPrimary || e.button !== 0 || e.target.closest('.q-remove,.q-grip') || host.m.S.moving) return
     drag = {row, x:e.clientX, y:e.clientY, key:row.dataset.order, pointer:e.pointerId,
       offset:row.classList.contains('revealed') ? 96 : 0}
   })
@@ -149,4 +164,95 @@ export function bindQueueSwipe(host, on) {
   on('pointerup',end)
   on('pointercancel',end)
   on('lostpointercapture',end)
+}
+
+// Capture only the grip. The rest of the row keeps native scrolling and swipe-to-remove.
+export function bindQueueSort(host, on, signal) {
+  let drag
+  function move(from, to) {
+    const {S} = host.m
+    const items = S.mpTab === 'queue' ? S.mpQueue : S.library?.items
+    for (const row of [from,to]) {
+      if (!row?.isConnected || JSON.stringify(items?.[row.dataset.index]?.order) !== row.dataset.order) return
+    }
+    if (from !== to) host.action('mp:move:'+from.dataset.index+':'+to.dataset.index)
+  }
+  on('keydown', e => {
+    if (!e.target.closest('.q-grip') || !['ArrowUp','ArrowDown'].includes(e.key) || drag) return
+    e.preventDefault()
+    const row = e.target.closest('.q-swipe')
+    move(row, e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling)
+  })
+  on('pointerdown', e => {
+    const grip = e.target.closest('.q-grip')
+    if (!grip || grip.disabled || drag || !e.isPrimary || e.button !== 0 || host.m.S.moving) return
+    const row = grip.closest('.q-swipe'), list = row.closest('.mp-body,.ml-list')
+    if (!list) return
+    e.preventDefault()
+    row.classList.remove('revealed')
+    grip.setPointerCapture(e.pointerId)
+    const rows = [...list.querySelectorAll('.q-swipe')]
+    const boxes = rows.map(r => r.getBoundingClientRect())
+    const start = rows.indexOf(row)
+    drag = {grip,row,list,rows,boxes,start,target:start,pointer:e.pointerId,
+      y:e.clientY,origin:e.clientY,scroll:list.scrollTop,model:host.m,detail:host.detail}
+    host.mpDrag = true
+  })
+  function update() {
+    const d = drag
+    if (!d || !d.row.isConnected || d.model !== host.m || d.detail !== host.detail) return finish()
+    const {list,rows,boxes,start,y} = d
+    const bounds = list.getBoundingClientRect()
+    const speed = Math.min(12, Math.max(0, y-bounds.bottom+44)*.25) -
+      Math.min(12, Math.max(0, bounds.top+44-y)*.25)
+    const before = list.scrollTop
+    if (speed) list.scrollTop += speed
+    const dy = y-d.origin+list.scrollTop-d.scroll
+    const center = boxes[start].top+boxes[start].height/2+dy
+    let target = 0
+    while (target+1 < rows.length && center >= (boxes[target].bottom+boxes[target+1].top)/2) target++
+    if (target !== d.target) {
+      rows.forEach((row,i) => {
+        if (i===start) return
+        const shift = i>start && i<=target ? boxes[start].top-boxes[start+1].top :
+          i<start && i>=target ? boxes[start].bottom-boxes[start-1].bottom : 0
+        row.classList.add('q-shift')
+        row.style.transform = 'translateY('+shift+'px)'
+      })
+      d.target = target
+    }
+    d.row.style.transform = 'translateY('+Math.max(bounds.top-boxes[start].top+list.scrollTop-d.scroll,
+      Math.min(dy,bounds.bottom-boxes[start].bottom+list.scrollTop-d.scroll))+'px)'
+    d.frame = list.scrollTop !== before ? requestAnimationFrame(update) : 0
+  }
+  on('pointermove', e => {
+    if (!drag || drag.pointer !== e.pointerId) return
+    drag.y = e.clientY
+    if (!drag.active && Math.abs(drag.y-drag.origin)<5) return
+    drag.active = true
+    drag.row.classList.add('q-lift')
+    if (!drag.frame) drag.frame = requestAnimationFrame(update)
+  })
+  function finish(e) {
+    const d = drag
+    if (!d || (e && (d.pointer!==e.pointerId || (e.type==='lostpointercapture' && e.target!==d.grip)))) return
+    if (e?.type === 'pointerup' && d.active && d.row.isConnected && d.model===host.m && d.detail===host.detail) {
+      cancelAnimationFrame(d.frame)
+      d.y = e.clientY
+      update()
+    }
+    drag = null
+    cancelAnimationFrame(d.frame)
+    for (const row of d.rows) {
+      row.classList.remove('q-lift','q-shift')
+      row.style.removeProperty('transform')
+    }
+    host.mpDrag = false
+    host.mpSwipe = Date.now()
+    if (e?.type==='pointerup' && d.active && d.model===host.m && d.detail===host.detail)
+      move(d.row,d.rows[d.target])
+    host.queue()
+  }
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) on(name,finish)
+  signal.addEventListener('abort',()=>finish(),{once:true})
 }

@@ -1,0 +1,33 @@
+shell_command:
+  openai_health: python3 -I /config/openai_health.py
+
+template:
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "17"
+      - trigger: event
+        event_type: ha_health_openai_update
+    actions:
+      - action: shell_command.openai_health
+        response_variable: result
+      - condition: template
+        value_template: "{{ result.returncode == 0 }}"
+      - variables:
+          report: "{{ result.stdout | from_json }}"
+    sensor:
+      - name: HAHealth OpenAI
+        unique_id: hahealth_openai_month_usd
+        unit_of_measurement: USD
+        device_class: monetary
+        state: "{{ report.month }}"
+        attributes:
+          today: "{{ report.today }}"
+          yesterday: "{{ report.yesterday }}"
+          estimate: "{{ report.estimate }}"
+          updated: "{{ report.updated }}"
+          calls: "{{ report.calls }}"
+          tokens: "{{ report.tokens }}"
+          models: "{{ report.models }}"
+          history: "{{ report.history }}"

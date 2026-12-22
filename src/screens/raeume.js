@@ -1,3 +1,4 @@
+import { limit } from '../media.js'
 import { label as acLabel, hues } from '../ac.js'
 import { labels } from '../air.js'
 import { icon, btn } from '../ui.js'
@@ -64,8 +65,9 @@ export function roomView({
         : on
           ? 'An'
           : 'Aus'
+    const sonos = music && slider && C.players?.[id]?.sonos
     const role = slider
-      ? `role="slider" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="${text}" aria-orientation="vertical"`
+      ? `role="slider" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${sonos ? limit({C},id) : 100}" aria-valuetext="${text}" aria-orientation="vertical"`
       : `aria-pressed="${on}"`
     let graphic = icon(music ? 'music' : 'power')
     if (lamp) graphic = '<i class="dot"></i>'
@@ -77,7 +79,7 @@ export function roomView({
         : !off && (lamp || fan)
         ? btn((lamp ? 'color:' : 'fanSheet:') + id, '•••', label + ' Details', 'tile-more')
         : ''
-    return `<div class="cell" data-key="${id}"><button data-id="${id}" class="glass tile ${k} ${off ? 'offline' : on ? 'tint active' : ''}" style="--c:${color};--level:${n / 100}" aria-label="${label}" ${off ? 'disabled' : role}>${off && !blind ? '' : graphic}<strong>${text}</strong><span>${label}</span></button>${extra}</div>`
+    return `<div class="cell" data-key="${id}"><button data-id="${id}" class="glass tile ${k}${sonos ? ' sonos-volume' : ''} ${off ? 'offline' : on ? 'tint active' : ''}" style="--c:${color};--level:${n / 100}" aria-label="${label}" ${off ? 'disabled' : role}>${off && !blind ? '' : graphic}<strong>${text}</strong><span>${label}</span></button>${extra}</div>`
   }
   function rooms() {
     const r = S.room
