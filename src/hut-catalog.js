@@ -72,7 +72,7 @@ export const catalog=[
     ['wandeln',null,'Ab 2 Uhr · einmal pro Nacht']
   ]],
   ['Anlässe','fein','Feiertage und Ereignisse aus Home Assistant.',Object.entries(examples).filter(([id])=>id!=='schnee').map(([id,title])=>
-    [id==='urlaubHinweis'?'fenster':'huepfen',title,'Beispiel',exampleContext(id),id==='urlaubHinweis'?'hinweis':'fein'])],
+    [id==='urlaubHinweis'?'fenster':'huepfen',title,id==='party'?'Home-Status „Party“ oder separater Auslöser, auch nachts':'Beispiel',exampleContext(id),id==='urlaubHinweis'?'hinweis':'fein'])],
   ['Berührung','fein','Die Beispiele laufen automatisch und ändern die Laune nicht.',[
     ['huepfen','Zerdrücken','Antippen oder gedrückt halten',{effect:'press'}],
     ['huepfen','Streicheln','Sanft über Hüttchen streichen',{effect:'pet'}],

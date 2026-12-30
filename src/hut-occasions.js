@@ -37,15 +37,24 @@ function birthdays(m, date) {
   return [...names]
 }
 export function occasion(m, mood, now) {
-  if (!['fein','nacht'].includes(mood)) return {}
+  if (mood==='alarm') return {}
   const p = m.hut, active = key => !p.disabled?.includes(key)
+  // Independent triggers. Neither switch writes back to the home status.
+  const homeParty = m.C.homeStatus && m.state(m.C.homeStatus)==='Party'
+  if (mood==='hinweis'){
+    // Keep an informational card accessible while the home is in Party mode.
+    return homeParty && active('party') && !m.ambience?.critical && !m.ambience?.alarms ? {special:'party'} : {}
+  }
+  if (!['fein','nacht'].includes(mood)) return {}
+  const party = p.partyEntity && m.state(p.partyEntity)
+  const elapsed = now - Date.parse(party)
+  if (active('party') && (homeParty || party==='on' || (p.partyEntity?.startsWith('scene.') && elapsed>=0 && elapsed<4*3600000)))
+    return {special:'party'}
   const date = pad(now.getMonth()+1)+'-'+pad(now.getDate()), hour = now.getHours()
   const eve = active('silvester') && ((date==='12-31' && hour>=15) || (date==='01-01' && hour<5))
   if (mood==='nacht' && !eve) return {}
   const weather = m.state(p.eventWeather || m.C.weather)
   const snow = active('schnee') && ['snowy','snowy-rainy','snow','sleet'].includes(weather)
-  const party = p.partyEntity && m.state(p.partyEntity)
-  const elapsed = now - Date.parse(party)
   const names = active('geburtstag') ? birthdays(m,date) : []
   const christmas = date >= '12-24' && date <= '12-26'
   const fourth = new Date(now.getFullYear(),11,24)
@@ -56,8 +65,6 @@ export function occasion(m, mood, now) {
     !(p.personIds || []).some(id => m.state(id)==='home')
   const holiday = (m.C.homeStatus && m.state(m.C.homeStatus)==='Urlaub') ||
     (p.holidayEntity && m.state(p.holidayEntity)==='on')
-  if (active('party') && (party==='on' || (p.partyEntity?.startsWith('scene.') && elapsed>=0 && elapsed<4*3600000)))
-    return {special:'party'}
   if (names.length) return {special:'geburtstag', greeting:p.birthdayNames!==false && names[0]
     ? 'Alles Gute, '+new Intl.ListFormat('de').format(names)+'!' : 'Alles Gute!'}
   if (eve) {

@@ -99,3 +99,27 @@ test('Home sleep lasts past the schedule, with alerts and morning routine',()=>{
   mode.state='unavailable'
   assert.equal(hutState(m,0,at(5,16)).mood,'nacht')
 })
+
+test('Schlafen warnt unabhängig von der Uhrzeit bis beide Türen verriegelt sind', () => {
+  const m = fixture({})
+  const front = 'binary_sensor.haustuer_riegelkontakt'
+  const garage = 'binary_sensor.esphome_web_f15708_garagen_tuerschloss'
+  const status = m.C.homeStatus = 'input_select.home_status'
+  const e = m.S.entities
+  for (const id of [front, garage]) {
+    assert.ok(m.monitored.has(id))
+    e[id] = {state:'on', attributes:{}}
+  }
+  const read = () => hutState(m, 1, at(12))
+  e[status] = {state:'Zuhause'}
+  assert.notEqual(read().mood, 'alarm')
+  e[status].state = 'Schlafen'
+  assert.match(read().text, /Haustür und Garagentür nicht abgeschlossen/)
+  e[front].state = 'off'
+  assert.equal(read().alarm, garage)
+  e[garage].state = 'off'
+  assert.notEqual(read().mood, 'alarm')
+  e[front].state = 'on'
+  assert.equal(read().alarm, front)
+  assert.match(hutCore(m, 1, '', at(12)), /Alarm: Haustür nicht abgeschlossen/)
+})

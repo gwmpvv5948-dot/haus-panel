@@ -1,3 +1,4 @@
+import { energySheet } from './energy-history.js'
 import { journalSheet } from './hut-journal.js'
 import { outcome } from './hut-test.js'
 import { testSheet } from './hut-test.js'
@@ -23,6 +24,7 @@ export function details(host, key, id) {
 }
 function detailContent(host, key, id) {
   if (key === 'hutWindows') return `<div class="ar"><header><h2 id="heading">Offene Fenster</h2><button class="ar-close" data-action="close" aria-label="Schließen">×</button></header><div class="ar-body">${host.m.hutWindows.map(id=>btn('info:'+id,host.m.name(id),'','ar-menu')).join('')||'Alle Fenster geschlossen'}</div></div>`
+  if (key === 'energyDays') return energySheet(host.m,id)
   if (key === 'journal') return journalSheet(host.m, id, host.hass?.user?.is_admin === true)
   if (key === 'hutStudio') {
     const {energy,interest,mood} = id ? {...id,...outcome(id)} : host.m.life

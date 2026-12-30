@@ -1,7 +1,7 @@
 import { albumTitle, fillAlbumYear } from './album-year.js'
 import { accountReady, asUser, personalItems } from './music-account.js'
 import { libraryAction } from './music-library.js'
-import { refreshQueue, enqueueTrack, nativeHint, tick, checkmark } from './player-queue.js'
+import { listPlayback, spotifyTrack, refreshQueue, enqueueTrack, nativeHint, tick, songIcon, songRequest } from './player-queue.js'
 import { icon } from './ui.js'
 
 const norm = (value) =>
@@ -47,6 +47,13 @@ async function resolveAlbum(hass, target, a, m) {
 }
 
 export async function albumAction(host, action, index) {
+  const view=host.m.S.albumFlip
+  if (action==='play' || action==='next')
+    return songRequest(host,view,action,index,()=>performAlbumAction(host,action,index,view))
+  return performAlbumAction(host,action,index)
+}
+
+async function performAlbumAction(host, action, index, source) {
   const { m, detail, hass } = host,
     { S } = m,
     id = detail?.[1]
@@ -92,7 +99,7 @@ export async function albumAction(host, action, index) {
     return
   }
   const view = S.albumFlip
-  if (!view?.open || view.id !== id || view.key !== key(a)) return
+  if ((source && source!==view) || !view?.open || view.id !== id || view.key !== key(a)) return
   if (action === 'close') {
     view.open = false
     host.queue()
@@ -130,15 +137,17 @@ export function flipCover(m, id, art) {
   const view = v?.id === id && v.key === key(a) ? v : null
   const open = view?.open
   const name = esc(albumTitle(view?.album) || a.media_album_name || 'Album')
+  const playback=listPlayback(m,id,view?.tracks)
   const rows =
     view?.tracks
       .map((t, i) => {
         const raw = t.title || 'Titel ' + (i + 1)
         const prefix = a.media_artist + ' - '
         const title = a.media_artist && raw.startsWith(prefix) ? raw.slice(prefix.length) : raw
-        const current =
-          norm(title) === norm(a.media_title) || norm(title).endsWith(' - ' + norm(a.media_title))
-        return `<div class="mp-album-row" data-similar="album:${i}"><button data-action="album:play:${i}" ${current ? 'aria-current="true"' : ''} ${view.sending ? 'disabled' : ''}><span>${current ? icon('music', 16) : i + 1}</span><b>${esc(title)}</b>${icon('play', 13)}</button><button data-action="album:next:${i}" aria-label="${esc(title)} als Nächstes spielen" ${view.sending ? 'disabled' : ''}>${view.ack?.index === i ? checkmark : icon('trackNext', 17)}</button></div>`
+        const current = playback.index===i || (playback.action && playback.index<0 &&
+          !(playback.spotify && spotifyTrack(t.media_content_id)) && !t.artists?.length &&
+          (norm(title) === norm(a.media_title) || norm(title).endsWith(' - ' + norm(a.media_title))))
+        return `<div class="mp-album-row" data-similar="album:${i}"><button data-action="${current?playback.action:'album:play:'+i}" aria-label="${esc(title)} ${current?playback.verb:'abspielen'}" ${current ? 'aria-current="true"' : ''} ${view.sending ? 'disabled' : ''}><span>${current ? icon('music', 16) : i + 1}</span><b>${esc(title)}</b>${current?playback.glyph(16):songIcon(view,i,'play',icon('play', 13))}</button><button data-action="album:next:${i}" aria-label="${esc(title)} als Nächstes spielen" ${view.sending ? 'disabled' : ''}>${songIcon(view,i,'next',icon('trackNext', 17))}</button></div>`
       })
       .join('') || ''
   return `<div class="mp-flip ${open ? 'turned' : ''}">

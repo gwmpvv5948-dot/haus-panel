@@ -1,4 +1,8 @@
+import { editAction, editButton, editorView, bindLayout } from './light-layout.js'
 import { btn, icon } from './ui.js'
+const tvOff = 'script.wohnzimmer_alles_aus'
+const isLiving = x => x.id === 'wohnzimmer' || /^(wohnzimmer|wz)$/i.test(x.name)
+const tvAllowed = m => !m.C.child && !m.S.demo && !!m.S.entities[tvOff]
 function rank(list, k) {
   const i = list.indexOf(k)
   return i < 0 ? 999 : i
@@ -41,7 +45,7 @@ export function setupLights(c, registry, devices, areas, floors, states) {
   }
   const area = (id) => byId.get(id)?.area_id || dev.get(byId.get(id)?.device_id)?.area_id
   const seen = new Set()
-  c.lightRooms = c.rooms
+  c.lightDefaults = c.rooms
     .map((r) => {
       const f = areas.find((x) => x.area_id === r.id)?.floor_id
       const desc = floors.find((x) => (x.floor_id || x.id) === f)
@@ -94,7 +98,6 @@ export function setupLights(c, registry, devices, areas, floors, states) {
         level: desc?.level ?? { EG: 0, OG: 1, DG: 2, Weitere: 999 }[floor] ?? 10,
       }
     })
-    .filter((r) => r.lights.length || r.covers.length)
     .sort(
       (a, b) =>
         a.level - b.level ||
@@ -102,6 +105,26 @@ export function setupLights(c, registry, devices, areas, floors, states) {
           ? 0
           : rank(order, a.name) - rank(order, b.name) || a.name.localeCompare(b.name, 'de')),
     )
+  c.lightRooms = c.lightDefaults.filter(r=>r.lights.length || r.covers.length)
+  c.lightSources = Object.fromEntries(c.lightRooms.flatMap(r =>
+    r.lights.map(id => [id, {room:r.id,defaultOn:true}])))
+  // Additional switches are offered only in the explicit switch picker.
+  for (const id of Object.keys(states)) {
+    if (!/^(light|switch)\.[a-z0-9_]+$/.test(id) || !valid(id) || seen.has(id)) continue
+    const pickerOnly = id.startsWith('switch.')
+    if (pickerOnly && (c.lightExclusions?.has(id) || id === c.gate?.relay)) continue
+    const e=byId.get(id), d=dev.get(e?.device_id)
+    if (e?.platform==='group' || (e?.platform==='hue' && ['Room','Zone'].includes(d?.model)) ||
+        states[id]?.attributes?.is_hue_group || Array.isArray(states[id]?.attributes?.entity_id)) continue
+    const room=c.lightDefaults.find(r=>r.id===area(id))
+    if (room) c.lightSources[id]={room:room.id,defaultOn:false,pickerOnly}
+    else {
+      const other='__unassigned_lights'
+      if (!c.lightDefaults.some(r=>r.id===other))
+        c.lightDefaults.push({id:other,name:'Ohne Zuordnung',floor:'Weitere',level:999,lights:[],covers:[],scenes:[]})
+      c.lightSources[id]={room:other,defaultOn:false,pickerOnly}
+    }
+  }
 }
 export function shortLight(name, room) {
   const keys = [
@@ -147,7 +170,7 @@ export function openLights(host, id) {
   for (const r of rooms) {
     const ids = [...r.lights, ...r.covers]
     const full = ids.map((k) => m.attr(k).friendly_name || m.C.names?.[k] || k.split('.')[1])
-    const short = ids.map((k, i) => m.C.lighting?.aliases?.[k] || shortLight(full[i], r.name))
+    const short = ids.map((k, i) => m.C.lightLayout?.aliases?.[k] || m.C.lighting?.aliases?.[k] || shortLight(full[i], r.name))
     ids.forEach(
       (k, i) =>
         (names[k] = short.indexOf(short[i]) === short.lastIndexOf(short[i]) ? short[i] : full[i]),
@@ -165,6 +188,7 @@ export function openLights(host, id) {
   }
 }
 export function lightView(host) {
+  if (host.lightSheet.editor) return editorView(host)
   const m = host.m,
     { esc, state, level, missing, num } = m
   const { rooms, floors, floor, current: r, names, undo, notice, busy } = host.lightSheet
@@ -220,7 +244,10 @@ export function lightView(host) {
     const n = on(m, x).length,
       i = rooms.indexOf(x),
       title = esc(x.name)
-    return `<div class="ls-row ${n ? 'ls-warm' : ''}" data-key="${esc(x.id)}"><div class="ls-room"><button class="ls-name ${x.name.length > 10 ? 'ls-long' : ''}" data-action="ls:room:${i}">${title} <span>›</span></button><small>${[x.lights.length ? n + '/' + x.lights.length + ' an' : '', measure(x.temp, '°')].filter(Boolean).join(' · ')}</small>${x.lights.length ? `<button class="ls-toggle ${n ? 'ls-on' : ''}" aria-label="${title} Licht" role="switch" aria-checked="${!!n}" data-action="ls:toggle:${i}" ${blocked || x.lights.every(off) ? 'disabled' : ''}></button>` : ''}</div><div class="ls-devices">${[...x.lights, ...x.covers].map((k) => device(k)).join('')}</div></div>`
+    const tv = isLiving(x) && tvAllowed(m)
+    const stopping = state(tvOff) === 'on' || host.lightSheet.stopping
+    const power = tv ? `<button class="ls-tv" data-action="ls:tvOff" ${blocked || off(tvOff) || stopping ? 'disabled' : ''}>${icon('power',16)}${stopping ? 'Stoppt …' : 'TV AUS'}</button>` : ''
+    return `<div class="ls-row ${tv ? 'ls-living' : ''} ${n ? 'ls-warm' : ''}" data-key="${esc(x.id)}"><div class="ls-room"><button class="ls-name ${x.name.length > 10 ? 'ls-long' : ''}" data-action="ls:room:${i}">${title} <span>›</span></button><small>${[x.lights.length ? n + '/' + x.lights.length + ' an' : '', measure(x.temp, '°')].filter(Boolean).join(' · ')}</small>${x.lights.length ? `<button class="ls-toggle ${n ? 'ls-on' : ''}" aria-label="${title} Licht" role="switch" aria-checked="${!!n}" data-action="ls:toggle:${i}" ${blocked || x.lights.every(off) ? 'disabled' : ''}></button>` : ''}${power}</div><div class="ls-devices">${[...x.lights, ...x.covers].map((k) => device(k)).join('')}</div></div>`
   }
   function blind(id) {
     const v = level(id),
@@ -276,7 +303,7 @@ export function lightView(host) {
         : '') +
       '<p class="ls-hint">Tippen zum Schalten · Halten und ziehen zum Dimmen</p>'
     : list.map(row).join('') || '<p>Keine Lichter oder Rollos eingerichtet</p>'
-  return `<div class="ls"><div class="ls-top">${r ? btn('ls:back', '‹ Licht & Rollos', '', 'ls-back') : ''}<div class="ls-head"><div><h2 id="heading" tabindex="-1" autofocus>${r ? esc(r.name) : 'Licht & Rollos'}</h2><small>${summary}</small></div>${!r || r.lights.length ? `<button class="ls-chip" ${r ? 'data-action="ls:toggle:' + rooms.indexOf(r) + '"' : 'type="button" data-all-off aria-label="Alles aus, 1,2 Sekunden halten"'} ${blocked ? 'disabled' : ''}>${r ? (on(m, r).length ? 'Raum aus' : 'Raum an') : icon('power', 16) + '<i></i><span>Alles aus<b>1,2 s halten</b></span>'}</button>` : ''}${btn('close', icon('close'), 'Schließen', 'ls-close')}</div>${tabs}</div><section data-key="${r ? esc(r.id) : 'floor-' + floors.indexOf(floor)}" class="ls-body ${list.length > 6 ? 'ls-dense' : ''}">${body}</section>${notice ? '<p role="status" class="ls-feedback">' + esc(notice) + '</p>' : undo ? btn('ls:undo', undo.label + ' · Rückgängig', '', 'ls-feedback') : ''}</div>`
+  return `<div class="ls"><div class="ls-top">${r ? btn('ls:back', '‹ Licht & Rollos', '', 'ls-back') : ''}<div class="ls-head"><div><h2 id="heading" tabindex="-1" autofocus>${r ? esc(r.name) : 'Licht & Rollos'}</h2><small>${summary}</small></div>${!r || r.lights.length ? `<button class="ls-chip" ${r ? 'data-action="ls:toggle:' + rooms.indexOf(r) + '"' : 'type="button" data-all-off aria-label="Alles aus, 1,2 Sekunden halten"'} ${blocked ? 'disabled' : ''}>${r ? (on(m, r).length ? 'Raum aus' : 'Raum an') : icon('power', 16) + '<i></i><span>Alles aus<b>1,2 s halten</b></span>'}</button>` : ''}${r ? '' : editButton(host)}${btn('close', icon('close'), 'Schließen', 'ls-close')}</div>${tabs}</div><section data-key="${r ? esc(r.id) : 'floor-' + floors.indexOf(floor)}" class="ls-body ${list.length > 6 ? 'ls-dense' : ''}">${body}</section>${notice ? '<p role="status" class="ls-feedback">' + esc(notice) + '</p>' : undo ? btn('ls:undo', undo.label + ' · Rückgängig', '', 'ls-feedback') : ''}</div>`
 }
 function save(host) {
   if (host.m.S.demo || !host.lightSheet) return
@@ -382,6 +409,24 @@ export async function lightAction(host, action, id, value) {
   const s = host.lightSheet,
     m = host.m
   if (!s || s.busy) return
+  if (action === 'edit' || s.editor) return editAction(host, action, id, openLights)
+  if (action === 'tvOff') {
+    if (!tvAllowed(m) || !m.S.online || m.state(tvOff) !== 'off' || s.stopping) return
+    s.stopping = true
+    host.queue()
+    try {
+      await host.hass.callService('script','turn_on',{entity_id:tvOff})
+      if (host.lightSheet === s) lightNotice(host,'Wohnzimmer · Abschaltung gestartet')
+    } catch {
+      if (host.lightSheet === s) lightNotice(host,'Abschaltung konnte nicht gestartet werden')
+    } finally {
+      setTimeout(() => {
+        s.stopping = false
+        if (host.lightSheet === s) host.queue()
+      }, 2000)
+    }
+    return
+  }
   if (action === 'color' && Object.hasOwn(s.names, id) && m.S.online && !m.missing(id)) {
     const a = m.attr(id)
     if (value === 'more') {
@@ -443,6 +488,7 @@ export async function lightAction(host, action, id, value) {
 export function bindLights(host, signal) {
   const root = host.shadowRoot
   const listen = (name, fn, opts = {}) => root.addEventListener(name, fn, { ...opts, signal })
+  bindLayout(host,listen,signal)
   let drag, hold, hide, suppress
   const holdMs = 1200
   let press

@@ -55,7 +55,7 @@ export function model(C, initial = {}) {
     const reconnected = id !== native && ['idle','playing','buffering'].includes(candidate?.state) &&
       Date.parse(candidate.last_changed) > Date.parse(plug?.last_changed) &&
       Date.parse(candidate.last_changed) >= (Date.parse(S.entities[native]?.last_changed) || 0)
-    if (!currentSession(candidate, plug) || (!currentSession(S.entities[native], plug) && !reconnected))
+    if (!currentSession(candidate, plug, S.connectVerifiedSince) || (!currentSession(S.entities[native], plug, S.connectVerifiedSince) && !reconnected))
       return {state:'unavailable', attributes:{}}
     if (candidate.state === 'idle' && id !== native) {
       const attributes = {...candidate.attributes}
@@ -168,6 +168,7 @@ export function model(C, initial = {}) {
     [
       ...all,
       ...(C.fleet||[]).flatMap(c=>Object.values(c.ids)),
+      ...(!C.child ? Object.keys(C.lightSources || {}) : []),
       ...(C.lightRooms || []).flatMap(r => [...r.lights, ...r.covers]),
       ...(C.air?.ids || []),
       ...Object.values(C.ac || {}).flatMap((d) => [
@@ -176,6 +177,7 @@ export function model(C, initial = {}) {
         d.energy,
         d.daily,
         d.humidity,
+        d.outdoorWeather,
         d.outdoor,
         d.plan,
         d.fan_mode,
@@ -190,6 +192,7 @@ export function model(C, initial = {}) {
       C.gate?.contact,
       C.gate?.relay,
       ...Object.keys(C.players || {}),
+      'script.wohnzimmer_alles_aus',
       ...switched.flatMap(([,p]) => Object.values(p.start)),
       ...Object.values(C.players || {}).map(p => p.music?.entity),
       ...Object.values(C.players || {}).flatMap(p => Object.values(p.settings)),

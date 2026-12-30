@@ -1,3 +1,4 @@
+import { btn, icon } from './ui.js'
 import { nativeRows } from './queue-order.js'
 import { asUser } from './music-account.js'
 export const musicPageSize = 120
@@ -118,6 +119,27 @@ export async function resolveSpotify(account, uri) {
     /^[a-zA-Z0-9]{22}$/.test(p.item_id))?.item_id
 }
 
+const spinner = '<svg class="q-spinner" viewBox="0 0 24 24" role="status" aria-label="Wird verarbeitet">'+
+  Array.from({length:10},(_,i)=>`<path transform="rotate(${i*36} 12 12)" opacity="${(i+1)/10}" d="M12 2v4.5"/>`).join('')+'</svg>'
+
+export function songIcon(view,index,action,normal) {
+  const match=state=>state?.index===index && state.action===action
+  return match(view.pendingSong) ? spinner : match(view.ack) ? checkmark : normal
+}
+
+// Show feedback before even the account check, including on slow connections.
+export async function songRequest(host,view,action,arg,send) {
+  if (!view || view.pendingSong || view.sending || view.loading) return
+  view.pendingSong={index:arg==='collection'?arg:Number(arg),action}
+  view.ack=null
+  host.queue()
+  try { return await send() }
+  finally {
+    view.pendingSong=null
+    if (host.m?.S.library===view || host.m?.S.albumFlip===view) host.queue()
+  }
+}
+
 export function tick(host, view, index, action = 'next') {
   const ack = view.ack = {index:Number(index), action}
   host.queue()
@@ -199,4 +221,45 @@ export async function libraryQueue(host, id, skip, limit) {
     upcoming: rows.slice(start, start + limit).map(item),
     more: rows.length > start + limit,
   }
+}
+
+// Use the same transport as the player. Upcoming queue duplicates stay separate.
+export function listPlayback(m,id,rows=[]) {
+  if (!m.state || !m.attr || !id) return {index:-1}
+  const target=queueModePlayer(m,id,'transport')
+  const state=m.state(target)
+  const paused=state==='paused'
+  if (!paused && !['playing','buffering'].includes(state)) return {index:-1}
+  const a=m.attr(id), source=m.attr(target)
+  const clean=s=>String(s || '').trim().normalize('NFKC').toLowerCase()
+  const title=clean(source.media_title || a.media_title)
+  const artist=clean(source.media_artist || a.media_artist)
+  const current=m.S.mpQueueMA && m.S.mpQueue?.[0]
+  const uri=t=>t.uri || t.media_content_id
+  const track=t=>!t.media_type || t.media_type==='track'
+  const spotify=spotifyTrack(source.media_content_id) || spotifyTrack(a.media_content_id)
+  let index=spotify ? rows.findIndex(t=>track(t) && spotifyTrack(uri(t))===spotify) : -1
+  const compatible=t=>track(t) && (!spotify || !spotifyTrack(uri(t)))
+  const artistKey=s=>clean(s).replace(/\s*(?:,|\/|;|&|\bfeat\.?|\bft\.?)\s*/g,'|')
+  const sameArtist=t=>{
+    const names=(t.artists || []).map(x=>x.name || x).filter(Boolean)
+    const key=artistKey(artist)
+    return names.length>0 && (artistKey(names.join(','))===key ||
+      (names.length===1 && artistKey(names[0])===key.split('|')[0]) ||
+      (!key.includes('|') && artistKey(names[0])===key))
+  }
+  if (index<0 && current?.uri && (!title || clean(current.name)===title))
+    index=rows.findIndex(t=>compatible(t) && uri(t)===current.uri)
+  if (index<0 && title && artist)
+    index=rows.findIndex(t=>compatible(t) && clean(t.name || t.title)===title &&
+      sameArtist(t))
+  const action='mp:play:'+id+':'+(paused?'resume':'pause')
+  return {index,spotify,action,paused,verb:paused?'fortsetzen':'pausieren',
+    indicator:paused?beats.replace('<i ','<i class="q-paused" '):beats,
+    glyph:size=>m.S.listPending===action ? spinner : icon(paused?'play':'pause',size)}
+}
+
+export function queueTransport(m,id) {
+  const p=listPlayback(m,id)
+  return p.action ? btn(p.action,p.glyph(18),p.paused?'Fortsetzen':'Pausieren','q-transport') : ''
 }

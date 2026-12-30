@@ -156,3 +156,23 @@ test('all-off triggers after 1200 ms inside the button without release', (t) => 
   assert.deepEqual(pulses, ['light'])
   assert.ok(lights.every(id => !m.level(id)))
 })
+
+test('TV AUS runs only the ordered shutdown once in the living room', async () => {
+  const m = model(structuredClone(config))
+  demo(m)
+  const tv = 'script.wohnzimmer_alles_aus'
+  m.S.entities[tv] = {state:'off',attributes:{}}
+  m.S.online=true
+  m.S.demo=false
+  m.C.lightRooms=[{id:'wohnzimmer',name:'Wohnzimmer',floor:'EG',lights:['light.tv'],covers:[]}]
+  const calls=[]
+  const host={m,queue(){},hass:{callService:async(...args)=>calls.push(args)}}
+  openLights(host)
+  assert.match(lightView(host),/ls-living.*ls:tvOff.*TV AUS/s)
+  await lightAction(host,'tvOff')
+  await lightAction(host,'tvOff')
+  assert.deepEqual(calls,[['script','turn_on',{entity_id:tv}]])
+  clearTimeout(host.lightSheet.timer)
+  m.C.child=true
+  assert.doesNotMatch(lightView(host),/ls:tvOff/)
+})

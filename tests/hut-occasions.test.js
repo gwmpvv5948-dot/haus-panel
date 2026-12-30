@@ -113,3 +113,25 @@ test('Advent wire follows the ridge and both eaves in either direction',()=>{
   }
   assert.equal(figure('fein','tanzen',false,{advent:true}).split('data-lamp=').length-1,6)
 })
+
+test('Home-Status Party and independent party switch work during quiet hours',()=>{
+  const {scene,states,hut}=setup()
+  const at='2026-07-04T23:30'
+  const home=states['input_select.home_status']={state:'Party'}
+  const extra=states[hut.partyEntity]={state:'off'}
+  assert.equal(scene(at).special,'party')
+  assert.equal(scene(at,'nacht').special,'party')
+  assert.deepEqual(scene(at,'alarm'),{})
+  extra.state='on'
+  home.state='Zuhause'
+  assert.equal(scene(at,'nacht').special,'party')
+  extra.state='off'
+  assert.deepEqual(scene(at,'nacht'),{})
+  hut.partyEntity='scene.party'
+  states[hut.partyEntity]={state:'2026-07-04T20:00'}
+  assert.equal(scene(at,'nacht').special,'party')
+  assert.deepEqual(scene('2026-07-05T00:00','nacht'),{})
+  home.state='Party'
+  hut.disabled=['party']
+  assert.deepEqual(scene(at,'nacht'),{})
+})

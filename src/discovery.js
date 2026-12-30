@@ -1,3 +1,4 @@
+import { applyLayout } from './light-layout.js'
 import { pvIds } from './pv.js'
 import {boundedRead} from './startup.js'
 import { linkMusic } from './music-library.js'
@@ -22,6 +23,7 @@ export function energyConfig(prefs = {}) {
   const sources = prefs?.energy_sources || []
   const meters = [[], [], []],
     rates = { solar: [], grid: [], charge: [] }
+  const batteryMeters = [[], []]
   let battery
   for (const s of sources) {
     if (s.type === 'solar') {
@@ -32,7 +34,11 @@ export function energyConfig(prefs = {}) {
       meters[1].push(s.stat_energy_to, ...(s.flow_to || []).map((x) => x.stat_energy_to))
       meters[2].push(s.stat_energy_from, ...(s.flow_from || []).map((x) => x.stat_energy_from))
     }
-    if (s.type === 'battery') battery ??= s.stat_soc
+    if (s.type === 'battery') {
+      battery ??= s.stat_soc
+      batteryMeters[0].push(s.stat_energy_to)
+      batteryMeters[1].push(s.stat_energy_from)
+    }
     if (!['grid', 'battery'].includes(s.type)) continue
     for (const entry of s.power?.length ? s.power : [s]) {
       const group = s.type === 'grid' ? rates.grid : rates.charge,
@@ -55,14 +61,15 @@ export function energyConfig(prefs = {}) {
       }
     }
   }
-  return { rates, battery, meterGroups: meters.map((ids) => [...new Set(ids.filter(Boolean))]) }
+  const unique = ids => [...new Set(ids.filter(Boolean))]
+  return { rates, battery, meterGroups: meters.map(unique), batteryMeters: batteryMeters.map(unique) }
 }
 import { childRoom, restrictRooms } from './child-access.js'
 export async function discover(hass, options, onProfile) {
   const opsRequest = readOps(hass,onProfile)
   const ws = (type) => hass.callWS({ type })
   const entities = ws('config/entity_registry/list')
-  const [areas, devices, registry, prefs, ops, local, memory, status, floors] = await Promise.all([
+  const [areas, devices, registry, prefs, ops, local, memory, status, floors, layout] = await Promise.all([
     ws('config/area_registry/list'),
     ws('config/device_registry/list'),
     entities,
@@ -74,6 +81,7 @@ export async function discover(hass, options, onProfile) {
       ? pilot(hass, [])
       : entities.then(rows => pilot(hass, rows)), 3000, null),
     boundedRead(ws('config/floor_registry/list').catch(() => []), 2500, []),
+    boundedRead(ws('haus_panel/light_layout').catch(() => null), 2500, null),
   ])
   const config = configure(
     hass,
@@ -89,6 +97,7 @@ export async function discover(hass, options, onProfile) {
   config.radioShortcut = ops?.profile?.music?.radio
   configureHousehold(config, local)
   setupLights(config, registry, devices, areas, floors || [], hass.states)
+  applyLayout(config,layout)
   config.personalMusic = true
   config.musicUser = hass.user?.id
   config.nativeSpotify = local?.nativeSpotify
@@ -174,7 +183,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
     (id) => id && !rooms.some((r) => r.extras.includes(id)),
   )
   if (rooms.length) rooms[0].extras.push(...unassigned)
-  const { rates, battery, meterGroups } = energyConfig(prefs)
+  const { rates, battery, meterGroups, batteryMeters } = energyConfig(prefs)
   const sceneIds = o.scenes?.length ? o.scenes : find('scene').slice(0, 4)
   const person = Object.keys(states).find(
     (id) => id.startsWith('person.') && hass.user?.id && states[id].attributes.user_id === hass.user.id,
@@ -210,6 +219,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
     circuits: o.circuits ?? [...new Set(Object.values(ops?.profile?.circuits?.power || {})
       .filter(id => /^sensor\.[a-z0-9_]+$/.test(id)))],
     meters: meterGroups.flat(),
+    batteryMeters,
     meterGroups,
     rates,
     battery: battery || o.battery,
@@ -225,6 +235,7 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
 
   config.airInventory = airInventory
   config.attention = attentionConfig(config, ops?.profile, chosen, ids, area, states)
+  config.lightExclusions = new Set([...reserved, ...vehicles])
   config.gate = gate
   for (const r of config.rooms) {
     if (reserved.has(r.cover)) r.cover = null
@@ -239,6 +250,14 @@ export function configure(hass, o, areas, devices, registry, prefs, ops, status)
           !states[id]?.attributes?.entity_id?.some?.((key) => reserved.has(key)),
       ),
     )
+  // Puls uses the combined lighting and streaming script when installed.
+  const film = 'script.wohnzimmer_film'
+  if (states[film] && !config.child) {
+    const ids = Object.values(config.scenes).map(id =>
+      id === 'scene.kino' || id === 'scene.film' ? film : id,
+    )
+    config.scenes = Object.fromEntries([...new Set([...ids, film])].entries())
+  }
   config.routineAdmin = hass.user?.is_admin === true
   config.routine = routineConfig(config, ops?.profile, areas, hass.config?.time_zone, states)
   config.pvIds = pvIds(status, states)
@@ -273,7 +292,7 @@ export async function loadPlan(file, rooms) {
   if (!Object.keys(plans).length) throw Error('SVG IDs')
   return { view, plans }
 }
-export function observe(hass, onChange) {
+export function observe(hass, onChange, onLayout) {
   let active = true,
     timer
   const stops = ['area', 'entity', 'device', 'floor'].map((type) =>
@@ -286,6 +305,9 @@ export function observe(hass, onChange) {
       }, type + '_registry_updated')
       .catch(() => null),
   )
+  if (onLayout) stops.push(hass.connection.subscribeEvents(() => {
+    if (active) onLayout()
+  }, 'haus_panel_light_layout_changed').catch(()=>null))
   return () => {
     active = false
     clearTimeout(timer)

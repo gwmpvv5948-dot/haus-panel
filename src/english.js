@@ -37,6 +37,7 @@ const phrases = {
   'Szene gestartet': 'Scene started',
   'Szene wird gestartet': 'Starting scene',
   Film: 'Movie',
+  'Film · Beamerstatus unklar. Kein Startbefehl gesendet.': 'Movie · Projector status unclear. No power command sent.',
   Essen: 'Dinner',
   'Ich gehe': 'Leaving',
   'Zum Verriegeln schieben': 'Slide to lock',

@@ -14,6 +14,11 @@ import { syncLife } from './hut-life.js'
 import { redOpsAlarm } from './alarms.js'
 import { catalogHTML, totalPreviews } from './hut-catalog.js'
 import { additions, conditions, contextScenes } from './hut-context.js'
+// Same bolt contacts as the HA night rules. 'on' means unlocked.
+const sleepLocks = [
+  ['binary_sensor.haustuer_riegelkontakt', 'Haustür'],
+  ['binary_sensor.esphome_web_f15708_garagen_tuerschloss', 'Garagentür'],
+]
 const hazards = {
   smoke: 'Rauch',
   gas: 'Gas',
@@ -100,6 +105,7 @@ export function initHut(m, states, options) {
   for (const key of ['coldAt', 'solarAt', 'meltScore'])
     if (!Number.isFinite(prefs[key])) prefs[key] = defaults[key]
   for (const id of [
+    ...sleepLocks.map(([id]) => id),
     ...prefs.sensors,
     ...prefs.available,
     ...completionSensors(prefs), prefs.spuelen?.id, prefs.waschen?.id,
@@ -128,6 +134,13 @@ export function hutState(m, count, now = new Date()) {
   }
   const opsAlarm = redOpsAlarm(m)
   if (opsAlarm) return { mood: 'alarm', text: 'Alarm · HAUS-OPS', alarm: opsAlarm }
+  if (m.C.homeStatus && m.state(m.C.homeStatus) === 'Schlafen') {
+    const unlocked = sleepLocks.filter(([id]) => m.state(id) === 'on')
+    if (unlocked.length) {
+      const doors = unlocked.map(([, name]) => name).join(' und ')
+      return { mood: 'alarm', text: 'Alarm · ' + doors + ' nicht abgeschlossen', alarm: unlocked[0][0] }
+    }
+  }
   const sleep = houseSleep(m, now)
   if (sleep && !count && !m.ambience?.critical)
     return { mood: 'nacht', text: 'Gute Nacht', sleepingHome: true }
@@ -189,7 +202,7 @@ export function hutCore(m, count, fallback, now = new Date()) {
   Object.assign(context,event)
   if(chore){context.chore=chore;context.trigger=chore}
   if (event.snow && !event.special) context.weather = 'schnee'
-  context.notice = mood === 'hinweis'
+  context.notice = mood === 'hinweis' && event.special!=='party'
   context.quiet = quiet
   context.soft = m.hut.cartoonStrength==='soft'
   context.green = !!m.ambience?.yellowAir && !quiet && figureMood==='fein' && !m.ambience?.critical && !m.hut.disabled.includes('gruen')
@@ -342,8 +355,8 @@ export function hutOptions(host) {
   ${Object.entries(occasions).map(([k,v])=>check(k,v,!p.disabled.includes(k))).join('')}
   <small>Weihnachten vom 24. bis 26.12. · Silvester vom 31.12. um 15 Uhr bis 1.1. um 5 Uhr.</small>
   ${select('eventWeather','Schnee',/^weather\./,'Hauswetter')}
-  ${select('partyEntity','Party',/^(scene|switch|input_boolean|binary_sensor)\./,'Hüttchen Party (Standard)')}
-  <small>Schalter gelten, solange sie an sind. Eine HA-Szene gilt vier Stunden nach dem Start.</small>
+  ${select('partyEntity','Zusätzlicher Party-Auslöser',/^(scene|switch|input_boolean|binary_sensor)\./,'Hüttchen Party (Standard)')}
+  <small>Der Home-Status „Party“ und der separate Schalter wirken unabhängig, auch nachts. Eine ausgewählte HA-Szene gilt vier Stunden.</small>
   ${select('holidayEntity','Zusätzlicher Urlaubsschalter',/^(input_boolean|switch|binary_sensor)\./,'Nur Hausstatus „Urlaub“')}
   ${check('autoHoliday','Nach 24 Stunden ohne Bewohner',p.autoHoliday)}
   ${check('advent','Lichterkette im Advent',p.advent!==false)}

@@ -1,3 +1,4 @@
+import {initHut, hutCore} from '../src/huettchen.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { findHomeStatus, modes, chooseMode } from '../src/home-status.js'
@@ -75,4 +76,41 @@ test('Party pauses coloured notices and routines without changing contact states
   assert.equal(m.S.entities[door].state, 'on')
   m.S.entities[helper].state = 'Zuhause'
   assert(view.risks().some(row => row.title === 'Haustür offen'))
+})
+
+test('Puls returns to sleep when both party triggers are off',()=>{
+  const m=setup()
+  const extra='input_boolean.huttchen_party'
+  m.S.entities[extra]={state:'off'}
+  initHut(m,m.S.entities,{enabled:true,life:false,start:'22:00',end:'06:00'})
+  const render=()=>hutCore(m,0,'',new Date(2026,6,4,23))
+  const party=()=>render().includes(m.esc('"special":"party"'))
+  assert.match(render(),/mood="nacht"/)
+  m.S.entities[helper].state='Party'
+  assert.ok(party())
+  assert.ok(pulseView(m).puls().includes(m.esc('"special":"party"')))
+  const withInfo=hutCore(m,1,'',new Date(2026,6,4,23))
+  assert.ok(withInfo.includes(m.esc('"special":"party"')))
+  assert.ok(withInfo.includes(m.esc('"notice":false')))
+  assert.match(withInfo,/data-mood="hinweis"/)
+  m.S.entities[extra].state='on'
+  m.S.entities[helper].state='Zuhause'
+  assert.ok(party())
+  m.S.entities[extra].state='off'
+  assert.match(render(),/mood="nacht"/)
+})
+
+test('Puls energy circle labels each metric and never counts exports as imports', () => {
+  const m = setup()
+  Object.assign(m.C, { solar: 'pv', battery: 'soc', house: 'load', grid: 'grid', gridSign: -1 })
+  m.watts = id => ({pv: 870, load: 470, grid: 400})[id]
+  const num = m.num
+  m.num = id => id === 'soc' ? 78 : num(id)
+  const view = pulseView(m)
+  for (const [step, label] of ['PV-Erzeugung · 870 W','Akkuladestand · 78 %','Hausverbrauch · 470 W','Einspeisung · -400 W'].entries()) {
+    m.S.energyStep = step
+    assert.ok(view.puls().includes(label))
+  }
+  m.C.gridSign = 1
+  assert.match(view.puls(), /Netzbezug · 400 W/)
 })

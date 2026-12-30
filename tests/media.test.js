@@ -450,3 +450,14 @@ test('Linked Music Assistant playback ends the wake even without a native Sonos 
     assert.equal(calls.length,2)
   } finally {clearTimeout(m.S.speakerWake?.timer)}
 })
+
+test('music library keeps a pause control in reach when the playing row is outside the list',()=>{
+  const {host,m,ids:[id]}=fixture()
+  m.entity(id).state='playing'
+  m.attr(id).media_title='Now'
+  m.S.mpTab='library'
+  m.S.library={id,category:'track',items:[]}
+  assert.match(mediaView(host,id),/class="q-transport"[^>]+:pause"[^>]+Pausieren.*<\/header>/s)
+  m.entity(id).state='paused'
+  assert.match(mediaView(host,id),/:resume"[^>]+Fortsetzen.*<\/header>/s)
+})

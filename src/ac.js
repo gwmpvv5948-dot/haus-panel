@@ -103,6 +103,7 @@ export function findAC(c, states, registry, devices, local = {}, memory = {}) {
       room: room?.name || states[id]?.attributes?.friendly_name || 'Klimaanlage',
       temp: room?.temp,
       humidity: map.humidity || room?.humidity || find('sensor', 'humidity'),
+      outdoorWeather: states['weather.dresden_stadt'] ? 'weather.dresden_stadt' : c.weather,
       outdoor: sensor('outdoor', 'temperature', /outdoor|außen|aussen/i),
       energy: sensor('energy', 'energy'),
       power: sensor('power', 'power'),

@@ -196,3 +196,32 @@ test('target defaults can be customized or disabled', async () => {
   await changeMode(host, d, 'heat')
   assert.equal(settings(m, d).temperature, 18)
 })
+test('AC falls back to Dresden weather and hides implausible temperatures', () => {
+  const {m,d,host}=fixture('off')
+  d.outdoorWeather='weather.dresden_stadt'
+  d.outdoor='sensor.midea'
+  m.C.weather='weather.home'
+  const states=m.S.entities
+  states[d.outdoor]={state:'102.5',attributes:{unit_of_measurement:'°C'}}
+  states[m.C.weather]={state:'cloudy',attributes:{temperature:9.4}}
+  states[d.outdoorWeather]={state:'cloudy',attributes:{temperature:7.9,temperature_unit:'°C'}}
+  assert.match(acSheet(host,d.id),/außen 7,9°/)
+  states[d.outdoorWeather].state='unavailable'
+  assert.doesNotMatch(acSheet(host,d.id),/außen /)
+  states[d.outdoorWeather].state='cloudy'
+  states[d.outdoor].state='unavailable'
+  assert.match(acSheet(host,d.id),/außen 7,9°/)
+  states[d.outdoorWeather].attributes.temperature=102.5
+  assert.doesNotMatch(acSheet(host,d.id),/außen /)
+})
+
+test('AC prefers device temperature in every mode', () => {
+  for (const mode of ['off', 'heat', 'cool', 'dry', 'fan_only', 'auto', 'heat_cool']) {
+    const { m, d, host } = fixture(mode)
+    d.outdoor = 'sensor.midea'
+    d.outdoorWeather = 'weather.dresden_stadt'
+    m.S.entities[d.outdoor] = { state: '6.2', attributes: { unit_of_measurement: '°C' } }
+    m.S.entities[d.outdoorWeather] = { state: 'cloudy', attributes: { temperature: 7.5 } }
+    assert.match(acSheet(host, d.id), /außen 6,2°/, mode)
+  }
+})

@@ -1,4 +1,4 @@
-import { startStage } from './speaker-start.js'
+import { startStage, startTimeout, tickStart } from './speaker-start.js'
 import { playlistAction } from './queue-playlist.js'
 import { openSimilar, songSeed, bindSimilar } from './music-discover.js'
 import { syncLyrics, tickLyrics, seekTarget } from './live-lyrics.js'
@@ -132,7 +132,7 @@ async function wakeSpeaker(host,id,join=false) {
     host.queue()
     return
   }
-  const wake = S.speakerWake = {id,join:join ? host.detail : null}
+  const wake = S.speakerWake = {id,startedAt:Date.now(),join:join ? host.detail : null}
   wake.cold = start && m.state(start.plug) === 'off'
   S.wakeError = ''
   host.queue()
@@ -145,7 +145,7 @@ async function wakeSpeaker(host,id,join=false) {
     host.queue()
   }
   wake.timer = setTimeout(()=>fail(start ? startStage(m,id) + ' nicht bereit. Bitte erneut versuchen.' :
-    'Lautsprecher ist noch offline. Bitte Steckdose und SofaBaton prüfen.'),start ? 180000 : 90000)
+    'Lautsprecher ist noch offline. Bitte Steckdose und SofaBaton prüfen.'),start ? startTimeout : 90000)
   try {
     if (start) {
       if (m.state(start.automation) !== 'on') return fail('Wohnzimmer-Automation nicht verfügbar.')
@@ -157,10 +157,35 @@ async function wakeSpeaker(host,id,join=false) {
       else if (ready) await hass.callService('homeassistant','update_entity',{
         entity_id:[id,C.players[id].music?.entity].filter(Boolean),
       })
+      finishWake(host)
       return
     }
     await hass.callService('select','select_option',{entity_id:selectors[0][0],option})
   } catch { fail('SofaBaton konnte den Lautsprecher nicht einschalten.') }
+}
+
+// A late plug report can hide two already idle players. Never revive stale
+// playback metadata or carry a successful transport check across power cycles.
+async function verifyIdleConnect(host, wake, setup) {
+  const {m,hass} = host
+  const {S,C} = m
+  const since = S.entities[setup.plug]?.last_changed
+  const idle = () => S.entities[setup.plug]?.state === 'on' &&
+    S.entities[setup.plug].last_changed === since &&
+    [wake.id,C.players[wake.id].music?.entity].every(k => S.entities[k]?.state === 'idle')
+  if (!since || !idle() || wake.probing || !hass.callWS ||
+      !(m.missing(wake.id) || m.missing(C.players[wake.id].music.entity))) return
+  wake.probing = true
+  try {
+    const {response} = await hass.callWS({type:'call_service',domain:'shell_command',
+      service:'wz_connect_ready',service_data:{},return_response:true})
+    if (response?.returncode !== 0 || response.stdout?.trim() !== 'ready' ||
+        host.m !== m || S.speakerWake !== wake || !idle()) return
+    S.connectVerifiedSince = since
+    finishWake(host)
+    host.queue()
+  } catch { /* Normal entity updates and the wake timeout remain active. */ }
+  finally { wake.probing = false }
 }
 
 function finishWake(host) {
@@ -170,6 +195,7 @@ function finishWake(host) {
   if (!wake || !S.online) return
   if (needsPower(m,wake.id)) {
     const setup = m.C.players[wake.id]?.start
+    if (setup) void verifyIdleConnect(host,wake,setup)
     // The AVR normally comes online well before the Connect. Use this gap
     // for a read-only fetch scoped to this wake and this account.
     if (wake.cold && setup && !wake.join && !wake.preparing && m.C.personalMusic && !m.C.child &&
@@ -521,7 +547,10 @@ export async function mediaAction(host, action, arg, destination) {
     return host.queue()
   }
   const transport = ['play','prev','next'].includes(action) ? queueModePlayer(m,id,'transport') : id
-  if (action === 'play' && transport === id && defaultLikedPlayback(m,id)) {
+  const listCommand=action==='play' && ['pause','resume'].includes(destination)
+  if (listCommand && (id!==host.detail?.[1] || S.listPending || host.mpPending?.has(transport+'transport') ||
+      !(destination==='pause' ? ['playing','buffering'].includes(m.state(transport)) : m.state(transport)==='paused'))) return
+  if (action === 'play' && !listCommand && transport === id && defaultLikedPlayback(m,id)) {
     const pending = host.startingLikes ??= new Set()
     if (pending.has(id)) return
     pending.add(id)
@@ -539,11 +568,16 @@ export async function mediaAction(host, action, arg, destination) {
   if (action === 'play') {
     const playing = ['playing','buffering'].includes(m.state(transport))
     const state = playing ? 'paused' : 'playing'
-    return send(host,transport,playing ? 'media_pause' : 'media_play', {}, () => m.state(transport) === state, {
+    const toggle=()=>send(host,transport,playing ? 'media_pause' : 'media_play', {}, () => m.state(transport) === state, {
       state,
       media_position: position(m.attr(transport), playing),
       media_position_updated_at: new Date().toISOString(),
     })
+    if (!listCommand) return toggle()
+    S.listPending='mp:play:'+id+':'+destination
+    host.queue()
+    try { return await toggle() }
+    finally { S.listPending=null; host.queue() }
   }
   if (action === 'prev' || action === 'next') {
     const before = {...m.attr(transport)}
@@ -877,6 +911,8 @@ export function bindPlayer(host, signal) {
   const interval = setInterval(() => {
     if (document.hidden || host.detail?.[0] !== 'media' || drag) return
     const id = host.detail[1]
+    const progress = host.$?.('.wz-start')
+    if (progress) return tickStart(progress)
     if ((host.m.state(id) === 'playing' && host.m.attr(id).media_duration) || host.m.S.sleep?.[id])
       host.queue()
   }, 1000)

@@ -78,6 +78,15 @@ function nextPlan(m, d, zone) {
   }).format(date)
   return btn('info:' + id, time + ' · ' + m.name(id) + ' · Plan ›', '', 'ac-next')
 }
+function outdoorTemperature(m,d) {
+  const valid = t => Number.isFinite(t) && t >= -50 && t <= 60
+  const t = m.num(d.outdoor)
+  if (valid(t) && (!m.attr(d.outdoor).unit_of_measurement || m.attr(d.outdoor).unit_of_measurement === '°C')) return t
+  const id = d.outdoorWeather
+  if (!id || m.missing(id)) return
+  const { temperature, temperature_unit } = m.attr(id)
+  if ((!temperature_unit || temperature_unit === '°C') && valid(temperature)) return temperature
+}
 export function acSheet(host, id) {
   const { m } = host,
     d = m.C.ac[id],
@@ -86,7 +95,7 @@ export function acSheet(host, id) {
     off = mode === 'off'
   const zone = host.hass.config?.time_zone,
     actual = a.current_temperature ?? m.num(d.temp),
-    outdoor = Number.isFinite(m.num(d.outdoor)) ? m.num(d.outdoor) : m.attr(m.C.weather).temperature
+    outdoor = outdoorTemperature(m,d)
   const n = d.preview ?? a.temperature ?? 22,
     delta = n - actual
   const hue = hues[mode] || hues.off
@@ -106,10 +115,8 @@ export function acSheet(host, id) {
   const disabled = !adjustable(mode) || !Number.isFinite(a.temperature)
   const diff = Math.abs(delta)
   let line = 'Raum ' + degree(actual)
-  if (off)
-    line +=
-      (Number.isFinite(outdoor) ? ' · außen ' + degree(outdoor) : '') +
-      (since === '–' ? '' : ' · seit ' + since + ' aus')
+  if (Number.isFinite(outdoor)) line += ' · außen ' + degree(outdoor)
+  if (off) line += since === '–' ? '' : ' · seit ' + since + ' aus'
   else if (mode === 'fan_only') line += ' · nur Umluft'
   else if (mode === 'dry') {
     const h = m.num(d.humidity)

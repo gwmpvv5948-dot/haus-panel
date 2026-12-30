@@ -5,7 +5,7 @@ import { loadLast, lastSeed, openSimilar, hasLast, canDiscover, discoverAction, 
 import { setupAction, setupView, pendingSetup } from './spotify-setup.js'
 import { clearQueueButton, queueGrip, queueArt, swipeRow } from './queue-order.js'
 import { accountReady, asUser, personalItems } from './music-account.js'
-import { musicPageSize as pageSize, spotifyTrack, beats, libraryQueue, enqueueTrack, refreshQueue, nativeQueue, nativeHint, tick, checkmark } from './player-queue.js'
+import { musicPageSize as pageSize, listPlayback, queueTransport, libraryQueue, enqueueTrack, refreshQueue, nativeQueue, nativeHint, tick, songIcon, songRequest } from './player-queue.js'
 import { btn, icon } from './ui.js'
 
 const categories = { playlist: 'Playlists', album: 'Alben', track: 'Songs', artist: 'Künstler' }
@@ -110,6 +110,10 @@ export async function libraryAction(host, action, arg) {
       if (v.filterOpen) field.focus()
     }
     return
+  }
+  if (['play','add','next'].includes(action)) {
+    const view=host.m.S.library
+    return songRequest(host,view,action,arg,()=>performLibraryAction(host,action,arg,view))
   }
   if (action !== 'more') return performLibraryAction(host,action,arg)
   const view = host.m.S.library
@@ -350,27 +354,6 @@ async function performLibraryAction(host, action, arg, source) {
 }
 
 // Match the live player, including after automatic advances and external skips.
-function playingSuggestion(m, v) {
-  if (v.current || m.state?.(v.id) !== 'playing') return -1
-  const a = m.attr(v.id)
-  const id = spotifyTrack(a.media_content_id)
-  if (id) {
-    const exact = v.items.findIndex(t => spotifyTrack(t.uri) === id)
-    if (exact >= 0) return exact
-  }
-  const clean = s => String(s || '').trim().normalize('NFKC').toLowerCase()
-  const title = clean(a.media_title)
-  const artist = clean(a.media_artist)
-  const current = m.S.mpQueueMA && m.S.mpQueue?.[0]
-  if (current?.uri && (!title || clean(current.name) === title)) {
-    const index = v.items.findIndex(t => t.uri === current.uri)
-    if (index >= 0) return index
-  }
-  if (!title || !artist) return -1
-  return v.items.findIndex(t => t.media_type === 'track' && (!id || !spotifyTrack(t.uri)) && clean(t.name) === title &&
-    [t.artists?.[0]?.name, t.artists?.map(x=>x.name).join(', ')].some(name => clean(name) === artist))
-}
-
 function discoverySearch(message) {
   const bars = Array.from({length:32},(_,i)=>
     `<i style="--spin:${i*11.25}deg;--delay:-${(i*137)%920}ms;--beat:${640+i%5*80}ms;--tone:${170+Math.round(165*(1-Math.cos(i*Math.PI/16))/2)}"></i>`).join('')
@@ -407,7 +390,7 @@ export function libraryView(m) {
       '</b>' +
       (v.collection.media_type === 'artist'
         ? toolbar
-        : btn('ml:play:collection', icon('play', 16) + ' Alle', 'Alle abspielen', 'ml-all')) +
+        : btn('ml:play:collection', songIcon(v,'collection','play',icon('play', 16)) + ' Alle', 'Alle abspielen', 'ml-all')) +
       '</div>'
     : '<div class="ml-find"><input type="search" class="ml-input" placeholder="Titel, Album oder Künstler" aria-label="Musik suchen" value="' +
       esc(v.query || '') +
@@ -440,7 +423,8 @@ export function libraryView(m) {
       : -1
   const words=normalized(v.filter).trim().split(/\s+/).filter(Boolean)
   const rows=words.length && v.songs ? v.songs : v.items
-  const playing = playingSuggestion(m,rows===v.items?v:{...v,items:rows})
+  const playback=listPlayback(m,v.id,v.current?[]:rows)
+  const playing=playback.index
   const items = rows
     .map((t, i) => {
       if (words.length) {
@@ -452,15 +436,15 @@ export function libraryView(m) {
       const section = release && (i === v.trackCount || t.single !== v.items[i-1].single)
       const label = esc(t.name),
         subtitle = artistLinks(m,t.artists) || esc(tabs[t.media_type] || '')
-      if (v.current) return swipeRow(m,t,i,label,`<div class="mp-song" data-similar="list:${i}">${queueArt(m,t)}<div class="q-title">${t.uri ? btn('ml:play:'+i,'<b>'+label+'</b>',label+' abspielen') : '<b>'+label+'</b>'}<small>${subtitle}</small></div>${queueGrip(m, v.items, i, label)}</div>`)
+      if (v.current) return swipeRow(m,t,i,label,`<div class="mp-song" data-similar="list:${i}">${queueArt(m,t)}<div class="q-title">${t.uri ? btn('ml:play:'+i,songIcon(v,i,'play','')+'<b>'+label+'</b>',label+' abspielen') : '<b>'+label+'</b>'}<small>${subtitle}</small></div>${queueGrip(m, v.items, i, label)}</div>`)
       const cover = /^(https?:\/\/|\/[^/])/i.test(t.image || '')
         ? '<img loading="lazy" referrerpolicy="no-referrer" alt="" src="' + esc(t.image) + '">'
         : icon('music', 22)
       const browse = ['album', 'artist', 'playlist'].includes(t.media_type)
       const play = t.uri && t.media_type !== 'artist'
       const title =
-        (i === playing ? '<span class="ml-cover md-playing" aria-current="true">' : '<span class="ml-cover">') +
-        cover + (i === playing ? beats : '') +
+        (i === playing ? '<span class="ml-cover '+(playback.paused?'md-paused':'md-playing')+'" aria-current="true">' : '<span class="ml-cover">') +
+        cover + (i === playing ? playback.indicator : '') +
         '</span><span><b>' +
         label +
         '</b>' + (browse ? '' : '<small>' + subtitle + '</small>') + '</span>'
@@ -474,9 +458,11 @@ export function libraryView(m) {
             (year ? '<time>' + year + '</time> · ' : '') + subtitle + '</small>'
           : '<div class="ml-name">' + title + '</div>') +
         (play
-          ? btn('ml:play:' + i, v.ack?.index === i && v.ack.action === 'play' ? checkmark : icon('play', 18), label + ' abspielen') +
-            btn('ml:next:' + i, v.ack?.index === i && v.ack.action === 'next' ? checkmark : icon('trackNext', 16), label + ' als Nächstes') +
-            btn('ml:add:' + i, v.ack?.index === i && v.ack.action === 'add' ? checkmark : '+', label + ' am Ende der Warteschlange hinzufügen')
+          ? (i===playing && !(v.pendingSong?.index===i && v.pendingSong.action==='play') ?
+              btn(playback.action,playback.glyph(21),label+' '+playback.verb,'q-transport') :
+              btn('ml:play:' + i, songIcon(v,i,'play',icon('play', 18)), label + ' abspielen')) +
+            btn('ml:next:' + i, songIcon(v,i,'next',icon('trackNext', 16)), label + ' als Nächstes') +
+            btn('ml:add:' + i, songIcon(v,i,'add','+'), label + ' am Ende der Warteschlange hinzufügen')
           : '') +
         '</div>' + (v.discover ? feedback(t,i,esc,v) : '')
       )
@@ -500,7 +486,7 @@ export function libraryView(m) {
     esc(v.discover ? (v.listTab || 'discover')+'-'+v.mode : v.collection?.uri || (v.query ? 'search-' + v.local + v.query : v.category)) +
     '">' +
     (v.current && v.category === 'queue' && !v.query ? clearQueueButton(m,v.items.length>0) : '') +
-    (v.current ? `<div class="ml-row" data-similar="current" aria-current="true">${queueArt(m,v.current,m.attr(v.id).entity_picture)}${m.state(v.id) === 'playing' ? beats : icon('pause', 18)}<div class="ml-name"><span><b>${esc(v.current.name)}</b><small>${artistLinks(m,v.current.artists)}</small></span></div></div>` : '') +
+    (v.current ? `<div class="ml-row" data-similar="current" aria-current="true">${queueArt(m,v.current,m.attr(v.id).entity_picture)}${playback.indicator || ''}<div class="ml-name"><span><b>${esc(v.current.name)}</b><small>${artistLinks(m,v.current.artists)}</small></span></div>${queueTransport(m,v.id)}</div>` : '') +
     (v.artist && v.trackCount ? '<h3 class="ma-heading">' + (v.ranked ? 'Top-Songs' : 'Songs') + '</h3>' : '') +
     items +
     (v.artist && v.items.length > v.trackCount ? '</div>' : '') +

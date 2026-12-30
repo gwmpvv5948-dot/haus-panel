@@ -1,4 +1,5 @@
 """Register Hüttchen and its static resources."""
+from hashlib import sha256
 import logging
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from .private_profile import load_profile
 from .ac import setup_memory
 from .sleep import setup_sleep
 from .life_api import setup_life
+from .light_layout import setup_layout
 from .const import DEFAULTS, DOMAIN, path_exists
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,6 +59,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data["registered"] = True
 
     version = (await async_get_integration(hass, DOMAIN)).version
+    # The loader imports a content-addressed bundle. Version the loader too,
+    # even when a local frontend update keeps the integration release number.
+    loader = Path(__file__).parent / "frontend" / "panel-loader.js"
+    revision = sha256(await hass.async_add_executor_job(loader.read_bytes)).hexdigest()[:16]
     options = {**DEFAULTS, **entry.data, **entry.options, "version": str(version)}
     options["fleet_keys"] = {
         row.entity_id: row.translation_key
@@ -74,11 +80,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if profile is not None:
             options["household"] = profile
         await setup_life(hass, entry, options)
+        await setup_layout(hass, entry, options["require_admin"])
     options["sleep_store"] = True
     await setup_memory(hass, entry, options)
     await panel_custom.async_register_panel(
         hass, webcomponent_name="haus-panel", frontend_url_path=path,
-        module_url=f"/haus_panel_files/panel-loader.js?v={version}&loader=1",
+        module_url=f"/haus_panel_files/panel-loader.js?v={version}&loader={revision}",
         sidebar_title=options["title"], sidebar_icon=options["icon"],
         require_admin=options["require_admin"], embed_iframe=False, config=options,
     )

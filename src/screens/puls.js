@@ -282,6 +282,16 @@ export function pulseView(m) {
     const {total,secured:secure}=securityState(m,gate)
     const orb = (action, symbol, text, label) =>
       btn(action, icon(symbol) + text, label + ' · ' + text, 'glass orb ' + symbol)
+    const netWatts = Math.round(watts(C.grid) * C.gridSign) + 0
+    const netLabel = netWatts < 0 ? 'Einspeisung' : 'Netzbezug'
+    const [symbol, title, caption, value] = [
+      ['sun', 'PV-Erzeugung', 'Solar', fmt(watts(C.solar), 0, 'W')],
+      ['energyCell', 'Akkuladestand', 'Akku', fmt(num(C.battery), 0, '%')],
+      ['house', 'Hausverbrauch', 'Haus', fmt(watts(C.house), 0, 'W')],
+      ['pylon', netLabel, netLabel, fmt(netWatts, 0, 'W')],
+    ][S.energyStep ?? 0]
+    const energyOrb = btn('energie', icon(symbol, 23) + '<small>' + caption + '</small>' + value,
+      title + ' · ' + value + ' · Energie', 'glass orb energy-orb meter-' + symbol)
     const light = orb(
       'lights',
       'bulb',
@@ -300,7 +310,7 @@ export function pulseView(m) {
     `
     if (C.child) return start + `${airOrb}
       ${orb('raeume','bulb',lights.filter(id => state(id) === 'on').length + ' an','Räume')}
-      ${orb('energie','bolt',fmt(watts(C.house),0,'W'),'Energie')}
+      ${energyOrb}
       ${orb('security', secure === total ? 'lock' : 'open', total ? secure + '/' + total : '–', 'Sicherheit')}
       ${orb('heat','temp',fmt(roomTemperature(C.rooms.find(r => r.id === C.child.own)),1,'°C'),'Heizung · Mein Zimmer')}
       ${orb('water','drop',fmt(waterToday(m),0,'L'),'Wasser heute')}</div>
@@ -311,7 +321,7 @@ export function pulseView(m) {
         }).join('') : ''}</div>
       ${C.child.speakers?.length ? player() : ''}<div class="pulse-rooms"><h3>Räume</h3>${m.roomOrder.map(roomShortcut).join('')}</div></section>`
     return start + `${airOrb}${evening ? light : heat}${evening ? heat : light}
-    ${orb('energie', 'bolt', fmt(watts(C.house), 0, 'W'), 'Energie')}
+    ${energyOrb}
     ${orb('security', secure === total ? 'lock' : 'open', total ? secure + '/' + total : '–', 'Sicherheit')}
     ${carCard(m)}</div>
     ${card ? '' : garage}

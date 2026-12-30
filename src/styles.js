@@ -77,6 +77,13 @@ nav .selected{background:#ffffff35;opacity:1}
 .orb.bulb{background-color:#ff6e2240}
 .bulb svg,.auto svg{color:var(--light)}
 .bolt svg{color:var(--power)}
+.orb.energy-orb{gap:1px;padding:0;white-space:nowrap;line-height:1.15}
+.orb.energy-orb small{font-size:11px;font-weight:600;line-height:1.3}
+.energy-orb svg,.energy-orb small{color:var(--meter)}
+.meter-sun{--meter:#ffd365}
+.meter-energyCell{--meter:#66efbf}
+.meter-house{--meter:#92d7ff}
+.meter-pylon{--meter:#d6b7ff}
 .temp svg{color:var(--heat)}
 .open svg{color:var(--warn)}
 .lock svg,.green{color:var(--good)}
@@ -268,6 +275,22 @@ footer button{padding:8px}
 .pv-week button[aria-pressed=true]{color:var(--light);background:#ffcf6520;box-shadow:inset 0 0 0 1px #ffcf6566}
 .pv-week span{display:flex;align-items:flex-end;width:42%;height:68px;border-radius:6px;background:#ffffff0d}
 .pv-week i{width:100%;border-radius:6px;background:linear-gradient(#ffe69b,#ff994c)}
+.energy .node[data-action^="energyDays:"]{padding:0;cursor:pointer}
+.energy-week{font-variant-numeric:tabular-nums}
+.energy-week .ew-summary{display:flex;gap:8px;margin-bottom:19px}
+.ew-summary>div{flex:1;min-width:0;padding:13px 10px;border:1px solid #ffffff26;border-radius:20px;background:linear-gradient(140deg,color-mix(in srgb,var(--ink) 15%,transparent),#fff1)}
+.ew-summary b,.ew-value b{color:var(--ink);font-size:14px}
+.ew-summary strong{display:block;font-size:clamp(21px,6.2vw,27px);margin:5px 0}
+.ew-summary em{font-size:13px;font-style:normal;font-weight:500}
+.energy-week .ew-summary small{font-size:12px}
+.ew-heading,.ew-day{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.ew-heading{color:#fffc;font-size:13px;margin:0 0 7px}
+.ew-day{padding:10px 0;border-top:1px solid #ffffff1a;font-size:14px;min-height:43px}
+.ew-day>div:first-child{width:85px}
+.ew-day>div:last-child{flex:1;display:grid;gap:4px}
+.ew-value{display:grid;grid-template-columns:1fr 62px;align-items:center;text-align:right}
+.ew-value span{display:block;background:#ffffff14;border-radius:8px;height:7px}
+.ew-value span span{background:var(--ink)}
 .flow{position:relative;height:clamp(306px,45vh,420px)}
 .flow>svg{position:absolute;width:100%;height:100%;fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:1 12}
 .flow path{animation:flow linear infinite}

@@ -1,3 +1,5 @@
+import { loadEnergyDays } from './energy-history.js'
+import { refreshLayout } from './light-layout.js'
 import { pvView } from './pv.js'
 import {loadRooms,authFailure,startGate} from './startup.js'
 import {openSofa,showSofa,lookupSofa,updateSofa} from './sofabaton.js'
@@ -244,6 +246,12 @@ export class HausPanel extends HTMLElement {
     }
     calendarTick()
     document.addEventListener('visibilitychange', calendarTick, {signal})
+    this.energyClock = setInterval(() => {
+      const state = this.m?.S
+      if (document.hidden || state?.page !== 'puls') return
+      state.energyStep = ((state.energyStep ?? 0) + 1) % 4
+      this.queue()
+    }, 5000)
     this.clock = setInterval(() => {
       if (!document.hidden) {
         syncLife(this)
@@ -280,6 +288,7 @@ export class HausPanel extends HTMLElement {
     this.ops?.dispose()
     this.alarms?.dispose()
     clearTimeout(this.calendarTick)
+    clearInterval(this.energyClock)
     clearInterval(this.clock)
     clearInterval(this.recorder)
     clearTimeout(this.message)
@@ -294,7 +303,7 @@ export class HausPanel extends HTMLElement {
   refreshRegistry() {
     // Sonos startup and regrouping can trigger registry events. Keep live states flowing
     // and defer the full panel rebuild until the player is closed.
-    if (!this.keepPlayerOpen) return this.init()
+    if (!this.keepPlayerOpen && !this.lightSheet?.editor) return this.init()
     if (this.deferredRegistry === this.generation) return
     const generation = this.deferredRegistry = this.generation
     this.$('dialog').addEventListener('close', () => {
@@ -365,7 +374,7 @@ export class HausPanel extends HTMLElement {
     this.$('.dock').hidden = false
     const m = (this.m = model(config, initial))
     if (o.demo) { demo(m); demoFleet(m) }
-    else this.unsub = observe(this.hass, () => this.refreshRegistry())
+    else this.unsub = observe(this.hass, () => this.refreshRegistry(), () => refreshLayout(this,openLights))
     if (!o.demo) lookupSofa(this)
     initHut(m, o.demo ? m.S.entities : this.hass.states)
     this.ops = actions(m, this)
@@ -430,6 +439,12 @@ export class HausPanel extends HTMLElement {
       lang
     S.dateLocale = h.locale?.language || lang
     if (!S.demo && online) {
+      const filmNotice = h.states['script.wohnzimmer_beamer_hinweis']?.attributes.last_triggered
+      if (filmNotice && filmNotice !== S.filmNotice && !this.m.C.child &&
+          !reconnect && Date.now() - Date.parse(filmNotice) < 15000) {
+        this.toast('Film · Beamerstatus unklar. Kein Startbefehl gesendet.')
+      }
+      S.filmNotice = filmNotice
       if (this.m.C.gate?.contact) {
         monitored.add(gateDirect)
         monitored.add(gateCheck)
@@ -747,14 +762,15 @@ export class HausPanel extends HTMLElement {
     this.app.classList.remove('expanded')
   }
   show(key, id, roomPlayer = false) {
-    if (this.m?.C.child && !(key === 'media' && this.m.C.child.speakers?.includes(id)) && !['heat','water','security','journal','hutLife','hutTest','hutStudio','hutOptions','weather','color','dial','fan','years','roomClimate','luft'].includes(key)) return
+    if (this.m?.C.child && !(key === 'media' && this.m.C.child.speakers?.includes(id)) && !['heat','water','security','journal','hutLife','hutTest','hutStudio','hutOptions','weather','color','dial','fan','years','energyDays','roomClimate','luft'].includes(key)) return
     if(key==='auto')this.m.S.carTab=0
     if(key==='security') openSecurity(this)
-    if (key === 'lights') openLights(this, id)
+    if (key === 'lights') { openLights(this, id); void refreshLayout(this,openLights) }
     if (key === 'media') {
       this.mpRoom = roomPlayer ? id : null
       openPlayer(this, id)
     }
+    if (key === 'energyDays') void loadEnergyDays(this)
     if (key === 'luft') loadAir(this)
     if (key === 'water') this.m.S.waterDay = 13
     if (key === 'weather') fetchForecast(this)
@@ -859,7 +875,7 @@ export class HausPanel extends HTMLElement {
     if (!this.m) return
     const { S, C, name, esc, attr } = this.m
     if (C.child && value.startsWith('mp:') && !/^mp:(remove|move|play|prev|next|mute|repeat|shuffle|queue|moreQueue|back)(:|$)/.test(value)) return
-    if (C.child && !/^(media|album|ml|mp):/.test(value) && value !== 'detail:hutLife' && !/^(?:heat|water|waterDay|security|sc:history|sc:event|puls|mute|raeume|energie|pvDay|years|room|nextRoom|prevRoom|expandRoom|roomClimate|airMetric|airDays|luft|aqTab|aqRoom|aqMore|aqTable|aqCell|weather|close|color|dial|minus|plus|toggle|fanSheet|fan|hut|hutLife|hutPet|hutPress|hutPush|hutOptions|hutSave|trial|studio|studioBack|book|thought)(?:$|:)/.test(value)) return
+    if (C.child && !/^(media|album|ml|mp):/.test(value) && value !== 'detail:hutLife' && !/^(?:heat|water|waterDay|security|sc:history|sc:event|puls|mute|raeume|energie|pvDay|years|energyDays|room|nextRoom|prevRoom|expandRoom|roomClimate|airMetric|airDays|luft|aqTab|aqRoom|aqMore|aqTable|aqCell|weather|close|color|dial|minus|plus|toggle|fanSheet|fan|hut|hutLife|hutPet|hutPress|hutPush|hutOptions|hutSave|trial|studio|studioBack|book|thought)(?:$|:)/.test(value)) return
     if (/^ac(?:Set|Reload|Resume|Step)?(?:$|:)/.test(value)) return acAction(this,value)
     if (value.startsWith('pvDay:')) { S.pvDate = value.slice(6); return this.queue() }
     if(value.startsWith('fc:'))return carAction(this,...value.split(':').slice(1))

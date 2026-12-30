@@ -184,7 +184,8 @@ test('queue starts at the active track, skipping history even on long playlists'
   assert.deepEqual(offsets, [undefined, 152])
   assert.match(libraryView(host.m), /aria-current="true".*<em>.*Jetzt.*Eingereiht.*Danach/s)
   host.m.state = () => 'paused'
-  assert.doesNotMatch(libraryView(host.m), /<em>/)
+  assert.match(libraryView(host.m), /q-paused.*Jetzt.*aria-label="Fortsetzen"/s)
+  assert.doesNotMatch(libraryView(host.m), /aria-label="Pausieren"/)
   await libraryAction(host, 'more')
   assert.equal(offsets.at(-1), 154)
 })
@@ -207,7 +208,12 @@ test('Liked Songs target the live Sonos Spotify queue when MA is only monitoring
     rows.splice(args[2].enqueue === 'add' ? rows.length : 2, 0, {media_title:'Doves'})
   }
   await libraryAction(host, 'open')
-  await libraryAction(host, 'next', '0')
+  const request = libraryAction(host, 'next', '0')
+  assert.match(libraryView(host.m), /ml:next:0"[^>]*><svg class="q-spinner"/)
+  assert.equal(libraryView(host.m).match(/class="q-spinner"/g)?.length,1)
+  await libraryAction(host,'next','0')
+  await request
+  assert.doesNotMatch(libraryView(host.m),/q-spinner/)
   assert.deepEqual(calls, [['media_player','play_media',{
     entity_id:id, media_content_type:'music', media_content_id:'https://open.spotify.com/track/' + track,
     enqueue:'next', extra:{title:'Doves'},
@@ -307,4 +313,46 @@ test('album and playlist filter retain cover and browse index',()=>{
     assert.doesNotMatch(html,/ml:browse:0/)
     assert.match(html,/ml-grid/)
   }
+})
+
+test('list controls pause and resume the current track without replacing the queue',async()=>{
+  const {mediaAction}=await import('../src/media-actions.js')
+  const {flipCover}=await import('../src/album-flip.js')
+  const {host,calls}=mock()
+  const {m}=host
+  const uri='spotify://track/'+'a'.repeat(22)
+  const song={name:'Song',artists:[{name:'Band'}],uri,media_type:'track'}
+  const queue=m.S.mpQueue=[song]
+  const view=m.S.library={id,category:'track',items:[{...song,uri:uri.replace(/a{22}/,'b'.repeat(22))},song]}
+  m.S.mpTab='library'
+  let state='playing'
+  m.attr=k=>k===entity?{active_queue:'q',media_content_id:uri}:{media_title:'Song',media_artist:'Band',media_album_name:'Album'}
+  m.state=k=>k===entity?state:'playing'
+  host.hass.callService=async(domain,service,data)=>{
+    calls.push([domain,service,data])
+    await Promise.resolve()
+    state=service==='media_pause'?'paused':'playing'
+  }
+  assert.match(libraryView(m),/ml:play:0.*mp:play:media_player.wohnzimmer:pause/s)
+  const pause=mediaAction(host,'play',id,'pause')
+  assert.match(libraryView(m),/q-spinner/)
+  await pause
+  assert.match(libraryView(m),/mp:play:media_player.wohnzimmer:resume/)
+  await mediaAction(host,'play',id,'pause')
+  m.S.albumFlip={id,key:'Album',open:true,tracks:[{title:'Song',media_content_id:uri}]}
+  assert.match(flipCover(m,id,'cover'),/mp:play:media_player.wohnzimmer:resume/)
+  await mediaAction(host,'play',id,'resume')
+  assert.match(flipCover(m,id,'cover'),/mp:play:media_player.wohnzimmer:pause/)
+  assert.equal(m.S.library,view)
+  assert.equal(m.S.mpQueue,queue)
+  assert.deepEqual(calls,['media_pause','media_play'].map(s=>['media_player',s,{entity_id:entity}]))
+})
+
+test('MA multi-artist stream matches library titles with separate artist entries',()=>{
+  const {host:{m}}=mock()
+  m.attr=()=>({media_artist:'Peter Fox/2nd Movement',media_title:'Tilt !'})
+  const t={media_type:'track',uri:'library://track/123',name:'Tilt !'}
+  m.S.library={id,category:'track',items:[{...t,artists:[{name:'Other'}]},
+    {...t,artists:[{name:'Peter Fox'},{name:'2nd Movement'}]}]}
+  assert.match(libraryView(m),/ml:play:0.*mp:play:media_player.wohnzimmer:pause/s)
 })

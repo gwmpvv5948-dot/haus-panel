@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bindLivingRoom, startStage } from '../src/speaker-start.js'
+import { bindLivingRoom, startStage, startProgress, tickStart } from '../src/speaker-start.js'
 import { model } from '../src/model.js'
 import config from '../src/config.js'
 import { openPlayer, syncMedia } from '../src/media-actions.js'
@@ -102,4 +102,69 @@ test('Vorgeladene Lieblingssongs nur für dasselbe bestätigte Konto und vor Abl
   account.expires=0
   assert.equal(preparedRows(likes,account),undefined)
   assert.equal(preparedRows(undefined,account),undefined)
+})
+
+test('Wohnzimmer zeigt parallele Fortschritte und ignoriert alte AVR-Werte ohne Strom',()=>{
+  const {host,m,p,states}=setup()
+  m.S.speakerWake={id}
+  const view=()=>mediaView(host,id)
+  assert.match(view(),/Steckdose TV 1.*Einschalten/)
+  assert.doesNotMatch(view(),/>SONOS<|>Bereit</)
+  states[plug]={state:'on',last_changed:now}
+  states[p.receiver]={state:'off'}
+  states[p.lan]={state:'on'}
+  assert.ok(m.monitored.has(p.lan))
+  assert.match(view(),/Fährt hoch.*LAN verbinden/)
+  states[p.receiver].state='on'
+  states[p.avr].attributes.source='HDMI 1'
+  assert.match(view(),/Auf SONOS wechseln/)
+  states[p.avr].attributes={source:'SONOS',sound_mode:'EXTENDED STEREO'}
+  assert.match(view(),/Fährt hoch.*>SONOS<.*>Extended Stereo</)
+  states[id]={state:'idle',last_updated:now,attributes:{}}
+  assert.match(view(),/Sonos Connect.*Bereit.*Music Assistant.*Verbinden/)
+  states[ma]={state:'idle',last_updated:now,attributes:{}}
+  assert.doesNotMatch(view(),/wz-progress/)
+})
+
+test('Starttiming zählt bestätigte Schritte und zeigt getrennte Wartezeiten',()=>{
+  const {m,p,states}=setup()
+  const t=Date.parse(now)
+  m.S.speakerWake={id,startedAt:t-5000}
+  states[plug]={state:'on',last_changed:now}
+  states[p.receiver].state='off'
+  const view=startProgress(m,id,t+62000)
+  assert.match(view,/2 von 7 bereit/)
+  assert.match(view,/value="2" max="7"/)
+  assert.match(view,/>01:07</)
+  assert.match(view,/data-remaining>01:53</)
+  assert.match(view,/Fährt hoch<time[^>]*>01:02</)
+  states[p.lan]={state:'on'}
+  startProgress(m,id,t+63000)
+  const next=startProgress(m,id,t+67000)
+  assert.match(next,/LAN verbinden<time[^>]*>00:04</)
+  assert.match(next,/Fährt hoch<time[^>]*>01:07</)
+  const nodes=[true,false].map(flag=>({dataset:{wzTime:String(t)},hasAttribute:()=>flag}))
+  tickStart({querySelectorAll:()=>nodes},t+181000)
+  assert.deepEqual(nodes.map(n=>n.textContent),['00:00','03:01'])
+  assert.match(startProgress(m,id,t+181000),/2 von 7 bereit/)
+})
+
+test('Späte Steckdosenmeldung: nur bestätigtes Idle derselben Stromphase verwenden',async()=>{
+  for (const result of ['ready','offline','power-cycle']) {
+    const {m,states,host}=setup()
+    states[plug]={state:'on',last_changed:now}
+    for(const k of [id,ma]) states[k].state='idle'
+    host.hass.callWS=async req=>{
+      assert.equal(req.service,'wz_connect_ready')
+      if(result==='power-cycle') states[plug].last_changed='2026-01-01T11:01:00Z'
+      return {response:{returncode:0,stdout:result==='offline'?'':'ready'}}
+    }
+    openPlayer(host,id)
+    await new Promise(resolve=>setImmediate(resolve))
+    clearTimeout(m.S.speakerWake?.timer)
+    assert.equal(m.missing(id),result!=='ready')
+    assert.equal(m.missing(ma),result!=='ready')
+    states[plug].last_changed='2026-01-01T11:02:00Z'
+    assert.ok(m.missing(id))
+  }
 })

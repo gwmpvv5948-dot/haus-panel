@@ -1,4 +1,23 @@
 export default `
+.mp .wz-start{margin:auto 0;width:100%;text-align:left}
+.mp .wz-meter{margin-top:16px;font-size:14px}
+.mp .wz-meter>div{display:flex;align-items:center;justify-content:space-between}
+.mp .wz-meter b{color:#9df6d0}
+.mp .wz-meter .wz-limit{justify-content:flex-end;gap:6px;color:#fffd;font-size:12px}
+.mp .wz-start time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mp .wz-meter progress{appearance:none;display:block;width:100%;height:8px;margin:9px 0;border:0;border-radius:8px;overflow:hidden;background:#ffffff24;accent-color:#9df6d0}
+.mp .wz-meter progress::-webkit-progress-bar{background:transparent}
+.mp .wz-meter progress::-webkit-progress-value{background:linear-gradient(90deg,#65d8c3,#aef7c9);border-radius:8px}
+.mp .wz-meter progress::-moz-progress-bar{background:#9df6d0}
+.mp .wz-progress time{display:block;font-size:12px;line-height:16px;font-weight:500}
+.mp .wz-progress{margin:12px 0;border-block:1px solid #ffffff26}
+.mp .wz-progress>div{display:grid;grid-template-columns:16px 1fr 1fr;gap:6px;align-items:center;font-size:14px;min-height:42px}
+.mp .wz-progress>div+div{border-top:1px solid #ffffff12}
+.mp .wz-progress b{text-align:right;font-size:13px;font-weight:600}
+.mp .wz-progress .done :is(b,span:first-child){color:#9df6d0}
+.mp .wz-progress .working :is(b,span:first-child){color:#ffda8b}
+.mp .wz-progress .pending{opacity:.68}
+
 .mp .q-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;margin-bottom:6px}
 .mp .mp-body .q-tools button{width:auto;margin:0;min-height:44px;padding:0 16px;border-radius:22px;font-size:14px;font-weight:600}
 .mp .q-tools button:first-child:not(.q-clear){background:#7af4c222;color:#94f3cd}
@@ -100,8 +119,12 @@ export default `
 .ml-name span:last-child{min-width:0}
 .ml-name b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .ml-cover{display:grid;place-items:center;flex:none;border-radius:12px;width:46px;height:46px;overflow:hidden;background:#ffffff19}
-.md-playing{position:relative}
-.ml-row .md-playing i{position:absolute;inset:0;height:100%;margin:0;padding:11px 0;justify-content:center;background:#100e21a6}
+.md-playing,.md-paused{position:relative}
+.mp .q-paused em{animation-play-state:paused;height:36%}
+.mp .q-paused em:nth-child(2){height:65%}
+.mp .mp-body button.q-transport,.mp header button.q-transport{flex:none;width:42px;height:42px;padding:0;justify-content:center;border-radius:50%;background:radial-gradient(circle,#9df4cf 0 56%,transparent 58%);color:#112d28}
+.mp .ml-row button.q-transport{width:39px}
+.ml-row :is(.md-playing,.md-paused) i{position:absolute;inset:0;height:100%;margin:0;padding:11px 0;justify-content:center;background:#100e21a6}
 .ml-cover img{width:100%;height:100%;object-fit:cover}
 /* Keep queue confirmations available to VoiceOver without moving the list. */
 .mp .mp-confirm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
@@ -240,6 +263,9 @@ dialog.glass:has(.mp){inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-wid
 .mp-fold{display:flex;justify-content:space-between;padding:0 16px;min-height:44px;background:#ffffff16;border:1px solid #fff3;border-radius:22px;font-size:14px;font-weight:600}
 .mp-fold[aria-expanded=true] svg{transform:rotate(180deg)}
 .mp .mp-body[data-key=queue]{justify-content:flex-start;gap:3px}
+.mp .q-spinner{width:20px;height:20px;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;animation:q-rotate .8s steps(10) infinite}
+@keyframes q-rotate{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.mp .q-spinner{animation:none}}
 .mp .q-check{width:24px;height:24px;fill:#78e7bb;animation:q-appear .32s ease-out}
 .q-check path{fill:none;stroke:#122b29;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;animation:q-stroke .3s ease-out}
 @keyframes q-appear{0%{transform:scale(.5);opacity:0}65%{transform:scale(1.13)}100%{transform:scale(1);opacity:1}}

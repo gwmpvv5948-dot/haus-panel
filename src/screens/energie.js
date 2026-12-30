@@ -110,10 +110,10 @@ export function energyView(model) {
       ${flow(pv > 0 && grid < 0 ? 'M180 63 Q310 99 306 216' : 'M180 216 Q260 133 306 216', -grid, 'power')}
       ${flow('M180 216V336', ev, 'power')}
     </svg>
-    <div class="glass node sun ${pv > 0 ? 'glow' : ''}">${icon('sun')}<strong>${power(pv)}</strong><small>Solar</small></div>
-    <div class="glass node home">${icon('house')}<strong>${power(watts(C.house))}</strong><small>Haus</small></div>
-    <div class="glass node battery"><i style="transform:scaleY(${clamp(num(C.battery) || 0) / 100})"></i><strong>${fmt(num(C.battery), 0, '%')}</strong><small>Akku ${charge > 0 ? '+' : charge < 0 ? '−' : ''}${power(charge)}</small></div>
-    <div class="glass node net"><strong>${power(grid)}</strong><small>${!Number.isFinite(grid) ? 'Netz' : grid < 0 ? 'Einspeisung' : 'Netzbezug'}</small><small class="green">${grid < 0 ? '+' : ''}${fmt((-grid * (grid < 0 ? C.sell : C.buy)) / 1000, 2, '€/h')}</small></div>
+    <button data-action="energyDays:solar" title="Solar · Tagesstatistik" aria-haspopup="dialog" class="glass node sun ${pv > 0 ? 'glow' : ''}">${icon('sun')}<strong>${power(pv)}</strong><small>Solar</small></button>
+    <button data-action="energyDays:house" title="Hausverbrauch · Tagesstatistik" aria-haspopup="dialog" class="glass node home">${icon('house')}<strong>${power(watts(C.house))}</strong><small>Haus</small></button>
+    <button data-action="energyDays:battery" title="Akku · Tagesstatistik" aria-haspopup="dialog" class="glass node battery"><i style="transform:scaleY(${clamp(num(C.battery) || 0) / 100})"></i><strong>${fmt(num(C.battery), 0, '%')}</strong><small>Akku ${charge > 0 ? '+' : charge < 0 ? '−' : ''}${power(charge)}</small></button>
+    <button data-action="energyDays:grid" title="Stromnetz · Tagesstatistik" aria-haspopup="dialog" class="glass node net"><strong>${power(grid)}</strong><small>${!Number.isFinite(grid) ? 'Netz' : grid < 0 ? 'Einspeisung' : 'Netzbezug'}</small><small class="green">${grid < 0 ? '+' : ''}${fmt((-grid * (grid < 0 ? C.sell : C.buy)) / 1000, 2, '€/h')}</small></button>
     ${btn('car', '<b>Tesla ' + (!Number.isFinite(num(C.car)) && Number.isFinite(C.live?.saved) && C.live.saved >= 0 && C.live.saved <= 100 ? fmt(C.live.saved, 0, '%') + ' (alt)' : fmt(num(C.car), 0, '%')) + '</b><small>' + (!Number.isFinite(ev) ? '–' : ev > 0 ? power(ev) : 'lädt nicht') + '</small>', '', 'glass node car')}
     </div>
     <article class="glass day"><header><small>Heute · kWh</small>${btn('years', 'Jahr ' + now.getFullYear() + ' ›')}</header>
