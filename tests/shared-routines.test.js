@@ -33,7 +33,8 @@ test('Each slider calls only its script, waits for success and hides across devi
       const second=setup(mode)
       const calls=[]
       const host={m:{S,C},queue(){},hass:{async callService(...args){calls.push(args);throw Error('offline')}}}
-      assert.match(routineCard(C,S),/routine-edit/)
+      assert.doesNotMatch(routineCard(C,S),/routine-edit|editRoutine:/)
+      assert.match(routineCard(C,S),/<svg class="routine-sky"/)
       assert.equal(routineEditor({...C,child:{}},mode),'')
       assert.equal(routineEditor({...C,routine:{...C.routine,admin:false}},mode),'')
       await runRoutine(host,mode)

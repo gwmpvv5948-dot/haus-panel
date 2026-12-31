@@ -77,21 +77,14 @@ function impulseState(g, S, entities, now) {
     refresh: pause ? S.pulseUntil : stop ? Math.min(now + 250, S.stopUntil) : null,
   }
 }
-function impulseControl({ stop, disabled, command }, short = false) {
+function impulseControl({ stop, disabled, command }) {
   if (stop)
     return (
       '<button class="chip impulse-stop" data-action="gateStop" ' +
       (disabled ? 'disabled' : '') +
       '>Stopp</button>'
     )
-  if (command !== 'pulse') return slide(command, short, disabled)
-  return (
-    '<div class="slide gate-slide impulse" data-slide="gate-pulse" role="slider" aria-label="Impuls senden" aria-disabled="' +
-    disabled +
-    '" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span>Impuls senden ›</span><i>' +
-    icon('bolt') +
-    '</i></div>'
-  )
+  return gateHold(command, disabled)
 }
 function stateAtEnd(g, live, trip) {
   const e = live[g.contact]
@@ -520,7 +513,7 @@ function gateIconMotion(S, state, previous, trip, now, timeout) {
   return { open: state === 'opening' || state === 'open' ? fraction : 1 - fraction, active: fraction < 1 }
 }
 
-function symbol(v) {
+function symbol(v, large = false) {
   const open = v.iconMotion?.open ?? (v.lastState
     ? v.lastState === 'open'
       ? 1
@@ -538,18 +531,12 @@ function symbol(v) {
           : v.state === 'stopped'
             ? 0.5
             : 0)
+  if (large) return `<svg class="gate-drawing" aria-hidden="true" viewBox="0 0 180 106" fill="none"><path d="M5 99H175" stroke="#94abba" stroke-width="2"/><path d="M16 98V29L90 6L164 29V98" fill="#43576a" stroke="#96a7b5" stroke-width="2"/><path d="M7 30L90 4L173 30" stroke="#c7dce9" stroke-width="5" stroke-linecap="round"/><rect x="28" y="31" width="124" height="67" fill="#0c1421"/><path d="M43 97V78L53 73L63 54H117L127 73L137 78V97Z" fill="#364759"/><path d="M60 72L68 59H112L120 72Z" fill="#172334"/><path d="M51 83H65M115 83H129" stroke="#ffcd84" stroke-width="5"/><g class="gate-panel" style="transform:scaleY(${1 - open * .95})"><rect x="28" y="31" width="124" height="67" fill="#889ead"/><path d="M28 44H152M28 57H152M28 70H152M28 83H152" stroke="#43556a" stroke-width="2"/><path d="M80 90H100" stroke="#293b49" stroke-width="4" stroke-linecap="round"/><path d="M28 97H152" stroke="#ffcb78" stroke-width="3"/></g></svg>`
   return `<span class="garage-icon"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 28V11L16 4l13 7v17h-4V13H7v15z"/><svg x="8" y="13" width="16" height="15" overflow="hidden"><path style="transform:translateY(-${open * 15}px)" d="M0 2H16M0 6H16M0 10H16M0 14H16"/></svg></svg></span>`
 }
-export function slide(cmd, short, disabled) {
-  const open = cmd === 'open'
-  const text = short
-    ? open
-      ? 'Öffnen ›'
-      : '‹ Schließen'
-    : open
-      ? 'Zum Öffnen schieben ›'
-      : '‹ Zum Schließen schieben'
-  return `<div class="slide gate-slide ${cmd}" data-slide="gate-${cmd}" role="slider" aria-label="${open ? 'Zum Öffnen schieben' : 'Zum Schließen schieben'}" aria-disabled="${disabled}" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span>${text}</span><i>${icon(open ? 'open' : 'lock')}</i></div>`
+export function gateHold(cmd, disabled) {
+  const title = { open: 'Öffnen', close: 'Schließen', pulse: 'Impuls' }[cmd]
+  return `<button class="gate-hold gate-${cmd}" data-gate-hold="${cmd}" aria-disabled="${disabled}" ${disabled ? 'disabled' : ''} aria-label="Garagentor · ${title} · 1 Sekunde halten"><b>${cmd === 'pulse' ? 'Impuls senden' : 'Garage ' + title.toLowerCase()}</b><span>1 s halten</span></button>`
 }
 export function garageCard(m, details = false, v = gateView(m)) {
   if (!v || m.C.child) return ''
@@ -558,9 +545,8 @@ export function garageCard(m, details = false, v = gateView(m)) {
     S,
   } = m
   const { minutes: n, habit: c, notice, moving: travel, state } = v
-  const compact = !details && !notice && !c && state !== 'stopped'
   const controls = v.impulse
-    ? impulseControl(v.impulse, !details)
+    ? impulseControl(v.impulse)
     : travel
       ? can(g, v, 'stop')
         ? btn('gateStop', 'Stopp', '', 'chip')
@@ -568,21 +554,26 @@ export function garageCard(m, details = false, v = gateView(m)) {
       : state === 'stopped' && g.relay
         ? ''
         : v.fault
-          ? slide(v.lastState === 'open' ? 'close' : 'open', !details, true)
+          ? gateHold(v.lastState === 'open' ? 'close' : 'open', true)
           : ['open', 'close']
               .filter((cmd) => can(g, { ...v, blocked: false }, cmd))
-              .map((cmd) => slide(cmd, !details, v.blocked || !!S.gateBusy || (!S.demo && !S.signedIn)))
+              .map((cmd) => gateHold(cmd, v.blocked || !!S.gateBusy || (!S.demo && !S.signedIn)))
               .join('')
   const fill = travel ? `<div class="gate-fill ${state}" style="width:${v.progress * 100}%"></div>` : ''
   const cls = 'glass gate ' + v.severity
-  const head = (title, sub) =>
-    `<button class="gate-head" data-action="security">${symbol(v)}<span><b>${title}</b><small>${sub}</small></span></button>`
-  if (compact)
-    return `<article class="${cls} gate-compact" data-key="gate-pill">${fill}${head('Garage', v.info)}${controls}</article>`
   if (!details && c)
     return `<section class="gate-soon"><h3>Gleich dran</h3><article data-key="gate-habit" class="glass notice gate gate-habit"><div>${symbol(v)}<div><b>${state === 'open' ? 'Garage offen' : 'Garage öffnen?'}</b><small>meist um ${clockLabel(c.center)} · ${c.weekend ? 'am Wochenende' : 'werktags'}</small></div><small>← heute nicht</small></div>${timeline(c)}${controls}</article></section>`
-  if (!details)
-    return `<article class="${cls} notice gate-alert" data-key="gate-alert">${fill}${head(v.title, v.warning ? v.reason : v.info)}${controls}</article>`
+  if (!details) {
+    const title = v.fault || v.timeout ? v.title : state === 'closed' ? 'Geschlossen'
+      : state === 'moving' ? 'In Fahrt' : state === 'open' && !notice ? 'Geöffnet'
+      : notice && !travel ? v.title : labels[state] || v.title
+    const info = v.timeout ? 'Bitte Tor prüfen' : travel && v.remaining ? 'Noch ca. ' + v.remaining + ' s'
+      : v.warning && !travel ? v.reason : v.info
+    const meter = travel ? `<div class="gate-meter"><div style="width:${v.progress * 100}%"></div></div>` : ''
+    return `<article class="${cls} gate-preview" data-key="gate-pill">
+      <button class="gate-head" data-action="security"><span><small>GARAGENTOR</small><b>${title}</b><small>${info}</small></span>${symbol(v, true)}</button>
+      ${meter}${controls}</article>`
+  }
   const today = localTime(v.now, g.zone).day
   const rows = contactChanges(S.gateEvents || [])
     .filter((x) => localTime(x.time, g.zone).day === today && Object.hasOwn(labels, x.state))
@@ -602,10 +593,10 @@ export function confirmGate(host) {
   if (host.detail?.[0] !== 'gateConfirm' || request?.model !== host.m) return
   if (request.security) host.show('security')
   else host.close()
-  if (Date.now() > request.expires) return host.toast('Bestätigung abgelaufen · Erneut schieben')
+  if (Date.now() > request.expires) return host.toast('Bestätigung abgelaufen · Erneut halten')
   return gateCommand(host, request.command, request)
 }
-export async function gateCommand(host, command, confirmation) {
+export async function gateCommand(host, command, confirmation, fromHold = false) {
   const m = host.m,
     {
       C: { gate: g },
@@ -616,7 +607,31 @@ export async function gateCommand(host, command, confirmation) {
   const live = S.demo ? S.entities : host.hass?.states
   if (!live || (!S.demo && !host.hass?.user?.id)) return
   if (impulseMode(g, live) !== impulseMode(g, S.entities)) return
-  if (impulseMode(g, live)) return sendImpulse(host, g, S, live, command)
+  if (impulseMode(g, live)) {
+    if (command !== 'stop' && (fromHold || confirmation)) {
+      const control = impulseState(g, S, live, Date.now())
+      if (control.disabled || control.stop || control.command !== command) return
+      const snapshot = JSON.stringify([g.contact, g.relay, live[g.contact]?.state,
+        live[g.contact]?.last_changed, live[g.relay]?.last_changed])
+      if (fromHold) {
+        const request = { security: host.detail?.[0] === 'security', model: m, command,
+          snapshot, expires: Date.now() + 15000 }
+        if (!host.show) {
+          const label = { open: 'Garage öffnen', close: 'Garage schließen', pulse: 'Impuls ohne Richtungsprüfung senden' }[command]
+          if (window.confirm(label + '? Nur bei freier Sicht und freiem Torbereich bestätigen.') && Date.now() <= request.expires)
+            return gateCommand(host, command, request)
+          return
+        }
+        host.pendingGate = request
+        host.show('gateConfirm')
+        return
+      }
+      if (confirmation.snapshot !== snapshot || confirmation.command !== command)
+        return host.toast('Torstatus geändert · Erneut prüfen')
+    }
+    return sendImpulse(host, g, S, live, command)
+  }
+  if (confirmation?.snapshot) return
   if (command === 'pulse' || (g.relay && S.stopUntil && command === 'stop')) return
   const active = source(g, live, Date.now())
   const sensor = active.cover || active.contact
@@ -632,7 +647,7 @@ export async function gateCommand(host, command, confirmation) {
   const relayChanged = live[g.relay]?.last_changed
   const direct = g.relay && gateBackup(g, live) && live[gateCheck].state.split('|')[4] === 'direct'
   if (
-    confirmation ||
+    fromHold || confirmation ||
     (!direct && ((command === 'open' && active.confirm) || (command === 'close' && g.relay)))
   ) {
     if (!confirmation) {

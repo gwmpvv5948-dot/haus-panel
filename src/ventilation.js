@@ -2,11 +2,11 @@ import { co2Warning } from './air.js'
 import { icon, btn } from './ui.js'
 import { localTime } from './gate-history.js'
 export const stages = [
-  ['Aus', 0, 0, '#a1a7be', 'power', 'aus'],
-  ['Normal', 80, 60, '#4fc3f7', 'breeze', 'Low'],
-  ['Stufe 1', 150, 110, '#5ee0a0', 'breeze', 'mittel'],
-  ['Stufe 2', 175, 160, '#a78bfa', 'breeze', 'stark'],
-  ['Max', 230, 220, '#ff9b5a', 'breeze', 'dauerhaft'],
+  ['Aus', 0, 0, '#a1a7be', 'power'],
+  ['Normal', 80, 60, '#4fc3f7', 'breeze'],
+  ['Stufe 1', 150, 110, '#5ee0a0', 'breeze'],
+  ['Stufe 2', 175, 160, '#a78bfa', 'breeze'],
+  ['Max', 230, 220, '#ff9b5a', 'breeze'],
 ]
 const minute = 60000
 export function configureVent(c, profile, states) {
@@ -265,6 +265,9 @@ export function ventAction(host, action) {
   if (action === 'toggle') return requestVent(host, { level: s.level ? 0 : 1 })
   if (/^[0-4]$/.test(action)) return requestVent(host, { level: Number(action) })
 }
+function strengthChange(index, v) {
+  return index >= 5 ? { minutes: v.turbo } : { level: Math.max(0, index), minutes: 0 }
+}
 export function ventilation(host) {
   const m = host.m,
     { S, C, fmt, esc } = m,
@@ -292,6 +295,9 @@ export function ventilation(host) {
         ? minutes + ' min · bis ' + clock(s.end)
         : stages[base][0] + ' in ' + minutes + ' min'
       : 'kein Timer'
+  const selected = minutes ? 5 : level
+  const labels = stages.map(([title, voltage]) => [title, voltage + ' V'])
+  labels.push(['Turbo', v.turbo + ' min'])
   const ratio = Math.min(1, minutes / v.max) || 0
   const chip = (key, id, unit, light) => {
     const n = m.num(id)
@@ -313,7 +319,7 @@ export function ventilation(host) {
   const fail = locked
     ? `<div class="vent-alert" role="alert">${icon('noWifi', 25)}<div><b>${unknown ? 'Zustand unbekannt' : 'Keine Verbindung'}</b><small>seit ${since} · Steuerung gesperrt</small></div></div>`
     : staleAir(m)
-  return `<section class="vent" style="--vc:${hue};--fill:${level * 25}%;--speed:${[0, 3, 1.9, 1.15, 0.62][level]}s">
+  return `<section class="vent" style="--vc:${hue};--speed:${[0, 3, 1.9, 1.15, 0.62][level]}s">
  <header><div><h2 id="heading">Lüftung</h2><small>HAUS-OPS · ${title}</small></div>${btn('close', icon('close'), 'Schließen', 'chip')}</header>
  <div class="vent-msg">${fail}</div>
  <div class="vent-controls" ${locked ? 'inert' : ''}>
@@ -331,15 +337,9 @@ export function ventilation(host) {
    .join('')}</svg></div>
  <button role="switch" aria-label="Hauslüftung" aria-checked="${!!level}" class="vent-core" data-action="vent:toggle">${icon('breeze', 36)}<b>${minutes ? 'Turbo' : name}</b><small>${text}</small></button></div>
  <div class="vent-status">${noHistory ? '–' : volts + ' V · ca. ' + flow + ' m³/h'}${minutes ? ' · ' + btn('vent:stop', 'Timer stoppen') : ''}</div>
- <div><div class="vent-head">STÄRKE <span>${level ? 'Stufe ' + level + ' von 4' : 'Aus'}</span></div>
- <div class="vent-strength" tabindex="0" role="slider" aria-label="Stärke" aria-valuemin="1" aria-valuemax="4" aria-valuenow="${level || 1}" aria-valuetext="${name}"><span>leise</span><span>stark</span></div></div>
- <div><div class="vent-head">MODUS</div><div class="vent-modes" role="radiogroup" aria-label="Lüftungsstufe">
- ${[1, 2, 3, 4, 'boost']
-   .map((i) => {
-     const [n, , , c, g, sub] = stages[i] || ['Turbo', 0, 0, '#ff9b5a', 'bolt', v.turbo + ' min']
-     return `<button role="radio" aria-checked="${minutes ? i === 'boost' : i === level}" data-action="vent:${i}" style="--mode:${c}">${icon(g)}<b>${n}</b><small>${sub}</small></button>`
-   })
-   .join('')}</div></div>
+ <div><div class="vent-head">STÄRKE</div>
+ <div class="vent-strength" tabindex="0" role="slider" aria-label="Lüftungsstufe" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${selected}" aria-valuetext="${minutes ? 'Turbo ' + minutes + ' min' : name + ' ' + volts + ' V'}" style="--fill:${selected ? (selected + 1) * 100 / 6 : 0}%">
+ ${labels.map(([title, sub], i) => `<span class="${i === selected ? 'selected' : ''}"><b>${title}</b><small>${sub}</small></span>`).join('')}</div></div>
  </div>
  ${
    locked
@@ -383,20 +383,17 @@ export function bindVent(host, signal) {
           e.preventDefault()
           const s = ventState(m),
             inc = ['ArrowRight', 'ArrowUp'].includes(e.key) ? 1 : -1
-          requestVent(
-            host,
-            el.matches('.vent-ring')
-              ? { minutes: Math.max(0, Math.min(v.max, s.minutes + inc * 5)) }
-              : { level: Math.max(1, Math.min(4, s.level + inc)) },
-          )
+          if (el.matches('.vent-strength')) {
+            const index = s.minutes ? 5 : s.level
+            if (index + inc >= 0 && index + inc <= 5) requestVent(host, strengthChange(index + inc, v))
+          } else requestVent(host, { minutes: Math.max(0, Math.min(v.max, s.minutes + inc * 5)) })
           return
         }
         if (event === 'pointerdown') {
           if (!el || !e.isPrimary || e.button !== 0 || e.target.closest('button')) return
           const b = el.getBoundingClientRect(),
-            ring = el.matches('.vent-ring'),
-            bar = el.matches('.vent-strength')
-          if ((ring || bar) && ventState(m).locked) return
+            ring = el.matches('.vent-ring')
+          if (el.matches('[role=slider]') && ventState(m).locked) return
           const a = angle(e, b)
           if (
             ring &&
@@ -410,7 +407,6 @@ export function bindVent(host, signal) {
             el,
             b,
             ring,
-            bar,
             id: e.pointerId,
             x: e.clientX,
             y: e.clientY,
@@ -435,13 +431,10 @@ export function bindVent(host, signal) {
             const minutes = ringMinutes(g.angle, v.max)
             if (v.preview?.minutes !== minutes) host.haptic('light')
             v.preview = { minutes }
-          } else if (g.bar) {
-            const level = Math.min(
-              4,
-              Math.max(1, 1 + Math.floor(((e.clientX - g.b.left) * 4) / g.b.width)),
-            )
-            if (v.preview?.level !== level) host.haptic('light')
-            v.preview = { level, minutes: 0 }
+          } else if (g.el.matches('.vent-strength')) {
+            const next = strengthChange(Math.floor(6 * (e.clientX - g.b.left) / g.b.width), v)
+            if (v.preview?.level !== next.level || v.preview?.minutes !== next.minutes) host.haptic('light')
+            v.preview = next
           }
           host.queue()
           if (event !== 'pointerup') return

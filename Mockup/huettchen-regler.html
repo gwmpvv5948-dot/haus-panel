@@ -1,0 +1,77 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hüttchen · Bedienvorschau</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090c19;color:#fafaff;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:430px;margin:auto;padding:24px 16px 30px;background:radial-gradient(ellipse at 10% 12%,#20506870,transparent 58%),radial-gradient(ellipse at 90% 87%,#49297766,transparent 65%),#0e1224;min-height:100svh}
+header,section,.line,nav,.toggle,.track,.handle{display:flex;align-items:center}header,.line{justify-content:space-between}h1{font-size:27px;letter-spacing:-1px;margin:0}small{font-size:11px;font-weight:700;letter-spacing:1.55px}header small{background:#ffffff12;border:1px solid #ffffff20;border-radius:20px;padding:7px 10px;color:#ccd8ee}
+nav{margin:23px 0 16px;gap:10px}button{background:none;color:inherit;border:none;font:inherit;cursor:pointer}nav button{flex:1;background:#ffffff0b;border:1px solid #ffffff26;border-radius:13px;font-size:13px;height:42px}
+article{border:1px solid #ffffff26;box-shadow:0 12px 26px #05061930,inset 0 1px #ffffff10;border-radius:26px;margin:14px 0;padding:19px;position:relative;overflow:hidden}
+.garage{background:linear-gradient(130deg,#283b48,#172331);display:grid;grid-template-columns:1fr 62px;gap:12px;--accent:#ffcb78}
+h2{font-size:22px;letter-spacing:-.6px;margin:6px 0}p{margin:0;color:#d5dbea;font-size:13px;line-height:1.45}.garage small{color:var(--accent)}
+#drawing{display:block;width:165px;max-width:96%;margin:12px 0 7px}#door{transform-origin:80px 31px}
+.track{position:relative;user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab;background:#0a101d9c;box-shadow:inset 0 2px 6px #0005;justify-content:center}
+.handle{position:absolute;justify-content:center;width:48px;height:48px;color:#201b2a;box-shadow:0 3px 8px #0004}
+.vertical{height:100%;border-radius:16px;border:1px solid #ffc26466;background:repeating-linear-gradient(135deg,#ffc3690b 0 6px,transparent 6px 12px),#111c27}
+.vertical .handle{background:#ffcb78;border-radius:11px;bottom:5px}.vertical>svg{color:#ffcb78;position:absolute;top:15px}.open .vertical>svg{top:auto;bottom:15px;transform:rotate(180deg)}.open .vertical .handle{bottom:auto;top:5px}
+.routine{background:radial-gradient(ellipse at 88% 0,#8278ca66,transparent 60%),linear-gradient(135deg,#483773,#292448);--accent:#dfd3ff}
+.day .routine{background:radial-gradient(ellipse at 88% 0,#ffbe6a55,transparent 60%),linear-gradient(135deg,#814842,#452638);--accent:#ffe0a6}
+.routine small{color:var(--accent)}.sky{position:absolute;right:9px;top:5px;width:98px;color:var(--accent)}.day .moon,main:not(.day) .sun{display:none}
+.horizontal{margin-top:22px;height:58px;border-radius:40px;padding-left:44px;font-size:14px;font-weight:600}.horizontal .handle{left:5px;border-radius:50%;background:var(--accent)}.horizontal>svg{margin-left:8px;color:var(--accent)}
+footer{text-align:center;color:#acb6d2;font-size:13px;line-height:1.65;padding:5px}#status{color:#f3f4ff}
+@media(max-width:360px){article{padding:14px}h2{font-size:19px}.horizontal{font-size:12px}.sky{width:78px}}
+</style>
+<main id="app"><header><h1>Hüttchen</h1><small>VORSCHAU</small></header>
+<nav><button id="time">Morgen zeigen</button><button id="flip">Offenes Tor zeigen</button></nav>
+<article class="garage"><div><small>GARAGENTOR</small><h2 id="gateTitle">Geschlossen</h2>
+<svg id="drawing" viewBox="0 0 180 106" fill="none"><path d="M5 99H175" stroke="#94abba" stroke-width="2"/><path d="M16 98V29L90 6L164 29V98" fill="#43576a" stroke="#96a7b5" stroke-width="2"/><path d="M7 30L90 4L173 30" stroke="#c7dce9" stroke-width="5" stroke-linecap="round"/><rect x="28" y="31" width="124" height="67" fill="#0c1421"/><path d="M43 97V78L53 73L63 54H117L127 73L137 78V97Z" fill="#364759"/><path d="M60 72L68 59H112L120 72Z" fill="#172334"/><path d="M51 83H65M115 83H129" stroke="#ffcd84" stroke-width="5"/><g id="door"><rect x="28" y="31" width="124" height="67" fill="#889ead"/><path d="M28 44H152M28 57H152M28 70H152M28 83H152" stroke="#43556a" stroke-width="2"/><path d="M80 90H100" stroke="#293b49" stroke-width="4" stroke-linecap="round"/><path d="M28 97H152" stroke="#ffcb78" stroke-width="3"/></g></svg>
+<p id="direction">Zum Öffnen hochziehen</p></div>
+<div class="vertical track" id="gate" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Garagentor" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+<svg width="26" height="32" viewBox="0 0 26 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 13L13 4L22 13"/><path opacity=".5" d="M4 25L13 16L22 25"/></svg>
+<span class="handle"><svg width="30" height="24" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 6H26M4 12H26M4 18H26"/></svg></span></div></article>
+<article class="routine"><small>ROUTINE</small><h2 id="title">Gute Nacht</h2><p id="desc">Rollos schließen · Licht aus</p>
+<svg class="sky" viewBox="0 0 100 90" fill="currentColor"><g class="moon"><path d="M58 14A30 30 0 1 0 85 52A29 29 0 0 1 58 14"/><path d="M74 14l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM16 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g><g class="sun"><circle cx="54" cy="43" r="20"/><path d="M54 10v6m0 54v6M21 43h6m54 0h6M31 20l5 5m36 36 5 5M31 66l5-5m36-36 5-5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></g></svg>
+<div class="horizontal track" id="routine" tabindex="0" role="slider" aria-label="Routine starten" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span class="handle"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12H20M13 5L20 12L13 19"/></svg></span><span id="prompt">Zum Starten schieben</span><svg width="23" height="18" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 3l6 6-6 6M12 3l6 6-6 6"/></svg></div></article>
+<footer><div id="status" aria-live="polite">Beide Griffe lassen sich ausprobieren.</div>Nur Vorschau · Keine Verbindung zu Home Assistant</footer></main>
+<script>
+const $=id=>document.getElementById(id)
+let opened=false,day=false
+function render(){
+ $('app').classList.toggle('open',opened);$('app').classList.toggle('day',day)
+ $('gateTitle').textContent=opened?'Geöffnet':'Geschlossen'
+ $('direction').textContent=opened?'Zum Schließen runterziehen':'Zum Öffnen hochziehen'
+ $('flip').textContent=opened?'Geschlossen zeigen':'Offenes Tor zeigen'
+ $('door').style.transform='scaleY('+(opened?.05:1)+')'
+ $('gate').setAttribute('aria-valuenow',opened?100:0)
+ $('time').textContent=day?'Nacht zeigen':'Morgen zeigen'
+ $('title').textContent=day?'Guten Morgen':'Gute Nacht'
+ $('desc').textContent=day?'Rollos öffnen · Licht an':'Rollos schließen · Licht aus'
+}
+$('time').onclick=()=>{day=!day;render()}
+$('flip').onclick=()=>{opened=!opened;render()}
+function bind(id,vertical){
+ const track=$(id),handle=track.querySelector('.handle')
+ let start=null,progress=0,pointer
+ const pos=e=>vertical?e.clientY:e.clientX
+ function finish(ok){
+  start=null;handle.style.transform='';progress=0;track.setAttribute('aria-valuenow',0)
+  $('prompt').style.opacity=1
+  if(ok){if(vertical)opened=!opened
+   $('status').textContent=vertical?(opened?'Tor geöffnet · Simulation':'Tor geschlossen · Simulation'):'„'+$('title').textContent+'“ gestartet · Simulation'
+  }
+  render()
+ }
+ handle.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;pointer=e.pointerId;start=pos(e);handle.setPointerCapture(pointer)}
+ handle.onpointermove=e=>{
+  if(start===null||e.pointerId!==pointer)return
+  const length=(vertical?track.clientHeight:track.clientWidth)-58,sign=vertical&&!opened?-1:1
+  progress=Math.max(0,Math.min(1,(pos(e)-start)*sign/length))
+  handle.style.transform='translate'+(vertical?'Y':'X')+'('+progress*length*sign+'px)'
+  const value=vertical&&opened?1-progress:progress
+  track.setAttribute('aria-valuenow',Math.round(value*100))
+  if(vertical)$('door').style.transform='scaleY('+(1-.95*value)+')'
+  else $('prompt').style.opacity=Math.max(0,1-progress*3)
+ }
+ handle.onpointerup=e=>{if(start!==null&&pointer===e.pointerId)finish(progress>=.9)}
+ handle.onlostpointercapture=()=>{if(start!==null)finish(false)}
+ track.onkeydown=e=>{if(!e.repeat&&e.key===(vertical?(opened?'ArrowDown':'ArrowUp'):'ArrowRight')){e.preventDefault();finish(true)}}
+}
+bind('gate',true);bind('routine',false);render()
+</script></html>

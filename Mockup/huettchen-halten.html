@@ -1,0 +1,126 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hüttchen · Bedienvorschau</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090c19;color:#fafaff;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:430px;margin:auto;padding:24px 16px 30px;background:radial-gradient(ellipse at 10% 12%,#20506870,transparent 58%),radial-gradient(ellipse at 90% 87%,#49297766,transparent 65%),#0e1224;min-height:100svh}
+header,section,.line,nav,.toggle,.track,.handle{display:flex;align-items:center}header,.line{justify-content:space-between}h1{font-size:27px;letter-spacing:-1px;margin:0}small{font-size:11px;font-weight:700;letter-spacing:1.55px}header small{background:#ffffff12;border:1px solid #ffffff20;border-radius:20px;padding:7px 10px;color:#ccd8ee}
+nav{margin:23px 0 16px;gap:10px}button{background:none;color:inherit;border:none;font:inherit;cursor:pointer}nav button{flex:1;background:#ffffff0b;border:1px solid #ffffff26;border-radius:13px;font-size:13px;height:42px}
+article{border:1px solid #ffffff26;box-shadow:0 12px 26px #05061930,inset 0 1px #ffffff10;border-radius:26px;margin:14px 0;padding:19px;position:relative;overflow:hidden}
+.garage{background:linear-gradient(130deg,#283b48,#172331);display:grid;grid-template-columns:1fr 62px;gap:12px;--accent:#ffcb78}
+h2{font-size:22px;letter-spacing:-.6px;margin:6px 0}p{margin:0;color:#d5dbea;font-size:13px;line-height:1.45}.garage small{color:var(--accent)}
+#drawing{display:block;width:165px;max-width:96%;margin:12px 0 7px}#door{transform-origin:80px 31px}
+.track{position:relative;user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab;background:#0a101d9c;box-shadow:inset 0 2px 6px #0005;justify-content:center}
+.handle{position:absolute;justify-content:center;width:48px;height:48px;color:#201b2a;box-shadow:0 3px 8px #0004}
+.garage{display:block}.gate-hold{width:100%;position:relative;overflow:hidden;border:1px solid #ffc26499;background:#543918;color:#ffdb99;display:flex;align-items:center;justify-content:center;gap:12px;border-radius:15px;min-height:54px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.gate-hold:before{content:"";position:absolute;inset:0;background:#ffbc5538;transform:scaleX(0);transform-origin:left}.gate-hold.holding:before{transform:scaleX(1);transition:transform 1s linear}.gate-hold span{font-size:13px}dialog{border:1px solid #ffffff33;background:#172331;color:white;width:min(340px,90%);border-radius:24px;padding:22px}dialog::backdrop{background:#050817aa;backdrop-filter:blur(6px)}dialog button{width:100%;height:48px;border-radius:15px}#yes{background:#ffcb78;color:#352008;margin-top:18px;font-weight:650}
+.routine{background:radial-gradient(ellipse at 88% 0,#8278ca66,transparent 60%),linear-gradient(135deg,#483773,#292448);--accent:#dfd3ff}
+.day .routine{background:radial-gradient(ellipse at 88% 0,#ffbe6a55,transparent 60%),linear-gradient(135deg,#814842,#452638);--accent:#ffe0a6}
+.routine small{color:var(--accent)}.sky{position:absolute;right:9px;top:5px;width:98px;color:var(--accent)}.day .moon,main:not(.day) .sun{display:none}
+.horizontal{margin-top:22px;height:58px;border-radius:40px;padding-left:44px;font-size:14px;font-weight:600}.horizontal .handle{left:5px;border-radius:50%;background:var(--accent)}.horizontal>svg{margin-left:8px;color:var(--accent)}
+footer{text-align:center;color:#acb6d2;font-size:13px;line-height:1.65;padding:5px}#status{color:#f3f4ff}
+@media(max-width:360px){article{padding:14px}h2{font-size:19px}.horizontal{font-size:12px}.sky{width:78px}}
+[hidden]{display:none!important}#stop{width:100%;height:54px;background:#b92e40;border-radius:15px;font-weight:750;font-size:17px}#remaining{font-variant-numeric:tabular-nums;color:#ffdc95}#meter{width:100%;height:6px;accent-color:#ffc673;margin:9px 0}#demo{width:100%;padding:10px;color:#ffe1a0;font-size:13px}nav{margin-bottom:0}article.garage{margin-top:5px}
+</style>
+<main id="app"><header><h1>Hüttchen</h1><small>VORSCHAU</small></header>
+<nav><button id="time">Morgen zeigen</button><button id="flip">Offenes Tor zeigen</button></nav><button id="demo">▶ Fahrt und Stopp vorführen</button>
+<article class="garage"><div style="padding-bottom:12px"><small>GARAGENTOR</small><h2 id="gateTitle">Geschlossen</h2><p id="remaining" hidden></p><progress id="meter" max="1" hidden></progress>
+<svg id="drawing" style="position:absolute;right:13px;top:3px;width:98px" viewBox="0 0 180 106" fill="none"><path d="M5 99H175" stroke="#94abba" stroke-width="2"/><path d="M16 98V29L90 6L164 29V98" fill="#43576a" stroke="#96a7b5" stroke-width="2"/><path d="M7 30L90 4L173 30" stroke="#c7dce9" stroke-width="5" stroke-linecap="round"/><rect x="28" y="31" width="124" height="67" fill="#0c1421"/><path d="M43 97V78L53 73L63 54H117L127 73L137 78V97Z" fill="#364759"/><path d="M60 72L68 59H112L120 72Z" fill="#172334"/><path d="M51 83H65M115 83H129" stroke="#ffcd84" stroke-width="5"/><g id="door"><rect x="28" y="31" width="124" height="67" fill="#889ead"/><path d="M28 44H152M28 57H152M28 70H152M28 83H152" stroke="#43556a" stroke-width="2"/><path d="M80 90H100" stroke="#293b49" stroke-width="4" stroke-linecap="round"/><path d="M28 97H152" stroke="#ffcb78" stroke-width="3"/></g></svg>
+</div><button id="gate" class="gate-hold"><b id="direction"></b><span>1 s halten</span></button><button id="stop" hidden>■　Stopp</button></article>
+<dialog id="ask"><h2 id="question"></h2><p>Ist das Tor in Sicht und der Fahrbereich frei?</p><button id="yes"></button><button id="no">Abbrechen</button></dialog>
+<article class="routine"><small>ROUTINE</small><h2 id="title">Gute Nacht</h2><p id="desc">Rollos schließen · Licht aus</p>
+<svg class="sky" viewBox="0 0 100 90" fill="currentColor"><g class="moon"><path d="M58 14A30 30 0 1 0 85 52A29 29 0 0 1 58 14"/><path d="M74 14l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM16 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g><g class="sun"><circle cx="54" cy="43" r="20"/><path d="M54 10v6m0 54v6M21 43h6m54 0h6M31 20l5 5m36 36 5 5M31 66l5-5m36-36 5-5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></g></svg>
+<div class="horizontal track" id="routine" tabindex="0" role="slider" aria-label="Routine starten" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span class="handle"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12H20M13 5L20 12L13 19"/></svg></span><span id="prompt">Zum Starten schieben</span><svg width="23" height="18" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 3l6 6-6 6M12 3l6 6-6 6"/></svg></div></article>
+<footer><div id="status" aria-live="polite">Halte die Garagentaste eine Sekunde gedrückt.</div>Nur Vorschau · Keine Verbindung zu Home Assistant</footer></main>
+<script>
+const $=id=>document.getElementById(id)
+let opened=false,day=false
+function render(){
+ $('app').classList.toggle('open',opened);$('app').classList.toggle('day',day)
+ $('gateTitle').textContent=opened?'Geöffnet':'Geschlossen'
+ $('direction').textContent=opened?'Garage schließen':'Garage öffnen'
+ $('flip').textContent=opened?'Geschlossen zeigen':'Offenes Tor zeigen'
+ $('door').style.transform='scaleY('+(opened?.05:1)+')'
+ $('gate').setAttribute('aria-valuenow',opened?100:0)
+ $('time').textContent=day?'Nacht zeigen':'Morgen zeigen'
+ $('title').textContent=day?'Guten Morgen':'Gute Nacht'
+ $('desc').textContent=day?'Rollos öffnen · Licht an':'Rollos schließen · Licht aus'
+}
+$('time').onclick=()=>{day=!day;render()}
+$('flip').onclick=()=>{opened=!opened;render()}
+function bind(id,vertical){
+ const track=$(id),handle=track.querySelector('.handle')
+ let start=null,progress=0,pointer
+ const pos=e=>vertical?e.clientY:e.clientX
+ function finish(ok){
+  start=null;handle.style.transform='';progress=0;track.setAttribute('aria-valuenow',0)
+  $('prompt').style.opacity=1
+  if(ok){if(vertical)opened=!opened
+   $('status').textContent=vertical?(opened?'Tor geöffnet · Simulation':'Tor geschlossen · Simulation'):'„'+$('title').textContent+'“ gestartet · Simulation'
+  }
+  render()
+ }
+ handle.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;pointer=e.pointerId;start=pos(e);handle.setPointerCapture(pointer)}
+ handle.onpointermove=e=>{
+  if(start===null||e.pointerId!==pointer)return
+  const length=(vertical?track.clientHeight:track.clientWidth)-58,sign=vertical&&!opened?-1:1
+  progress=Math.max(0,Math.min(1,(pos(e)-start)*sign/length))
+  handle.style.transform='translate'+(vertical?'Y':'X')+'('+progress*length*sign+'px)'
+  const value=vertical&&opened?1-progress:progress
+  track.setAttribute('aria-valuenow',Math.round(value*100))
+  if(vertical)$('door').style.transform='scaleY('+(1-.95*value)+')'
+  else $('prompt').style.opacity=Math.max(0,1-progress*3)
+ }
+ handle.onpointerup=e=>{if(start!==null&&pointer===e.pointerId)finish(progress>=.9)}
+ handle.onlostpointercapture=()=>{if(start!==null)finish(false)}
+ track.onkeydown=e=>{if(!e.repeat&&e.key===(vertical?(opened?'ArrowDown':'ArrowUp'):'ArrowRight')){e.preventDefault();finish(true)}}
+}
+const gate=$('gate'),ask=$('ask')
+let press
+function reset(){press=null;gate.classList.remove('holding')}
+gate.oncontextmenu=e=>e.preventDefault()
+gate.onpointerdown=e=>{
+ if(press||!e.isPrimary||e.button!==0){reset();return}
+ press={x:e.clientX,y:e.clientY,id:e.pointerId,start:e.timeStamp}
+ gate.setPointerCapture(e.pointerId);gate.classList.add('holding')
+}
+gate.onpointermove=e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)reset()}
+gate.onpointercancel=gate.onlostpointercapture=window.onblur=reset
+gate.onpointerup=e=>{
+ const ok=press&&press.id===e.pointerId&&e.timeStamp-press.start>=1000&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<=10
+ reset()
+ if(!ok)return
+ $('question').textContent=$('direction').textContent+'?'
+ $('yes').textContent=$('direction').textContent
+ ask.showModal()
+}
+$('no').onclick=()=>ask.close()
+let frame,position=0
+function travelling(on){
+ for(const id of ['remaining','meter','stop'])$(id).hidden=!on
+ for(const id of ['gate','demo'])$(id).hidden=on
+ $('flip').disabled=on
+}
+function startTrip(){
+ const from=position,to=opened?0:1,start=performance.now()
+ travelling(true)
+ function tick(){
+  const elapsed=(performance.now()-start)/15000
+  position=from+Math.sign(to-from)*Math.min(elapsed,Math.abs(to-from))
+  $('door').style.transform='scaleY('+(1-.95*position)+')'
+  $('gateTitle').textContent=to?'Öffnet':'Schließt'
+  $('remaining').textContent='Noch ca. '+Math.ceil(Math.abs(to-position)*15-1e-8)+' s'
+  $('meter').value=to?position:1-position
+  if(Math.abs(to-position)>.0001){frame=requestAnimationFrame(tick);return}
+  position=to;opened=!!to;travelling(false);render()
+ }
+ tick()
+}
+$('demo').onclick=startTrip
+$('yes').onclick=()=>{ask.close();startTrip()}
+$('stop').onclick=()=>{
+ cancelAnimationFrame(frame);travelling(false);opened=!opened;render()
+ $('gateTitle').textContent='Gestoppt'
+ $('door').style.transform='scaleY('+(1-.95*position)+')'
+ $('status').textContent='Simulation angehalten'
+}
+$('flip').onclick=()=>{opened=!opened;position=+opened;render()}
+$('time').onclick=()=>{day=!day;render();$('door').style.transform='scaleY('+(1-.95*position)+')'}
+bind('routine',false);render()
+</script></html>

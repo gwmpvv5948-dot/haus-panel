@@ -1,4 +1,4 @@
-import { gateView, gateCommand, can, slide } from './garage.js'
+import { gateView, can, gateHold } from './garage.js'
 import { localTime, normalizeHistory, contactChanges } from './gate-history.js'
 import { icon, btn } from './ui.js'
 
@@ -174,17 +174,11 @@ function garage(host, v) {
     const stop = v.impulse ? v.impulse.stop : can(g, v, 'stop')
     controls = `<div class="sc-run"><div><strong>${v.remaining ? 'noch ' + v.remaining + ' s' : 'Warte auf Kontakt'}</strong><small>Geschätzt aus Fahrzeit</small></div>${stop ? '<button class="sc-stop" data-action="gateStop" ' + (v.impulse?.disabled || S.gateBusy ? 'disabled' : '') + '>Stopp</button>' : ''}</div><div class="sc-progress"><i style="width:${v.progress * 100}%"></i></div>`
   } else if (direction && v.state !== 'jammed') {
-    const markup =
-      direction === 'pulse'
-        ? `<div class="slide gate-slide" role="slider" aria-label="Impuls senden" aria-disabled="${!!disabled}" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" data-slide="gate-pulse"><span>Impuls senden ›</span><i>${glyph('garage')}</i></div>`
-        : slide(direction, false, !!disabled).replace(/<i>.*?<\/i>/, '<i>' + glyph('garage') + '</i>')
-    controls =
-      markup.replace('role="slider"', 'tabindex="0" role="slider" aria-describedby="sc-assist"') +
-      '<span class="sc-assist" id="sc-assist">Mit Eingabetaste oder Doppeltipp Bestätigung öffnen</span>'
+    controls = gateHold(direction, !!disabled)
   } else if (g.cover && v.state === 'stopped') {
     controls = ['open', 'close']
       .filter((k) => can(g, v, k))
-      .map((k) => slide(k, false, !!S.gateBusy || (!S.demo && !S.signedIn)))
+      .map((k) => gateHold(k, !!S.gateBusy || (!S.demo && !S.signedIn)))
       .join('')
   }
   const tech = g.relay
@@ -364,12 +358,12 @@ export function bindSecurity(host, signal) {
     const id = el.dataset.slide
     if (
       !window.confirm(
-        el.ariaLabel + ' – bestätigen?' + (id.startsWith('gate-') ? ' Torbereich vorher prüfen.' : ''),
+        el.ariaLabel + ' – bestätigen?',
       )
     )
       return
     if (!el.isConnected || host.detail?.[0] !== 'security') return
-    if (id.startsWith('gate-')) return gateCommand(host, id.slice(5))
+
     if (host.m.C.locks.includes(id) && host.m.state(id) === 'unlocked') host.secure(id)
   }
   for (const type of ['keydown', 'click'])

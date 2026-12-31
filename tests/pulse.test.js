@@ -27,7 +27,7 @@ test('garage requires a unique mapping and closed contact', async () => {
   const entities = { [relay]: { state: 'off' }, [contact]: { state: 'on' } }
   const m = { C: { gate }, S: { entities, online: true, signedIn: true } }
   assert.match(garageCard(m, true), /gate-close/)
-  assert.match(garageCard(m), /‹ Schließen/)
+  assert.match(garageCard(m), /Garage schließen<\/b>/)
   entities[contact].state = 'off'
   assert.match(garageCard(m, true), /gate-open/)
   entities[relay].state = 'unavailable'
@@ -60,7 +60,7 @@ function fixture() {
   gate.zone = 'UTC'
   return { C: { gate, sun: 'sun.sun' }, S: { entities, signedIn: true, online: true } }
 }
-test('no garage calls on tap, double tap, keyboard or 84% slide. 85% needs confirmation', async (t) => {
+test('garage cancels scrolling and short presses, one second needs confirmation', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   globalThis.document = {
     hidden: false,
@@ -97,15 +97,15 @@ test('no garage calls on tap, double tap, keyboard or 84% slide. 85% needs confi
   }
   m.clamp = (n, a, b) => Math.max(a, Math.min(n, b))
   Object.assign(root, {
-    dataset: { slide: 'gate-open' },
+    dataset: { gateHold: 'open' },
     isConnected: true,
     clientWidth: 248,
-    classList: { remove() {} },
+    classList: { add() {}, remove() {} },
     setPointerCapture() {},
     matches() {
       return false
     },
-    closest: (s) => (['[data-slide]', 'i'].includes(s) ? root : null),
+    closest: (s) => (['[data-gate-hold]'].includes(s) ? root : null),
     querySelector: () => ({ style: {} }),
   })
   bindGestures(root, host, ctrl.signal)
@@ -126,12 +126,20 @@ test('no garage calls on tap, double tap, keyboard or 84% slide. 85% needs confi
     event('pointerup', dx)
   }
   event('keydown', 0, 'End')
-  event('keydown', 0, 'Enter')
+  event('pointerdown', 0)
+  t.mock.timers.tick(999)
+  event('pointerup', 0)
   assert.equal(host.detail, undefined)
   assert.deepEqual(calls, [])
   event('pointerdown', 0)
   event('pointermove', 170)
+  t.mock.timers.tick(1100)
   event('pointerup', 170)
+  assert.equal(host.detail, undefined)
+  event('pointerdown', 0)
+  t.mock.timers.tick(1000)
+  assert.equal(host.detail, undefined)
+  event('pointerup', 0)
   assert.deepEqual(host.detail, ['gateConfirm'])
   assert.deepEqual(calls, [])
   await confirmGate(host)
@@ -184,7 +192,7 @@ test('impulse close needs fresh visual confirmation even when opening confirmati
   states[gate.contact].state = 'off'
   await confirmGate(host)
   assert.equal(calls.length, 0)
-  assert.match(garageCard(m), /Öffnen ›/)
+  assert.match(garageCard(m), /Garage öffnen<\/b>/)
   states[gate.contact].state = 'on'
   await gateCommand(host, 'close')
   await confirmGate(host)
@@ -237,7 +245,12 @@ test('real feedback overrides estimates, timeout and stop reflect actual feature
   const view = (ms) => gateView(m, now + ms)
   assert.equal(view(4000).progress, 0.5)
   assert.match(view(4000).info, /noch 4 s/)
-  assert.match(garageCard(m, false, view(4000)), /gateStop/)
+  const movingCard = garageCard(m, false, view(4000))
+  assert.match(movingCard, /gateStop/)
+  assert.match(movingCard, /gate-meter/)
+  assert.match(movingCard, /Noch ca. [0-9]+ s/)
+  assert.match(movingCard, /gate-drawing/)
+  assert.doesNotMatch(movingCard, /data-gate-hold/)
   e.attributes.supported_features = 3
   assert.doesNotMatch(garageCard(m, false, view(4000)), /gateStop/)
   e.attributes.current_position = 42
@@ -412,7 +425,7 @@ test('MQTT fallback requires fresh matching live check and expires across confir
   assert.equal(host.pendingGate, null)
 })
 
-test('impulse slider requires 85% of travel and shows stop for eight seconds', async (t) => {
+test('impulse requires a hold and confirmation and shows stop for eight seconds', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1700000000000 })
   globalThis.document = {
     hidden: false,
@@ -449,15 +462,15 @@ test('impulse slider requires 85% of travel and shows stop for eight seconds', a
   }
   m.clamp = (n, a, b) => Math.max(a, Math.min(n, b))
   Object.assign(root, {
-    dataset: { slide: 'gate-pulse' },
+    dataset: { gateHold: 'pulse' },
     isConnected: true,
     clientWidth: 248,
-    classList: { remove() {} },
+    classList: { add() {}, remove() {} },
     setPointerCapture() {},
     matches() {
       return false
     },
-    closest: (s) => (['[data-slide]', 'i'].includes(s) ? root : null),
+    closest: (s) => (['[data-gate-hold]'].includes(s) ? root : null),
     querySelector: () => ({ style: {} }),
   })
   bindGestures(root, host, ctrl.signal)
@@ -480,16 +493,19 @@ test('impulse slider requires 85% of travel and shows stop for eight seconds', a
   live['sensor.haus_panel_gate_direct'] = { state: gate.contact }
   live[gate.contact] = { state: 'unavailable' }
   live[gate.relay] = { state: 'off' }
-  const drag = (dx) => {
+  const hold = async () => {
     event('pointerdown', 0)
-    event('pointermove', dx)
-    event('pointerup', dx)
+    t.mock.timers.tick(1000)
+    event('pointerup', 0)
+    if (host.pendingGate) await confirmGate(host)
   }
   assert.match(garageCard(m), /gate-pulse/)
-  drag(0)
-  drag(169)
+  event('pointerdown', 0)
+  t.mock.timers.tick(1000)
+  event('pointerup', 0)
+  assert.equal(host.pendingGate.command, 'pulse')
   assert.equal(calls.length, 0)
-  drag(170)
+  await confirmGate(host)
   await Promise.resolve()
   assert.equal(calls.length, 1)
   assert.match(garageCard(m), /gateStop/)
@@ -499,18 +515,19 @@ test('impulse slider requires 85% of travel and shows stop for eight seconds', a
   await gateCommand(host, 'stop')
   assert.equal(calls.length, 2)
   assert.match(garageCard(m), /gate-pulse/)
-  drag(170)
+  assert.match(garageCard(m), /data-gate-hold="pulse" aria-disabled="true"/)
+  await gateCommand(host, 'pulse')
   assert.equal(calls.length, 2)
   t.mock.timers.tick(1000)
   live[gate.contact].state = 'on'
-  drag(170)
+  await hold()
   await Promise.resolve()
   assert.equal(calls.length, 3)
   t.mock.timers.tick(8000)
   assert.match(garageCard(m), /gate-pulse/)
   await gateCommand(host, 'stop')
   live[gate.relay].state = 'unavailable'
-  drag(170)
+  await hold()
   assert.equal(calls.length, 3)
   ctrl.abort()
 })

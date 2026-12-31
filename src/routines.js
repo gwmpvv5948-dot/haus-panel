@@ -164,7 +164,7 @@ export function routineCard(C, S) {
   const disabled=!!running || !S.online || status==='missing'
   const night = mode === 'night',
     title = night ? 'Gute Nacht' : 'Guten Morgen',
-    symbol = night ? 'moon' : 'sun'
+    sky = `<svg class="routine-sky" aria-hidden="true" viewBox="0 0 100 90" fill="currentColor">${night ? '<g class="moon"><path d="M58 14A30 30 0 1 0 85 52A29 29 0 0 1 58 14"/><path d="M74 14l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM16 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>' : '<g><circle cx="54" cy="43" r="20"/><path d="M54 10v6m0 54v6M21 43h6m54 0h6M31 20l5 5m36 36 5 5M31 66l5-5m36-36 5-5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></g>'}</svg>`
   const description = night
     ? 'EG &amp; Garten aus · Lüftung Low'
     : S.entities[C.sun]?.state === 'below_horizon'
@@ -172,8 +172,8 @@ export function routineCard(C, S) {
       : 'Licht und Lüftung unverändert'
   const result = S.routineResult?.mode === mode ? S.routineResult.text : ''
   return `<article class="glass notice routine" data-key="routine-${mode}">
- <div class="row"><i class="badge">${icon(symbol)}</i><div><b>${title}</b>${cfg.shared ? '<small>'+(status==='missing'?'HA-Skript oder Abschlusszeit nicht verfügbar':'Routine in Home Assistant')+'</small>' : `<small>Küche &amp; Terrasse · Rollos ${night ? 'schließen' : 'öffnen'}</small><small>${description}</small>${!night && cfg.radio ? '<small>RadioEins · Küche</small>' : ''}${C.homeStatus ? '<small>Home-Status → ' + (night ? 'Schlafen' : 'Zuhause') + '</small>' : ''}`}</div>${routineEditor(C,mode)}</div>
- <div class="slide" data-slide="routine-${mode}" role="slider" tabindex="0" aria-label="${title} starten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="${disabled}"><span>${running ? 'Wird ausgeführt …' : 'Zum Starten schieben ›'}</span><i>${icon(symbol)}</i></div>
+ <div class="row"><div><small class="routine-category">ROUTINE</small><b>${title}</b>${cfg.shared ? '<small>'+(status==='missing'?'HA-Skript oder Abschlusszeit nicht verfügbar':'Routine in Home Assistant')+'</small>' : `<small>Küche &amp; Terrasse · Rollos ${night ? 'schließen' : 'öffnen'}</small><small>${description}</small>${!night && cfg.radio ? '<small>RadioEins · Küche</small>' : ''}${C.homeStatus ? '<small>Home-Status → ' + (night ? 'Schlafen' : 'Zuhause') + '</small>' : ''}`}</div></div>${sky}
+ <div class="slide" data-slide="routine-${mode}" role="slider" tabindex="0" aria-label="${title} starten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="${disabled}"><span>${running ? 'Wird ausgeführt …' : 'Zum Starten schieben　»'}</span><i><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12H20M13 5L20 12L13 19"/></svg></i></div>
  ${result ? '<small role="status">' + result + '</small>' : ''}</article>`
 }
 

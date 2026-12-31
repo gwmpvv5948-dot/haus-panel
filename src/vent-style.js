@@ -19,17 +19,15 @@ dialog.glass:has(.vent){position:fixed;inset:auto 0 0;margin:0 auto;width:min(10
 .vent-core small{font-size:clamp(10px,2.9vw,13px)}
 .vent-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:1.2px;font-weight:650;color:#fffb;margin:0 4px 6px}
 .vent-head span{letter-spacing:0;font-size:13px;color:white}
-.vent-strength{height:56px;display:flex;justify-content:space-between;align-items:center;padding:0 15px;position:relative;touch-action:none;border-radius:20px;overflow:hidden;font-size:13px;background:#02122455;box-shadow:inset 0 2px 6px #0003}
-.vent-strength:before,.vent-strength:after{content:'';position:absolute;inset:0}
-.vent-strength:before{width:var(--fill);background:linear-gradient(100deg,#ffffff22,var(--vc));box-shadow:0 0 25px var(--vc);opacity:.73}
-.vent-strength:after{inset:25% 0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#fff5 calc(25% - 1px) 25%)}
-.vent-strength span{position:relative;font-weight:650;text-shadow:0 1px 5px #0006}
-.vent-modes,.vent-chips{display:flex;gap:7px;overflow-x:auto;flex:none}
-.vent-modes{padding:4px}
-.vent-modes button,.vent-chips button,.vent-plan,.vent-hint,.vent-alert,.vent-tile{background:linear-gradient(135deg,#fff3,#ffffff0d);border:1px solid #fff4;border-radius:20px;box-shadow:inset 0 1px #fff4}
-.vent-modes button{min-width:96px;height:96px;align-items:flex-start;justify-content:flex-start;flex-direction:column;padding:10px;font-size:14px;gap:2px;touch-action:pan-x}
-.vent-modes svg{color:var(--mode);margin-bottom:auto}
-.vent-modes [aria-checked=true]{transform:scale(1.04);border-color:var(--mode);background:color-mix(in srgb,var(--mode) 36%,#ffffff15);box-shadow:inset 0 1px #fff5,0 0 14px color-mix(in srgb,var(--mode) 38%,transparent)}
+.vent-strength{height:56px;display:flex;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:20px;overflow:hidden;background:#02122455;box-shadow:inset 0 2px 6px #0003}
+.vent-strength:before{content:'';position:absolute;inset:0;width:var(--fill);background:linear-gradient(100deg,#ffffff22,var(--vc));opacity:.68}
+.vent-strength span{flex:1;min-width:0;position:relative;display:grid;place-content:center;text-align:center;gap:3px;font-size:clamp(10px,2.95vw,13px);white-space:nowrap;text-shadow:0 1px 5px #0006}
+.vent-strength span+span:before{content:'';position:absolute;inset:25% auto 25% 0;width:1px;background:#fff4}
+.vent-strength small{font-size:clamp(10px,2.7vw,12px);color:#fffd}
+.vent-strength span.selected{background:#ffffff25;box-shadow:inset 0 0 0 2px var(--vc);border-radius:16px}
+.vent-chips{display:flex;gap:7px;overflow-x:auto;flex:none}
+
+.vent-chips button,.vent-plan,.vent-hint,.vent-alert,.vent-tile{background:linear-gradient(135deg,#fff3,#ffffff0d);border:1px solid #fff4;border-radius:20px;box-shadow:inset 0 1px #fff4}
 .vent-chips button,.vent-plan,.vent-status button{flex:1;min-height:44px;font-size:12px;white-space:nowrap;gap:4px;padding-inline:8px}
 .vent-chip i{width:7px;height:7px;border-radius:50%}
 .vent-status,.vent-source{text-align:center;font-size:13px;color:#fffd}
@@ -46,8 +44,8 @@ dialog.glass:has(.vent){position:fixed;inset:auto 0 0;margin:0 auto;width:min(10
 .pulse header:has(.vent-entry){gap:4px}
 .pulse header:has(.vent-entry) .weather{padding-inline:9px}
 .pulse header:has(.vent-entry) .mode-title{font-size:clamp(20px,6vw,29px)}
-@media(max-height:800px){dialog.glass:has(.vent){height:96dvh}.vent{gap:4px;padding-inline:12px}.vent-modes button{height:82px}.vent-wheel{height:28dvh}.vent-strength{height:48px}.vent-controls:has(.vent-status button) .vent-wheel{height:24dvh}.vent-core svg{width:26px;height:26px}.vent-core{gap:0;font-size:16px}}
-@media(max-height:660px){.vent{gap:2px}.vent-head{margin-bottom:2px}.vent-modes button{height:66px;padding:4px 8px}.vent-modes svg{height:16px}.vent-source{display:none!important}.vent-controls{gap:1px}.vent-wheel{min-height:128px}.vent-core small{font-size:9px}}
+@media(max-height:800px){dialog.glass:has(.vent){height:96dvh}.vent{gap:4px;padding-inline:12px}.vent-wheel{height:28dvh}.vent-controls:has(.vent-status button) .vent-wheel{height:24dvh}.vent-core svg{width:26px;height:26px}.vent-core{gap:0;font-size:16px}}
+@media(max-height:660px){.vent{gap:2px}.vent-head{margin-bottom:2px}.vent-source{display:none!important}.vent-controls{gap:1px}.vent-wheel{min-height:128px}.vent-core small{font-size:9px}}
 @media(max-height:540px){.vent{overflow-y:auto}.vent-controls{flex:none}}
 @media(prefers-reduced-motion:reduce){.vent-core svg,dialog.glass:has(.vent){animation:none}}
 `

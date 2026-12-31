@@ -8,7 +8,7 @@ export function bindGestures(root, host, signal) {
     clearTimeout(hold)
     if (!g) return
     clearTimeout(g.volumeTimer)
-    g.el.classList.remove('gripped')
+    g.el.classList.remove('gripped', 'holding')
     if (g.slide) {
       g.el.style?.removeProperty('--drag')
       g.el.ariaValueNow = '0'
@@ -30,12 +30,40 @@ export function bindGestures(root, host, signal) {
     },
     { passive: false, signal },
   )
+  function beginGate(el, e) {
+    if (el.ariaDisabled === 'true' || el.disabled || document.hidden) return
+    g = { el, command: el.dataset.gateHold, model: host.m, pointer: e.pointerId,
+      key: e.key, x: e.clientX, y: e.clientY }
+    host.dragging = true
+    if (!e.key) el.setPointerCapture(e.pointerId)
+    el.classList.add('holding')
+    hold = setTimeout(() => {
+      if (!g?.command || !el.isConnected || document.hidden) return cancel()
+      g.ready = true
+      host.haptic('light')
+    }, 1000)
+  }
+  function finishGate() {
+    const { ready, el, command, model } = g
+    cancel()
+    if (ready && el.isConnected && !el.disabled && el.ariaDisabled !== 'true' &&
+        model === host.m && el.dataset.gateHold === command)
+      gateCommand(host, command, null, true)
+  }
+  const interrupt = () => { if (g?.command) cancel() }
+  root.addEventListener('scroll', interrupt, { signal, capture: true })
+  globalThis.window?.addEventListener?.('blur', interrupt, { signal })
+  globalThis.document?.addEventListener?.('visibilitychange', interrupt, { signal })
+  listen('focusout', e => { if (g?.el === e.target) interrupt() })
+  listen('keyup', e => { if (g?.command && g.key && e.key === g.key) finishGate() })
   listen('pointerdown', (e) => {
     if (g) {
       cancel()
       return
     }
     if (!e.isPrimary || e.button !== 0 || !host.m) return
+    const gate = e.target.closest('[data-gate-hold]')
+    if (gate) return beginGate(gate, e)
     const tile = e.target.closest('[data-id]:not(:disabled)'),
       slide = e.target.closest('[data-slide]'),
       wheel = e.target.closest('.wheel'),
@@ -80,6 +108,7 @@ export function bindGestures(root, host, signal) {
     if (!g || g.pointer !== e.pointerId) return
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y
+    if (g.command) { if (Math.hypot(dx, dy) > 10) cancel(); return }
     if (g.room && !g.mode && Math.hypot(dx, dy) >= 8) {
       if (Math.abs(dx) > Math.abs(dy) * 1.3) {
         clearTimeout(hold)
@@ -130,16 +159,19 @@ export function bindGestures(root, host, signal) {
       g.el.style.setProperty('--angle', deg + 'deg')
       g.el.querySelector('strong').textContent = host.m.fmt(g.n, 1, '°C')
     } else if (g.slide) {
-      const w = g.el.clientWidth - 48
-      const sign = g.slide.dataset.slide === 'gate-close' ? -1 : 1
-      g.f = host.m.clamp((sign * dx) / w, 0, 1)
+      const w = g.el.clientWidth - (g.slide.dataset.slide.startsWith('routine-') ? 58 : 48)
+      g.f = host.m.clamp(dx / w, 0, 1)
       g.el.style?.setProperty('--drag', g.f)
       g.el.ariaValueNow = String(Math.round(g.f * 100))
-      g.el.querySelector('i').style.transform = 'translateX(' + sign * g.f * w + 'px)'
+      g.el.querySelector('i').style.transform = 'translateX(' + g.f * w + 'px)'
     }
   })
   listen('pointerup', (e) => {
     if (!g || g.pointer !== e.pointerId) return
+    if (g.command) {
+      if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 10) return cancel()
+      return finishGate()
+    }
     const { slide, tile, wheel, mode, id, n, start, liveVolume, f, x, y, time, habit } = g
     cancel()
     if (habit) {
@@ -155,24 +187,8 @@ export function bindGestures(root, host, signal) {
         host.shiftRoom(dx < 0 ? 1 : -1)
       return
     }
-    if (slide?.dataset.slide.startsWith('gate-')) {
-      const cmd = slide.dataset.slide.slice(5)
-      const distance = (e.clientX - x) * (cmd === 'close' ? -1 : 1)
-      const width = slide.clientWidth
-      const required = (width - 48) * 0.85
-      if (
-        width >= 96 &&
-        f >= required / (width - 48) &&
-        distance >= required &&
-        Math.abs(e.clientY - y) < 55 &&
-        slide.isConnected &&
-        slide.ariaDisabled !== 'true'
-      )
-        gateCommand(host, cmd)
-      return
-    }
     if (slide && f >= 0.85 && slide.isConnected && slide.ariaDisabled!=='true' &&
-      e.clientX-x >= (slide.clientWidth-48)*.85 && Math.abs(e.clientY-y)<55) host.secure(slide.dataset.slide)
+      e.clientX-x >= (slide.clientWidth-(slide.dataset.slide.startsWith('routine-') ? 58 : 48))*.85 && Math.abs(e.clientY-y)<55) host.secure(slide.dataset.slide)
     else if (n != null && (liveVolume || n !== start) && !host.m.missing(id)) host.changeLevel(id, start, n)
     else if (wheel) host.wheel(wheel, e)
     else if (tile && !mode && e.timeStamp - time < 250 && Math.hypot(e.clientX - x, e.clientY - y) < 8)
@@ -195,7 +211,11 @@ export function bindGestures(root, host, signal) {
       e.preventDefault()
       host.action(el.dataset.action)
     }
-    if (el.dataset.slide?.startsWith('gate-')) return
+    if (el.dataset.gateHold && ['Enter', ' '].includes(e.key)) {
+      e.preventDefault()
+      if (!g && !e.repeat) beginGate(el, e)
+      return
+    }
     if (el.dataset.slide) {
       if (e.key === 'End' || e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home') {
         e.preventDefault()

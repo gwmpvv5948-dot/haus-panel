@@ -4,7 +4,7 @@ import config from '../src/config.js'
 import { demo } from '../src/demo.js'
 import { model } from '../src/model.js'
 import {
-  advance,
+  advance, bindVent,
   ringMinutes,
   configureVent,
   ventState,
@@ -120,4 +120,48 @@ test('CO₂ warning respects explicit room despite a misleading station prefix',
   states[child].state='2500'
   assert.match(staleAir(m),/Ben · CO₂/)
   assert.equal(c.airSources[shared],'Wohnzimmer')
+})
+test('Aus mit 0 V beendet Turbo und nutzt den Aus-Taster', async (t) => {
+  const h = fixture(t, 'running')
+  assert.match(ventilation(h), /<b>Aus<\/b><small>0 V<\/small>/)
+  ventAction(h, '0')
+  t.mock.timers.tick(600)
+  await Promise.resolve()
+  assert.deepEqual(h.calls, [
+    ['timer', 'cancel', { entity_id: h.v.timer }],
+    ['input_button', 'press', { entity_id: h.v.buttons[0] }],
+  ])
+  h.m.S.entities[h.v.timer].state = 'idle'
+  h.m.S.entities[h.v.voltage].state = '0'
+  syncVent(h)
+  assert.equal(ventState(h.m).level, 0)
+  const html = ventilation(h)
+  assert.match(html, /aria-valuenow="0" aria-valuetext="Aus 0 V"/)
+  assert.match(html, /vent-strength/)
+  assert.deepEqual([...html.split('class="vent-strength"')[1].split('</div>')[0].matchAll(/<\/b><small>(.*?)<\/small>/g)].map(x => x[1]),
+    ['0 V', '80 V', '150 V', '175 V', '230 V', '20 min'])
+})
+test('Stärkeleiste unterscheidet Max und Turbo und sendet erst nach Loslassen', async t => {
+  const h = fixture(t)
+  const handlers = {}
+  h.shadowRoot = { addEventListener: (key, fn) => { handlers[key] = fn } }
+  h.haptic = () => {}
+  bindVent(h)
+  const bar = {
+    matches: selector => selector === '.vent-strength' || selector === '[role=slider]',
+    closest: selector => selector.includes('.vent-strength') ? bar : null,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 360, height: 56 }),
+    setPointerCapture() {},
+  }
+  const event = { target: bar, button: 0, isPrimary: true, clientX: 270, clientY: 28, pointerId: 1 }
+  handlers.pointerdown(event)
+  assert.deepEqual(h.v.preview, { level: 4, minutes: 0 })
+  event.clientX = 330
+  handlers.pointermove(event)
+  assert.deepEqual(h.v.preview, { minutes: 20 })
+  assert.equal(h.v.job, undefined)
+  handlers.pointerup(event)
+  t.mock.timers.tick(600)
+  await Promise.resolve()
+  assert.deepEqual(h.calls, [['timer', 'start', { entity_id: h.v.timer, duration: 1200 }]])
 })

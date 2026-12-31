@@ -225,3 +225,17 @@ test('AC prefers device temperature in every mode', () => {
     assert.match(acSheet(host, d.id), /außen 6,2°/, mode)
   }
 })
+
+test('Midea fan sorts mixed-case modes and preserves original service values', () => {
+  const { m, d, host } = fixture()
+  Object.assign(m.attr(d.id), {
+    fan_modes: ['auto', 'low', 'medium', 'high', 'Silent', 'Turbo'],
+    fan_mode: 'Silent',
+  })
+  const html = acSheet(host, d.id)
+  const buttons = [...html.matchAll(/data-action="acSet:fan_mode:([^"]+)">(.*?)<\/button>/g)]
+  assert.deepEqual(buttons.map(b => b[1]), ['auto', 'Silent', 'low', 'medium', 'high', 'Turbo'])
+  assert.match(buttons[0][2], /<svg/)
+  assert.deepEqual(buttons.map(b => (b[2].match(/opacity:1"/g) || []).length), [0, 1, 2, 3, 4, 5])
+  assert.match(html, /aria-checked="true" data-action="acSet:fan_mode:Silent"/)
+})

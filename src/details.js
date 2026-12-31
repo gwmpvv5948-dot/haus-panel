@@ -48,7 +48,7 @@ function detailContent(host, key, id) {
     homeStatus: 'Home-Status',
     dial: 'Solltemperatur',
     security: 'Sicherheit',
-    gateConfirm: host.pendingGate?.command === 'close' ? 'Garage schließen?' : 'Garage öffnen?',
+    gateConfirm: host.pendingGate?.command === 'pulse' ? 'Torimpuls senden?' : host.pendingGate?.command === 'close' ? 'Garage schließen?' : 'Garage öffnen?',
     details: 'Weitere Bereiche',
     water: 'Wasser',
     circuits: 'Stromkreise',
@@ -94,14 +94,17 @@ function detailContent(host, key, id) {
       break
     case 'gateConfirm': {
       const closing = host.pendingGate?.command === 'close'
-      const valid =
-        [closing ? 'open' : 'closed', 'stopped'].includes(gateView(host.m)?.state) && S.online
+      const pulse = host.pendingGate?.command === 'pulse'
+      const view = gateView(host.m)
+      const valid = S.online && (view?.impulse
+        ? !view.impulse.disabled && !view.impulse.stop && view.impulse.command === host.pendingGate?.command
+        : !pulse && [closing ? 'open' : 'closed', 'stopped'].includes(view?.state))
       body = valid
-        ? (closing
+        ? '<div class="gate-question">' + (pulse ? '<p>Fahrtrichtung unbekannt. Nur bei freier Sicht und freiem Torbereich bestätigen.</p>' : closing
             ? '<p>Nur bei freier Sicht bestätigen. Der Kontakt erkennt keine Torbewegung.</p><p><b>Tor vollständig offen, still und Bereich frei?</b></p>'
             : '<p>Ist der Torbereich frei und einsehbar?</p>') +
-          btn('gateConfirmAction', closing ? 'Ja, Garage schließen' : 'Öffnen bestätigen', '', 'chip') +
-          btn('close', 'Abbrechen', '', 'chip')
+          btn('gateConfirmAction', pulse ? 'Impuls senden' : closing ? 'Ja, Garage schließen' : 'Öffnen bestätigen', '', 'chip') +
+          btn('close', 'Abbrechen', '', 'chip') + '</div>'
         : 'Torstatus geändert · Bitte erneut prüfen'
       break
     }

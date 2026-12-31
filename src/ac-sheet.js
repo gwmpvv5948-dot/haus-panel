@@ -12,9 +12,18 @@ const symbols = {
   auto: 'sun',
 }
 const swings = { off: '⫪', vertical: icon('swingVertical',20), horizontal: icon('swingHorizontal',20), both: '✥' }
-const fan = ['auto', 'silent', 'quiet', 'low', 'medium', 'middle', 'high', 'full', 'turbo']
-const speed = (v) =>
-  ({ silent: 1, quiet: 1, low: 2, medium: 3, middle: 3, high: 4, full: 4, turbo: 4 })[v] || 3
+const fanLevels = new Map([
+  ['auto', 0], ['silent', 1], ['quiet', 1], ['low', 2], ['medium', 3],
+  ['middle', 3], ['high', 4], ['full', 5], ['turbo', 5],
+])
+const fanLevel = (v) => fanLevels.get(v?.toLowerCase()) ?? 6
+function fanGlyph(v) {
+  const level = fanLevel(v)
+  if (level === 0)
+    return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 9a9.5 9.5 0 1 0 0 6M21 4v5h-5M8.5 16l3.5-9 3.5 9M10 13h4"/></svg>'
+  if (level > 5) return icon('breeze', 20)
+  return `<em aria-hidden="true">${[1, 2, 3, 4, 5].map((j) => `<i style="height:${4 * j}px;opacity:${j <= level ? 1 : 0.28}"></i>`).join('')}</em>`
+}
 const presetDefault = (a, d) =>
   a.preset_modes?.find((x) => ['none', 'normal', 'default'].includes(x.toLowerCase())) ??
   d.previousPreset ??
@@ -26,7 +35,7 @@ function machine(a) {
   const lines = [-2, -1, 0, 1, 2]
     .map((n) => `<path d="M${130 + n * 31} 0 q${n * 2} 12 0 24 t${n * 2} 27"/>`)
     .join('')
-  return `<div class="ac-machine" aria-hidden="true"><div></div>${a.mode === 'off' ? '' : `<svg viewBox="0 0 260 55" preserveAspectRatio="none" class="${['vertical', 'horizontal', 'both'].includes(a.swing_mode) ? a.swing_mode : ''}" style="--speed:${[0, 2.4, 1.65, 1.1, 0.65][speed(a.fan_mode)]}s"><g>${lines}</g></svg>`}</div>`
+  return `<div class="ac-machine" aria-hidden="true"><div></div>${a.mode === 'off' ? '' : `<svg viewBox="0 0 260 55" preserveAspectRatio="none" class="${['vertical', 'horizontal', 'both'].includes(a.swing_mode) ? a.swing_mode : ''}" style="--speed:${[1.1, 2.4, 1.65, 1.1, 0.65, 0.5, 1.1][fanLevel(a.fan_mode)]}s"><g>${lines}</g></svg>`}</div>`
 }
 function group(m, a, key, title, options) {
   if (!options?.length) return ''
@@ -37,7 +46,7 @@ function group(m, a, key, title, options) {
         ? icon(symbols[v], 20)
         : key === 'swing_mode'
           ? '<em>' + (swings[v.toLowerCase()] || swings.vertical) + '</em>'
-          : `<em>${[1, 2, 3, 4].map((j) => `<i style="height:${4 * j}px;opacity:${j <= speed(v) ? 1 : 0.28}"></i>`).join('')}</em>`
+          : fanGlyph(v)
       return `<button role="radio" aria-checked="${v === a[key]}" data-action="acSet:${key}:${encodeURIComponent(v)}">${glyph}${m.esc(label(v, key))}</button>`
     })
     .join('')}</div></div>`
@@ -157,7 +166,7 @@ export function acSheet(host, id) {
          a,
          'fan_mode',
          'Lüfter',
-         [...(a.fan_modes || [])].sort((a, b) => fan.indexOf(a) - fan.indexOf(b)),
+         [...(a.fan_modes || [])].sort((a, b) => fanLevel(a) - fanLevel(b)),
        ) +
        group(
          m,
